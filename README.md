@@ -12,7 +12,7 @@ Use **Quality of Life → Enhancer** to choose which features to use. Options th
 - **ShieldBoard** displays absorb amounts, shield duration, Weakened Soul, and Inner Fire on customizable arcs with optional sound alerts.
 - **Class trainer costs** shows base spell prices and level subtotals before your first trainer visit. Prices seen at a trainer take priority, and higher ranks of learned talents are included.
 - **Dungeons and travel** adds clickable boss quest markers, color-coded flight-point status, destination map links, and optional world-map fading while you move.
-- **Transport timers** show arrival and departure countdowns for boats, zeppelins, and skycutters near stops and beside OneForAll Map Landmarks pins. Both displays and sharing are on by default under **Quality of Life → Enhancer → Map & Travel**. Sharing exchanges sightings with other Enhancer users in your guild, party, or raid. Board while docked and stand still as the transport pulls away. The timer may need the next stop to identify the route. Supported dockmaster calls can also start a timer. A `~` marks an estimate.
+- **Transport timers** show countdowns near boat, zeppelin, skycutter, and Deeprun Tram stops, beside OneForAll Map Landmarks pins, and while riding. Board while docked and stand still as the transport pulls away. An ambiguous route may need a loading transition or the next stop to identify it. Supported dockmaster calls can also start a timer. A `~` marks an estimate. Both displays and sharing are on by default under **Quality of Life → Enhancer → Map & Travel**. Sharing exchanges sightings with other Enhancer users in your guild, party, or raid. Enable **Lift timers** to learn local lift schedules by riding. Enable **Use live DockWatch timings** to use estimates when DockWatch is installed and ready. Route measurements are credited to [DockWatch 1.8.6](https://www.curseforge.com/wow/addons/dockwatch/files/9953735) and lift animation data to [Shortest Path Forever](https://github.com/cjber/shortest-path-forever/blob/c7a1e42db753db84758ac6df96cfd6ae036e9259/Data/Transports.lua).
 - **Info Bar** adds XP per hour, estimated time to level, and net gold per hour. Right-click the bar to add them. Left-click any of the new values to pause, resume, or reset the shared session. `/reload` preserves the session.
 - **HealBot spell ranks** offers higher ranks for HealBot click bindings and lets you keep intentional downranks. Turn on **Check HealBot spell ranks** under **Quality of Life → Enhancer → Combat & Healing**. **Check now** also scans HealBot while the option is enabled.
 - **Hunter range indicator** shows whether your target is in melee, the dead zone, Auto Shot range, or too far, with the yard bracket. Turn it on under **Quality of Life → Enhancer → Combat & Healing**. Hold Shift and drag to move the bar.
@@ -28,6 +28,12 @@ Use **Quality of Life → Enhancer** to choose which features to use. Options th
 - **Translations** cover every Enhancer option and message in all of OneForAll's languages (English, German, French, Spanish, Portuguese (Brazil)) and in Russian. Enhancer adds Russian to OneForAll's language dropdown, with localized names for supported game content.
 
 **Many more to come.** I’ll remove individual Enhancer features once OneForAll adds them.
+
+## Standalone transport API
+
+Enhancer publishes `OneForAllEnhancerTransportAPI` and, with **Provide DockWatch-compatible API** enabled, also publishes `DockWatchAPI` v1 when the name is free. Includes route and dock lookup, departure and arrival estimates, the current ride, and callbacks. Flight timing is unsupported. DockWatch takes precedence when loaded.
+
+After reloading on a moving transport, stand still so Enhancer can match the trip to recorded waypoints. **Share timings with DockWatch users** enables guild and group exchange. **Discover transport peers** uses the DockWatchData roster and whispers. Both peer options start off. A countdown becomes available after a usable sighting.
 
 ## Install
 

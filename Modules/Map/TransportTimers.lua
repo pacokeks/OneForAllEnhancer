@@ -5,8 +5,16 @@ local function N(s) return s end -- marks a text that is translated where it is 
 
 local data = enhancer.TransportData
 local Q, L, UI = FLT.QoL, FLT.L, FLT.UI
+local view = enhancer.TransportTimerView
+local api = enhancer.TransportAPI
+local sync = enhancer.TransportPeerSync
+local measurements = enhancer.TransportMeasurements
+if not (data and view and Q and Q.Get and Q.On and L and UI
+    and FLT.IsSecret and FLT.SafeCall and CreateFrame and C_Timer and C_Timer.NewTicker) then return end
 local nearbyKey, mapKey = "nearbyTransportTimers", "mapTransportTimers"
+local liftKey, lifts = "liftTimers", enhancer.TransportLifts
 local shareKey, comms = "shareTransportTimers", enhancer.PeerComms
+local dockPeerKey, discoverKey = "dockWatchPeerSync", "discoverTransportPeers"
 local range, sightingAge = 180, 3 * 60 * 60
 local stops, stopsByMap = {}, {}
 local debugLog, debugState
@@ -28,11 +36,13 @@ local wireIDs = {
   ["bootybay-ratchet"] = "D", ["stormwind-auberdine"] = "E", ["auberdine-ruttheran"] = "F",
   ["auberdine-menethil-southshore"] = "G", ["menethil-theramore"] = "H", ["dalaran-valanaar"] = "I",
   ["valanaar-skywatcher"] = "J", ["powderfuse-steamwheedle"] = "K", ["feralas-feathermoon"] = "L",
+  ["deeprun-portal"] = "M", ["deeprun-far"] = 'N',
 }
-local routesByWire = {}
+local routesByWire, routesById = {}, {}
 
 for _, route in ipairs(data.ROUTES) do
   route.wire = wireIDs[route.id]
+  routesById[route.id] = route
   routesByWire[route.wire] = route
   local departure = 0
   for index, stop in ipairs(route.stops) do
@@ -49,6 +59,37 @@ for _, route in ipairs(data.ROUTES) do
   end
   local first = route.stops[1]
   first.wait = route.loop - first.arrival
+end
+
+local timingVersion = 2
+local function eventOffset(route, event)
+  if type(event) ~= "number" or event < 0 or event % 1 ~= 0 then return end
+  local stop = route.stops[math.floor(event / 2) + 1]
+  if stop then return event % 2 == 1 and stop.arrival or stop.departure end
+end
+
+local function updateTiming(saved)
+  if not saved then return end
+  for _, route in ipairs(data.ROUTES) do
+    local old = data.PREVIOUS_OFFSETS[route.id]
+    local sighting = saved[route.id]
+    if sighting and (old or sighting.event ~= nil) then
+      local event = sighting.event
+      if event == nil and sighting.timing == nil and old
+          and type(sighting.seen) == "number" and type(sighting.zero) == "number" then
+        local offset = sighting.seen - sighting.zero
+        for i, previous in ipairs(old) do
+          if math.abs(offset - previous) < 0.01 then event = i - 1; break end
+        end
+      end
+      local offset = eventOffset(route, event)
+      if offset and type(sighting.seen) == "number" then
+        sighting.zero, sighting.event, sighting.timing = sighting.seen - offset, event, timingVersion
+      elseif old and sighting.timing == nil then
+        saved[route.id] = nil
+      end
+    end
+  end
 end
 
 local function realmIdentity()
@@ -76,6 +117,7 @@ local function realmSightings(create, fromPeers)
   end
   local realms = OneForAllDB[key]
   local saved = realms and realms[realm]
+  updateTiming(saved)
   if pending then
     for id, sighting in pairs(sessionSightings) do
       if not saved[id] or sighting.seen > saved[id].seen then saved[id] = sighting end
@@ -85,12 +127,19 @@ local function realmSightings(create, fromPeers)
   return saved
 end
 
+local invalidBefore, restartAt = 0, nil
 local function fresh(sighting, now)
   return sighting and type(sighting.seen) == "number" and type(sighting.zero) == "number"
-    and now >= sighting.seen and now - sighting.seen <= sightingAge
+    and sighting.seen >= invalidBefore and now >= sighting.seen and now - sighting.seen <= sightingAge
 end
 
-local requestTopic, reportTopic = "TRQ1", "TRS1"
+local function peerEnabled(sighting)
+  if not sighting then return false end
+  if sighting.source == "dockwatch-peer" then return Q.Get(dockPeerKey) or Q.Get(discoverKey) end
+  return Q.Get(shareKey)
+end
+
+local requestTopic, reportTopic, fixTopic = "TRQ1", "TRS1", "TRF2"
 -- Each report record is a route letter, a stop/event digit, and a ten-digit server timestamp.
 local recordBytes = 12
 local function record(route, sighting)
@@ -110,19 +159,85 @@ local function report(records, channel)
   if realm and #records > 0 then comms.Send(reportTopic, realm .. "\t" .. table.concat(records), channel) end
 end
 
-local function observe(stop, arrival, observedAt)
+local function observe(stop, arrival, observedAt, source)
   local saved = realmSightings(true)
   local id = stop.route.id
-  if saved[id] and saved[id].seen >= observedAt then
+  local prior = saved[id]
+  if source == "waypoint" and fresh(prior, GetServerTime()) and prior.source ~= "waypoint" then return end
+  if prior and prior.seen >= observedAt then
     trace("Ignored older or duplicate sighting: " .. id)
     return
   end
   local event = (stop.index - 1) * 2 + (arrival and 1 or 0)
-  saved[id] = { zero = observedAt - (arrival and stop.arrival or stop.departure), seen = observedAt, event = event }
-  confirmed[id] = saved[id]
+  saved[id] = { zero = observedAt - eventOffset(stop.route, event), seen = observedAt, event = event, timing = timingVersion, source = source }
+  if source ~= "waypoint" then confirmed[id] = saved[id] end
   trace("Saved " .. id .. (arrival and " arrival" or " departure")
     .. (saved == sessionSightings and " (session only)" or ""))
-  if Q.Get(shareKey) and comms then report({record(stop.route, saved[id])}) end
+  if Q.Get(shareKey) and comms then
+    if source == "waypoint" then
+      local realm = realmIdentity()
+      if realm then comms.Send(fixTopic, realm .. "\t" .. record(stop.route, saved[id])) end
+    else
+      report({record(stop.route, saved[id])})
+    end
+  end
+  if sync and not arrival and source ~= "waypoint" then sync.Send(stop, observedAt) end
+  if api then api.Changed(stop) end
+end
+
+local timings, previousDeparture, arrivals = {}, {}, {}
+local function adjustTiming(route)
+  local zero = 0
+  for _, stop in ipairs(route.stops) do
+    stop.departure = zero
+    stop.nextStop.arrival = zero + stop.trip
+    zero = stop.nextStop.arrival + stop.nextStop.wait
+  end
+  route.stops[1].wait = route.loop - route.stops[1].arrival
+  local function rebase(saved)
+    local sighting = saved and saved[route.id]
+    local offset = sighting and eventOffset(route, sighting.event)
+    if offset then sighting.zero = sighting.seen - offset end
+  end
+  rebase(realmSightings())
+  rebase(realmSightings(false, true))
+end
+
+local function measure(stop, kind, seconds)
+  if not measurements then return end
+  local route = stop.route
+  local base = timings[stop]
+  if not base then
+    base = { trip = stop.trip, wait = stop.wait, loop = route.loop }
+    timings[stop] = base
+  end
+  local learned = measurements.Agree(stop, kind, base[kind], seconds)
+  if not learned then return end
+  local delta = learned - (kind == "loop" and route.loop or stop[kind])
+  if kind ~= "loop" then stop[kind] = learned end
+  route.loop = route.loop + delta
+  adjustTiming(route)
+end
+
+local function measureDeparture(stop, clock)
+  local previous = previousDeparture[stop]
+  if previous then measure(stop, "loop", clock - previous) end
+  previousDeparture[stop] = clock
+  if arrivals[stop] then
+    measure(stop, "wait", clock - arrivals[stop])
+    arrivals[stop] = nil
+  end
+end
+
+local function timeText(left, approximate)
+  local seconds = math.ceil(math.max(0, left))
+  local time = ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
+  return approximate and "~" .. time or time
+end
+
+local function countdownText(left, docked, approximate)
+  local message = docked and N"Departs in %s" or N"Arrives in %s"
+  return (L[message] or message):format(timeText(left, approximate))
 end
 
 local function countdown(stop, saved, now, peers)
@@ -130,7 +245,12 @@ local function countdown(stop, saved, now, peers)
   local sighting = saved and saved[route.id]
   local peer = peers and peers[route.id]
   local personal = fresh(sighting, now)
-  if fresh(peer, now) and (not personal or (confirmed[route.id] ~= sighting and peer.seen > sighting.seen)) then
+  if (not personal or confirmed[route.id] ~= sighting) and enhancer.TransportDockWatch then
+    local left, docked, progress = enhancer.TransportDockWatch(stop)
+    if left then return countdownText(left, docked, true), progress, left, docked end
+  end
+  if peerEnabled(peer) and fresh(peer, now)
+      and (not personal or (confirmed[route.id] ~= sighting and peer.seen > sighting.seen)) then
     sighting = peer
   elseif not personal then return end
   local phase = (now - sighting.zero) % route.loop
@@ -138,11 +258,7 @@ local function countdown(stop, saved, now, peers)
   local docked = phase >= stop.arrival and phase < departure
   local left = ((docked and departure or stop.arrival) - phase) % route.loop
   local duration = docked and stop.wait or (route.loop - stop.wait)
-  local seconds = math.ceil(left)
-  local time = ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
-  if confirmed[route.id] ~= sighting or route.estimated then time = "~" .. time end
-  local message = docked and N"Departs in %s" or N"Arrives in %s"
-  return (L[message] or message):format(time), 1 - left / duration
+  return countdownText(left, docked, confirmed[route.id] ~= sighting), 1 - left / duration, left, docked
 end
 
 local function allowed(stop, faction)
@@ -157,10 +273,10 @@ end
 
 local function position()
   if not UnitPosition then return end
-  local y, x, _, instance = UnitPosition("player")
+  local y, x, z, instance = UnitPosition("player")
   if FLT.IsSecret(y, x, instance) then return end
   if type(y) == "number" and type(x) == "number" and type(instance) == "number" then
-    return { y = y, x = x, instance = instance }
+    return { y = y, x = x, z = not FLT.IsSecret(z) and type(z) == "number" and z or nil, instance = instance }
   end
 end
 
@@ -168,7 +284,8 @@ local function departurePiers(at)
   local nearby, closest, first, second = {}, nil, math.huge, math.huge
   for _, stop in ipairs(stops) do
     local yards = distance(stop.pier, at)
-    if yards <= 110 then
+    local tram = stop.route.track
+    if yards <= 110 and (not tram or (math.abs(stop.pier[2] - at.y) <= 16 and yards <= 70)) then
       nearby[#nearby + 1] = { stop = stop, yards = yards }
       if yards < first then
         closest, first, second = stop, yards, first
@@ -181,14 +298,40 @@ local function departurePiers(at)
 end
 
 local previous, restSince, departure, ride
+local waypointSamples, waypointTry = {}, nil
 local function resetRide()
   previous, restSince, departure, ride = nil, nil, nil, nil
+  waypointSamples, waypointTry = {}, nil
+  if lifts then lifts.Sample(nil) end
+end
+
+local function matchRide(at, clock, now)
+  local match = enhancer.MatchTransportWaypoints
+  if not match or (ride and ride.certain) or departure then return end
+  local last = waypointSamples[#waypointSamples]
+  if last and clock - last.clock < 1 then return end
+  while waypointSamples[1] and clock - waypointSamples[1].clock > 40 do table.remove(waypointSamples, 1) end
+  waypointSamples[#waypointSamples + 1] = at
+  if #waypointSamples < 5 or clock - waypointSamples[1].clock < 16
+      or (waypointTry and clock - waypointTry < 3) then return end
+  waypointTry = clock
+  local path, epoch = match(waypointSamples)
+  if not path then return end
+  local stop = routesById[path.id].stops[path.stop]
+  local elapsed = clock - epoch
+  if elapsed < 0 or elapsed >= stop.trip then return end
+  local stamp = now - elapsed
+  ride = { certain = stop, origin = { clock = epoch }, lastPosition = at, lastMotion = clock,
+    seen = stamp, partial = true, piers = { { stop = stop, yards = 0 } } }
+  observe(stop, false, stamp, "waypoint")
+  waypointSamples = {}
 end
 
 local function pauseRide(clock)
   previous, restSince = nil, nil
+  if lifts then lifts.Sample(nil) end
   if departure and clock - departure.lastMotion > 1.5 then departure = nil end
-  if ride then ride.lastMotion = clock end
+  if ride then ride.lastMotion, ride.interrupted = clock, true end
 end
 
 local function finishPier(aboard)
@@ -210,11 +353,20 @@ local function finishPier(aboard)
   if second - first >= 15 then return best end
 end
 
-local function canContinue(aboard, at)
+local function continueRide(aboard, at)
   if aboard.lastPosition.instance == at.instance then return true end
+  if aboard.certain then return aboard.certain.nextStop.pier[1] == at.instance end
+  local match, count = nil, 0
   for _, candidate in ipairs(aboard.piers) do
-    if candidate.stop.nextStop.pier[1] == at.instance then return true end
+    if candidate.stop.nextStop.pier[1] == at.instance then
+      match, count = candidate.stop, count + 1
+    end
   end
+  if count == 1 then
+    aboard.certain = match
+    observe(match, false, aboard.seen)
+  end
+  return count > 0
 end
 
 local function sample(at, clock, now, taxi)
@@ -226,8 +378,8 @@ local function sample(at, clock, now, taxi)
     pauseRide(clock)
     return
   end
-  if taxi or vehicle or swimming then
-    traceState(taxi and "On taxi" or (vehicle and "In vehicle" or "Swimming"), at)
+  if taxi or vehicle or swimming or flying then
+    traceState("Transport tracking interrupted", at)
     resetRide()
     return
   end
@@ -235,15 +387,17 @@ local function sample(at, clock, now, taxi)
     trace("Ride timed out")
     resetRide()
   end
-  if not at or falling or flying or type(speed) ~= "number" or (InCombatLockdown and InCombatLockdown()) then
+  if not at or falling or type(speed) ~= "number" or (InCombatLockdown and InCombatLockdown()) then
+    if falling then waypointSamples = {} end
     traceState(not at and "Position unavailable" or "Movement sampling paused", at)
     pauseRide(clock)
     return
   end
   local last = previous
   at.clock, at.passive = clock, speed == 0
+  if lifts and Q.Get(liftKey) then lifts.Sample(at, clock) end
   previous = at
-  if ride and not canContinue(ride, at) then
+  if ride and not continueRide(ride, at) then
     traceState("Unexpected map during ride", at, speed)
     ride = nil
   end
@@ -254,10 +408,11 @@ local function sample(at, clock, now, taxi)
 
   local elapsed = clock - last.clock
   local yards = distance({ last.instance, last.y, last.x }, at)
+  if not at.passive then waypointSamples = {} end
   if last.instance ~= at.instance or elapsed > 3 or yards >= 60 then
     traceState("Position jump or loading gap", at, speed)
     if ride and (last.instance ~= at.instance or elapsed > 3) then
-      ride.lastMotion = clock
+      ride.lastMotion, ride.interrupted = clock, true
     else
       ride = nil
     end
@@ -290,13 +445,17 @@ local function sample(at, clock, now, taxi)
           and distance({ origin.instance, origin.y, origin.x }, at) >= 12 then
         ride, departure = departure, nil
         traceState(ride.certain and "Departure confirmed" or "Ride confirmed; waiting for destination", at, speed)
-        if ride.certain then observe(ride.certain, false, ride.seen) end
+        if ride.certain then
+          measureDeparture(ride.certain, ride.origin.clock)
+          observe(ride.certain, false, ride.seen)
+        end
       end
     end
     if ride then
       ride.lastPosition, ride.lastMotion = at, clock
       restSince = nil
     end
+    matchRide(at, clock, now)
     if not departure and not ride and (not restSince or last.clock - restSince < 3) then
       traceState("Carried before standing still long enough", last, speed)
     end
@@ -312,6 +471,12 @@ local function sample(at, clock, now, taxi)
     if stop then
       traceState("Matched arrival: " .. stop.route.id, at, speed)
       if stop ~= ride.certain then observe(stop, false, ride.seen) end
+      if measurements and not ride.interrupted and not ride.partial and at.passive
+          and distance(stop.nextStop.pier, ride.lastPosition) <= 35 then
+        measure(stop, "trip", ride.lastPosition.clock - ride.origin.clock)
+        arrivals[stop.nextStop] = ride.lastPosition.clock
+        observe(stop.nextStop, true, now - (clock - ride.lastPosition.clock))
+      end
       ride = nil
     elseif clock - ride.lastMotion > 20 then
       traceState("Ride ended without a matching arrival", at, speed)
@@ -363,130 +528,125 @@ local function arrivalCall(message)
   end
 end
 
-local function destinationName(stop)
+local function destinationName(stop, showTrack)
   local name = data.PLACES[stop.nextStop.place].name
-  return FLT.PlaceText and FLT.PlaceText(name) or name
+  name = FLT.PlaceText and FLT.PlaceText(name) or name
+  local track = stop.route.track
+  if track and showTrack then
+    local key = N"Track %d"
+    return name .. " · " .. (L[key] or key):format(track)
+  end
+  return name
 end
 
-local panel, rows = nil, {}
-local width, rowHeight = 290, 40
-local function createRow(index)
-  local row = CreateFrame("Frame", nil, panel)
-  row:SetPoint("TOPLEFT", 0, -(index - 1) * rowHeight)
-  row:SetSize(width, rowHeight)
-  row.icon = row:CreateTexture(nil, "ARTWORK")
-  row.icon:SetSize(22, 22)
-  row.icon:SetPoint("LEFT", 8, 2)
-  row.title = FLT.NewFS(row, nil, "OVERLAY", "GameFontNormal")
-  row.title:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-  row.title:SetJustifyH("LEFT")
-  row.title:SetWordWrap(false)
-  row.time = FLT.NewFS(row, nil, "OVERLAY", "GameFontHighlightSmall")
-  row.time:SetPoint("RIGHT", -8, 2)
-  row.title:SetPoint("RIGHT", row.time, "LEFT", -6, 0)
-  local track = row:CreateTexture(nil, "ARTWORK")
-  track:SetPoint("BOTTOMLEFT", 8, 5)
-  track:SetSize(width - 16, 3)
-  track:SetColorTexture(0, 0, 0, 0.55)
-  row.fill = row:CreateTexture(nil, "OVERLAY")
-  row.fill:SetPoint("LEFT", track, "LEFT")
-  row.fill:SetHeight(3)
-  row.fill:SetColorTexture(1, 0.78, 0.25, 0.95)
-  rows[index] = row
-  return row
+local icons = { ship = "landmark_ship", tram = "landmark_tram", zeppelin = "landmark_zeppelin", skycutter = "landmark_zeppelin" }
+local function showTransportRow(index, stop, message, progress)
+  view.Row(index, UI.ASSET_ROOT .. icons[stop.route.vehicle], destinationName(stop, message ~= nil), message, progress)
+end
+
+local function preferTram(best, bestDocked, left, docked)
+  if left == nil then return false end
+  if best == nil or (docked and not bestDocked) then return true end
+  return docked == bestDocked and left < best
 end
 
 local function refreshNearby(at, taxi, faction, saved, now, peers)
   local count = 0
-  if Q.Get(nearbyKey) and at and not FLT.IsSecret(taxi) and not taxi then
+  local aboard = ride and ride.certain
+  if Q.Get(nearbyKey) and aboard then
+    local elapsed = GetTime() - ride.origin.clock
+    count = 1
+    showTransportRow(count, aboard, countdownText(aboard.trip - elapsed, false, false), math.min(1, elapsed / aboard.trip))
+  elseif Q.Get(nearbyKey) and at and not FLT.IsSecret(taxi) and not taxi then
+    local tram, tramTime, tramProgress, tramLeft, tramDocked
     for _, stop in ipairs(stops) do
-      if allowed(stop, faction) and distance(stop.pier, at) <= range then
-        if not panel then
-          panel = CreateFrame("Frame", "OneForAllEnhancerTransportTimer", UIParent)
-          panel:SetPoint("TOP", UIParent, "TOP", 0, -110)
-          panel:SetFrameStrata("MEDIUM")
-          panel:SetClampedToScreen(true)
-          UI.FramedPanel(panel)
+      if allowed(stop, faction) and distance(stop.pier, at) <= (stop.route.track and 110 or range) then
+        local message, progress, left, docked = countdown(stop, saved, now, peers)
+        if stop.route.track then
+          if not tram or preferTram(tramLeft, tramDocked, left, docked) then
+            tram, tramTime, tramProgress, tramLeft, tramDocked = stop, message, progress, left, docked
+          end
+        else
+          count = count + 1
+          showTransportRow(count, stop, message, progress)
         end
-        count = count + 1
-        local row = rows[count] or createRow(count)
-        local icon = stop.route.vehicle == "ship" and "landmark_ship" or "landmark_zeppelin"
-        FLT.SetTex(row.icon, UI.ASSET_ROOT .. icon)
-        local message, progress = countdown(stop, saved, now, peers)
-        row.title:SetText(destinationName(stop))
-        row.time:SetText(message or L["No Timer Available"] or "No Timer Available")
-        row.fill:SetShown(progress ~= nil and progress > 0)
-        if progress and progress > 0 then row.fill:SetWidth(progress * (width - 16)) end
-        row:Show()
       end
     end
+    if tram then
+      count = count + 1
+      showTransportRow(count, tram, tramTime, tramProgress)
+    end
   end
-  for i = count + 1, #rows do rows[i]:Hide() end
-  if panel then
-    if count > 0 then panel:SetSize(width, rowHeight * count) end
-    panel:SetShown(count > 0)
+  if lifts and Q.Get(liftKey) and not FLT.IsSecret(taxi) and not taxi then
+    local name, left, docked = lifts.AtLanding(at, GetTime())
+    if name then
+      count = count + 1
+      view.Row(count, UI.ASSET_ROOT .. icons.tram, L[name] or name, left and countdownText(left, docked, true))
+    end
   end
+  view.Finish(count)
 end
 
 local LM = FLT.MapLandmarks
-local labels = {}
-local hookedMap
-local function clearMap()
-  for _, label in pairs(labels) do label:Hide() end
-end
-
 local function refreshMap(saved, now, peers)
-  if not (Q.Get(mapKey) and Q.Get("mapLandmarks") and LM and LM._pool and WorldMapFrame
-      and WorldMapFrame:IsShown()) then clearMap(); return end
-  if not hookedMap then
-    hookedMap = true
-    WorldMapFrame:HookScript("OnHide", clearMap)
-  end
-  local mapStops = stopsByMap[WorldMapFrame:GetMapID()] or {}
-  for _, pin in ipairs(LM._pool) do
-    local entry, label = pin.entry, labels[pin]
+  view.Map(function(entry, mapID)
+    local mapStops = stopsByMap[mapID]
+    if not mapStops then return end
     local lines = {}
-    if type(entry) == "table" and (entry.kind == "shipA" or entry.kind == "shipH" or entry.kind == "zeppelin") and pin:IsShown() then
-      for _, stop in ipairs(mapStops) do
-        local coords = stop.pin
-        local kind = entry.kind
-        local matches = (stop.route.vehicle == "ship" and (kind == "shipA" or kind == "shipH"))
-          or (stop.route.vehicle ~= "ship" and kind == "zeppelin")
-        if matches and entry.x == coords[2] and entry.y == coords[3] then
-          local message = countdown(stop, saved, now, peers) or L["No Timer Available"] or "No Timer Available"
+    local tram, tramTime, tramLeft, tramDocked
+    for _, stop in ipairs(mapStops) do
+      local coords = stop.pin
+      local kind = entry.kind
+      local matches = (stop.route.vehicle == "ship" and (kind == "shipA" or kind == "shipH"))
+        or (stop.route.track and kind == "tram")
+        or ((stop.route.vehicle == "zeppelin" or stop.route.vehicle == "skycutter") and kind == "zeppelin")
+      if matches and entry.x == coords[2] and entry.y == coords[3] then
+        local message, _, left, docked = countdown(stop, saved, now, peers)
+        message = message or L["No Timer Available"] or "No Timer Available"
+        if stop.route.track then
+          if not tram or preferTram(tramLeft, tramDocked, left, docked) then
+            tram, tramTime, tramLeft, tramDocked = stop, message, left, docked
+          end
+        else
           lines[#lines + 1] = destinationName(stop) .. " · " .. message
         end
       end
     end
-    if #lines > 0 then
-      if not label then
-        label = FLT.NewFS(pin, nil, "OVERLAY", "GameFontNormalSmall")
-        label:SetPoint("TOP", pin, "BOTTOM", 0, -1)
-        label:SetJustifyH("CENTER")
-        label:SetShadowOffset(1, -1)
-        labels[pin] = label
-      end
-      label:SetText(table.concat(lines, "\n"))
-      label:Show()
-    elseif label then label:Hide() end
-  end
+    if tram then lines[#lines + 1] = destinationName(tram, tramLeft ~= nil) .. " · " .. tramTime end
+    if #lines > 0 then return table.concat(lines, "\n") end
+  end, Q.Get(mapKey) and Q.Get("mapLandmarks"))
 end
 
 local ticker, nextRefresh
 local events = CreateFrame("Frame")
 local function sharedSightings()
-  if Q.Get(shareKey) then return realmSightings(false, true) end
+  if Q.Get(shareKey) or Q.Get(dockPeerKey) or Q.Get(discoverKey) then return realmSightings(false, true) end
 end
 
 local function tick()
   local clock, now, at = GetTime(), GetServerTime(), position()
   local faction, taxi = UnitFactionGroup("player"), UnitOnTaxi and UnitOnTaxi("player")
+  if restartAt and now >= restartAt then
+    invalidBefore, restartAt = restartAt, nil
+    local realm = realmIdentity()
+    if realm and type(OneForAllDB) == "table" then
+      OneForAllDB.enhancerTransportRestarts = OneForAllDB.enhancerTransportRestarts or {}
+      OneForAllDB.enhancerTransportRestarts[realm] = invalidBefore
+    end
+    resetRide()
+    confirmed, lastCall = {}, {}
+    previousDeparture, arrivals = {}, {}
+    if measurements then measurements.Reset() end
+    if api then api.Emit("RESTART_UPDATED", { at = invalidBefore, expected = false }) end
+  end
   sample(at, clock, now, taxi)
+  if sync then sync.Tick() end
   if not nextRefresh or clock >= nextRefresh then
     nextRefresh = clock + 1
     local saved, peers = realmSightings(), sharedSightings()
     refreshNearby(at, taxi, faction, saved, now, peers)
     refreshMap(saved, now, peers)
+    if api then api.Update() end
   end
 end
 
@@ -498,7 +658,37 @@ local function refreshNow()
 end
 
 local replies, lastReply = {}, {}
-local function receive(payload, channel)
+local conflicts = {}
+local function acceptPeer(stop, event, seen, sender, source)
+  local now, route = GetServerTime(), stop.route
+  if seen < invalidBefore or seen > now or now - seen > sightingAge then return end
+  local offset = eventOffset(route, event)
+  local localSightings, peers = realmSightings(), realmSightings(true, true)
+  if not peers then return end
+  local id = route.id
+  if peers[id] and peers[id].seen >= seen then return end
+  local zero = seen - offset
+  local own = localSightings and localSightings[id]
+  if fresh(own, now) and confirmed[id] == own then
+    local phase = (zero - own.zero) % route.loop
+    if math.min(phase, route.loop - phase) > 5 then
+      local prior = conflicts[id]
+      if not prior or now - prior.seen > 300 then
+        conflicts[id] = { zero = zero, seen = seen, sender = sender }
+        return
+      end
+      phase = (zero - prior.zero) % route.loop
+      if sender == prior.sender or math.min(phase, route.loop - phase) > 5 then return end
+      conflicts[id] = nil
+      confirmed[id] = nil
+    end
+  end
+  peers[id] = { zero = zero, seen = seen, event = event, timing = timingVersion, source = source }
+  if api then api.Changed(stop) end
+  return true
+end
+
+local function receive(payload, channel, sender, source)
   local realm, records = payload:match("^([^\t]+)\t([A-Z%d]+)$")
   if not realm or realm ~= realmIdentity() or not records or #records % recordBytes ~= 0 then return end
   local now, accepted = GetServerTime(), false
@@ -511,11 +701,7 @@ local function receive(payload, channel)
       if stop and seen <= now and now - seen <= sightingAge then
         local pending = replies[channel]
         if pending then pending[wire] = math.max(pending[wire] or 0, seen) end
-        local peers = realmSightings(true, true)
-        if peers and (not peers[route.id] or seen > peers[route.id].seen) then
-          local offset = event % 2 == 1 and stop.arrival or stop.departure
-          peers[route.id], accepted = { zero = seen - offset, seen = seen }, true
-        end
+        if acceptPeer(stop, event, seen, sender, source or "peer") then accepted = true end
       end
     end
   end
@@ -535,7 +721,8 @@ local function reply(realm, channel)
     local saved, nowServer, records = realmSightings(), GetServerTime(), {}
     for _, route in ipairs(data.ROUTES) do
       local sighting = saved and saved[route.id]
-      if fresh(sighting, nowServer) and math.floor(sighting.seen) > (pending[route.wire] or 0) then
+      if fresh(sighting, nowServer) and sighting.source ~= "waypoint"
+          and math.floor(sighting.seen) > (pending[route.wire] or 0) then
         records[#records + 1] = record(route, sighting)
       end
     end
@@ -562,12 +749,14 @@ local function requestSightings()
 end
 
 local function apply()
-  local active = Q.Get(nearbyKey) or Q.Get(mapKey) or (comms and Q.Get(shareKey))
+  local active = Q.Get(nearbyKey) or Q.Get(mapKey) or (lifts and Q.Get(liftKey)) or (comms and Q.Get(shareKey))
+    or (sync and (Q.Get(dockPeerKey) or Q.Get(discoverKey))) or (api and Q.Get("provideDockWatchAPI"))
   if active and not ticker then
     events:RegisterEvent("GROUP_ROSTER_UPDATE")
     events:RegisterEvent("CHAT_MSG_MONSTER_SAY")
     events:RegisterEvent("CHAT_MSG_MONSTER_YELL")
     events:RegisterEvent("CHAT_MSG_MONSTER_EMOTE")
+    if measurements then events:RegisterEvent("CHAT_MSG_SYSTEM") end
     ticker = C_Timer.NewTicker(0.5, function() FLT.SafeCall("TransportTimers", tick) end)
   elseif not active and ticker then
     ticker:Cancel()
@@ -586,6 +775,9 @@ local function applySharing()
   sharing = enabled
   comms.Listen(requestTopic, enabled and reply or nil)
   comms.Listen(reportTopic, enabled and receive or nil)
+  comms.Listen(fixTopic, enabled and function(payload, channel, sender)
+    receive(payload, channel, sender, "peer-waypoint")
+  end or nil)
   if enabled then
     events:RegisterEvent("PLAYER_GUILD_UPDATE")
     requestSightings()
@@ -599,21 +791,87 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, ...)
   if event == "PLAYER_LOGIN" then
     self:UnregisterEvent(event)
+    local restarts = type(OneForAllDB) == "table" and OneForAllDB.enhancerTransportRestarts
+    local realm = restarts and realmIdentity()
+    if realm and type(restarts[realm]) == "number" then invalidBefore = restarts[realm] end
+    if api then
+      api.Start(function(stop, now)
+        local id = stop.route.id
+        local saved, peers = realmSightings(), sharedSightings()
+        local own, peer = saved and saved[id], peers and peers[id]
+        local localFresh = fresh(own, now)
+        if peerEnabled(peer) and fresh(peer, now) and (not localFresh or (confirmed[id] ~= own and peer.seen > own.seen)) then
+          return { zero = peer.zero, seen = peer.seen, source = peer.source or "peer", approximate = true }
+        end
+        if localFresh then
+          return { zero = own.zero, seen = own.seen, source = own.source or "local",
+            approximate = confirmed[id] ~= own or own.source == "waypoint" }
+        end
+      end, function()
+        local stop = ride and ride.certain
+        if stop then return stop, math.max(0, stop.trip - (GetTime() - ride.origin.clock)) end
+      end, function()
+        local at, faction = position(), UnitFactionGroup("player")
+        local nearby = {}
+        if at then
+          for _, stop in ipairs(stops) do
+            if allowed(stop, faction) and distance(stop.pier, at) <= range then nearby[#nearby + 1] = stop end
+          end
+        end
+        return { stops = nearby, faction = faction, instanceId = at and at.instance,
+          flying = UnitOnTaxi and UnitOnTaxi("player") }
+      end)
+    end
+    if sync then
+      sync.Start(stops, function(stop, stamp, sender)
+        local accepted = acceptPeer(stop, (stop.index - 1) * 2, stamp, sender, "dockwatch-peer")
+        if accepted then refreshNow() end
+        return accepted
+      end, function(now)
+        local saved, result = realmSightings(), {}
+        for _, route in ipairs(data.ROUTES) do
+          local sighting = saved and saved[route.id]
+          if fresh(sighting, now) and sighting.source ~= "waypoint" and sighting.event and sighting.event % 2 == 0 then
+            result[#result + 1] = { stop = route.stops[sighting.event / 2 + 1], stamp = sighting.seen }
+          end
+        end
+        return result
+      end)
+      sync.Apply()
+    end
     FLT.SafeCall("TransportTimers", apply)
     FLT.SafeCall("TransportTimers", applySharing)
   elseif event == "GROUP_ROSTER_UPDATE" then
     confirmed, lastCall = {}, {}
     resetRide()
+    if lifts then lifts.Reset() end
     FLT.SafeCall("TransportTimers", refreshNow)
     requestSightings()
   elseif event == "PLAYER_GUILD_UPDATE" then
     requestSightings()
+  elseif event == "CHAT_MSG_SYSTEM" then
+    local message = ...
+    if not FLT.IsSecret(message) then
+      local delay = measurements.Restart(message)
+      if delay ~= nil then
+        restartAt = delay and GetServerTime() + delay or nil
+        if api then api.Emit("RESTART_UPDATED", { at = restartAt, expected = restartAt ~= nil }) end
+      end
+    end
   else
     FLT.SafeCall("TransportTimers", arrivalCall, ...)
   end
 end)
 Q.On(nearbyKey, apply)
 Q.On(mapKey, apply)
+Q.On(liftKey, function()
+  if lifts and not Q.Get(liftKey) then lifts.Reset() end
+  apply()
+end)
+Q.On("useLiveDockWatchTimings", refreshNow)
+if api then Q.On("provideDockWatchAPI", function() api.Publish(); apply() end) end
+Q.On(dockPeerKey, function() if sync then sync.Apply() end; apply() end)
+Q.On(discoverKey, function() if sync then sync.Apply() end; apply() end)
 Q.On(shareKey, function()
   apply()
   applySharing()

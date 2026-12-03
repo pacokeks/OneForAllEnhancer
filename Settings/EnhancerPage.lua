@@ -106,6 +106,7 @@ function Settings.pages.enhancer(page)
   page:option("dungeonQuestLinks", "Dungeon boss quest links", "Adds boss quest markers and links to the dungeon quest list. Requires a UI reload.")
 
   page:heading("Map & Travel")
+  page:option("mapSpiritHealers", "Spirit Healers on the world map", "Shows Spirit Healer locations on supported zone maps.")
   local getTrackingOptions = enhancer.GetTrackingOptions
   if getTrackingOptions then
     local refreshTracking
@@ -140,8 +141,13 @@ function Settings.pages.enhancer(page)
   page:checkbox("Fade world map while moving", "Makes the world map transparent while your character moves.", nil,
     function() return C_CVar.GetCVarBool("mapFade") end,
     function(value) Q.Set("mapFadeWhileMoving", value) end)
-  page:option("nearbyTransportTimers", "Boat and zeppelin timers", "Show arrival and departure countdowns near docks and towers.")
-  page:option("mapTransportTimers", "Transport timers on the world map", "Show countdowns beside boat and zeppelin pins from Map Landmarks.")
+  page:option("nearbyTransportTimers", "Nearby transport timers", "Show countdowns at docks, towers, and tram stations, and your arrival time while riding.")
+  page:option("mapTransportTimers", "Transport timers on the world map", "Show countdowns beside boat, airship, and tram pins from Map Landmarks.")
+  page:option("liftTimers", "Lift timers", "Show countdowns at supported lift landings after observing a lift in motion.")
+  page:option("useLiveDockWatchTimings", "Use live DockWatch timings", "Use live estimates from DockWatch when that addon is installed and enabled.")
+  page:option("provideDockWatchAPI", "Provide DockWatch-compatible API", "Let other addons read Enhancer timings through DockWatch's API when DockWatch is absent.")
+  page:option("dockWatchPeerSync", "Share timings with DockWatch users", "Exchange transport sightings with DockWatch users in your guild, party, or raid.")
+  page:option("discoverTransportPeers", "Discover transport peers", "Use the DockWatchData channel to find peers and exchange recent sightings by whisper.")
   page:option("shareTransportTimers", "Share transport timers", "Exchange recent route sightings with other Enhancer users in your guild, party, or raid.")
   page:heading("Flight Masters")
   page:option("lmFlightStatus", "Show collection status", "Colours flight master pins and shows collection status in tooltips.")

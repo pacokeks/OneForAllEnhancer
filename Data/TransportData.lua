@@ -5,11 +5,8 @@ enhancer.TransportData = ns
 -- Source: SimpleDocks (CurseForge file 9926638).
 -- WoW Forever's boats, zeppelins and skycutters.
 --
--- Timings are in seconds. All but one are the verified times shipped in
--- DockWatch 1.8.0 by Wyveryx (MIT License), measured in game on Forever.
--- The Feathermoon ferry has no verified Forever times yet: its loop is
--- NauticusClassic's Classic measurement (MIT License, psynct) and its trips
--- are split evenly, so that route always shows as an estimate.
+-- Timings in seconds, measured on Forever by Wyveryx.
+-- Updated from DockWatch 1.8.6 (MIT, CurseForge file 9953735).
 --
 -- A route is one vehicle going round a loop. Its clock starts (0 seconds) as
 -- it leaves stops[1]. legs[i] is the trip from stops[i] to the next stop (the
@@ -25,6 +22,7 @@ ns.PLACES = {
     gromgol = { name = "Grom'gol", zone = "Stranglethorn Vale" },
     bootybay = { name = "Booty Bay", zone = "Stranglethorn Vale" },
     ratchet = { name = "Ratchet", zone = "The Barrens" },
+    ironforge = { name = "Ironforge", zone = "Ironforge" },
     stormwind = { name = "Stormwind", zone = "Stormwind Harbor" },
     auberdine = { name = "Auberdine", zone = "Darkshore" },
     ruttheran = { name = "Rut'theran Village", zone = "Teldrassil" },
@@ -47,7 +45,7 @@ ns.ROUTES = {
             { place = "undercity", pier = { 0, 2063.3, 296.6 } },
             { place = "orgrimmar", pier = { 1, 1314.4, -4659.6 }, wait = 61.1 },
         },
-        legs = { 104.2, 130.0 },
+        legs = { 104.2, 129.8 },
     },
     {
         id = "gromgol-durotar", vehicle = "zeppelin", faction = "Horde", loop = 303.35,
@@ -55,7 +53,7 @@ ns.ROUTES = {
             { place = "gromgol", pier = { 0, -12451.3, 221.5 } },
             { place = "orgrimmar", pier = { 1, 1362.0, -4637.0 }, wait = 61.0 },
         },
-        legs = { 104.6, 77.8 },
+        legs = { 104.3, 77.2 },
     },
     {
         id = "gromgol-tirisfal", vehicle = "zeppelin", faction = "Horde", loop = 335.3,
@@ -63,7 +61,7 @@ ns.ROUTES = {
             { place = "gromgol", pier = { 0, -12402.5, 206.0 } },
             { place = "undercity", pier = { 0, 2046.1, 237.8 }, wait = 60.9 },
         },
-        legs = { 118.4, 94.8 },
+        legs = { 118.3, 94.9 },
     },
     {
         id = "bootybay-ratchet", vehicle = "ship", faction = "both", loop = 350.82,
@@ -79,7 +77,7 @@ ns.ROUTES = {
             { place = "stormwind", pier = { 0, -8645.5, 1333.2 } },
             { place = "auberdine", pier = { 1, 6547.4, 949.1 }, wait = 61.2, pierName = "Mist's Edge" },
         },
-        legs = { 58.3, 66.4 },
+        legs = { 57.8, 66.4 },
     },
     {
         id = "auberdine-ruttheran", vehicle = "ship", faction = "Alliance", loop = 316.18,
@@ -87,17 +85,17 @@ ns.ROUTES = {
             { place = "auberdine", pier = { 1, 6590.0, 765.8 }, pierName = "Mist's Edge" },
             { place = "ruttheran", pier = { 1, 8547.3, 1019.6 }, wait = 61.0 },
         },
-        legs = { 90.8, 103.2 },
+        legs = { 90.5, 103.2 },
     },
     {
         -- one boat on a three-stop circuit: Auberdine, Menethil, Southshore, Auberdine
         id = "auberdine-menethil-southshore", vehicle = "ship", faction = "Alliance", loop = 486.21,
         stops = {
             { place = "auberdine", pier = { 1, 6411.4, 824.7 }, pierName = "The Long Wash" },
-            { place = "menethil", pier = { 0, -3708.0, -571.2 }, wait = 61.0, pierName = "Baradin Bay" },
-            { place = "southshore", pier = { 0, -1094.8, -551.3 }, wait = 60.95, pierName = "Western Strand" },
+            { place = "menethil", pier = { 0, -3708.0, -571.2 }, wait = 60.61, pierName = "Baradin Bay" },
+            { place = "southshore", pier = { 0, -1094.8, -551.3 }, wait = 61.1, pierName = "Western Strand" },
         },
-        legs = { 79.0, 141.0, 83.4 },
+        legs = { 79.0, 140.8, 83.7 },
     },
     {
         id = "menethil-theramore", vehicle = "ship", faction = "Alliance", loop = 329.32,
@@ -105,15 +103,15 @@ ns.ROUTES = {
             { place = "menethil", pier = { 0, -3904.3, -591.8 }, pierName = "Baradin Bay" },
             { place = "theramore", pier = { 1, -4017.4, -4746.8 }, wait = 60.5 },
         },
-        legs = { 102.9, 104.9 },
+        legs = { 102.9, 104.2 },
     },
     {
-        id = "dalaran-valanaar", vehicle = "skycutter", faction = "both", loop = 353.74,
+        id = "dalaran-valanaar", vehicle = "skycutter", faction = "both", loop = 358.75,
         stops = {
             { place = "dalaran", pier = { 0, 543.5, 429.5 } },
-            { place = "valanaar", pier = { 2991, 1851.8, 570.6 }, wait = 61.1 },
+            { place = "valanaar", pier = { 2991, 1851.8, 570.6 }, wait = 60.9 },
         },
-        legs = { 106.3, 125.4 },
+        legs = { 106.6, 130.0 },
     },
     {
         id = "valanaar-skywatcher", vehicle = "skycutter", faction = "Horde", loop = 347.0,
@@ -129,16 +127,46 @@ ns.ROUTES = {
             { place = "powderfuse", pier = { 0, -8190.7, -5720.7 } },
             { place = "steamwheedle", pier = { 1, -6936.0, -4943.3 }, wait = 61.1 },
         },
-        legs = { 73.3, 75.9 },
+        legs = { 73.6, 75.7 },
     },
     {
-        id = "feralas-feathermoon", vehicle = "ship", faction = "Alliance", loop = 317.05, estimated = true,
+        id = "feralas-feathermoon", vehicle = "ship", faction = "Alliance", loop = 317.04,
         stops = {
-            { place = "forgottencoast", pier = { 1, -4350.0, 2440.0 } },
-            { place = "feathermoon", pier = { 1, -4300.0, 3274.0 }, wait = 61.0 },
+            { place = "forgottencoast", pier = { 1, -4353.6, 2446.1 } },
+            { place = "feathermoon", pier = { 1, -4199.3, 3281.1 }, wait = 61.03 },
         },
-        legs = { 97.5, 97.5 },
+        legs = { 136.01, 58.95 },
     },
+    {
+        id = "deeprun-portal", vehicle = "tram", faction = "both", loop = 143.34, track = 1,
+        stops = {
+            { place = "ironforge", pier = { 369, 5.1, 8 } },
+            { place = "stormwind", pier = { 369, 5.1, 2490.3 }, wait = 12.07 },
+        },
+        legs = { 59.2, 58.6 },
+    },
+    {
+        id = "deeprun-far", vehicle = "tram", faction = "both", loop = 143.34, track = 2,
+        stops = {
+            { place = "ironforge", pier = { 369, -46.4, 11.5 } },
+            { place = "stormwind", pier = { 369, -46.4, 2494.5 }, wait = 12.07 },
+        },
+        legs = { 59.2, 59.1 },
+    },
+}
+
+-- Previous offsets, in wire event order, for records that predate the event field.
+ns.PREVIOUS_OFFSETS = {
+    ["tirisfal-durotar"] = { 0, 295.3, 165.3, 104.2 },
+    ["gromgol-durotar"] = { 0, 243.4, 165.6, 104.6 },
+    ["gromgol-tirisfal"] = { 0, 274.1, 179.3, 118.4 },
+    ["stormwind-auberdine"] = { 0, 185.9, 119.5, 58.3 },
+    ["auberdine-ruttheran"] = { 0, 255, 151.8, 90.8 },
+    ["auberdine-menethil-southshore"] = { 0, 425.35, 140, 79, 341.95, 281 },
+    ["menethil-theramore"] = { 0, 268.3, 163.4, 102.9 },
+    ["dalaran-valanaar"] = { 0, 292.8, 167.4, 106.3 },
+    ["powderfuse-steamwheedle"] = { 0, 210.3, 134.4, 73.3 },
+    ["feralas-feathermoon"] = { 0, 256, 158.5, 97.5 },
 }
 
 -- OneForAll 6.6.0 Map Landmarks coordinates, in route stop order.
@@ -155,6 +183,8 @@ ns.PINS = {
   ["valanaar-skywatcher"] = {{2665, 57.7, 81.0}, {1412, 34.3, 26.1}},
   ["powderfuse-steamwheedle"] = {{2548, 80.6, 54.6}, {1446, 68.6, 23.0}},
   ["feralas-feathermoon"] = {{1444, 43.1, 42.8}, {1444, 31.0, 39.5}},
+  ["deeprun-portal"] = {{1455, 84.1, 50.1}, {1453, 66.7, 33.2}},
+  ["deeprun-far"] = {{1455, 84.1, 50.1}, {1453, 66.7, 33.2}},
 }
 
 --[=[
