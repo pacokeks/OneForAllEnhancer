@@ -6,44 +6,65 @@
 ## Dependencies: OneForAll
 ## OptionalDeps: Auctionator, Bagnon, HealBot
 ## SavedVariablesPerCharacter: OneForAllEnhancerChatHistory
+## SavedVariables: OneForAllEnhancerDungeonTimes
 ## DefaultState: enabled
-## Version: 1.0.9
+## Version: 1.1.0
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
-Core.lua
-Locales_ruRU.lua
-Names_ruRU.lua
-Russian.lua
-Locales.lua
-TrainerCosts.lua
-TrainerSpells.lua
-BookAlerts.lua
-# BuffThanks.lua disabled while isolating the SendChatMessage taint.
-LootFeedStyle.lua
-TooltipMouse.lua
-RareNpcIDs.lua
-RareAlerts.lua
-Restocking.lua
-WishlistOverview.lua
-Flights.lua
-PlayerTalents.lua
-GatheringSkill.lua
-QuestRewardPrices.lua
-ChatHistory.lua
-MinimapCollector.lua
-MinimapTracking.lua
-WorldMap.lua
-PeerComms.lua
-GroupLanguage.lua
-TransportData.lua
-TransportTimers.lua
-Dungeon.lua
-Wishlist.lua
-ShieldBoard.lua
-ShieldBoardView.lua
-BagnonSort.lua
-BagnonSlots.lua
-HealBotRanks.lua
-InfoBarRates.lua
-Settings.lua
+Core\Core.lua
+Core\RestockingEvents.lua
+Locales\OneForAll_ruRU.lua
+Locales\Names_ruRU.lua
+Locales\Russian.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\Locales.lua
+Data\TrainerCosts.lua
+Modules\NPCs\TrainerSpells.lua
+Modules\NPCs\BookAlerts.lua
+Modules\Social\BuffThanks.lua
+Modules\Bags\LootFeedStyle.lua
+Modules\Tooltips\TooltipMouse.lua
+Data\RareNpcIDs.lua
+Data\RareLoot.lua
+Data\RareSpawns.lua
+Modules\NPCs\RareAlertView.lua
+Modules\NPCs\RareAlerts.lua
+Modules\NPCs\RareMapPins.lua
+Modules\NPCs\RareMapTooltip.lua
+Modules\Merchant\Restocking.lua
+Modules\Merchant\WishlistOverview.lua
+Modules\Map\Flights.lua
+Modules\Tooltips\PlayerTalents.lua
+Modules\Tooltips\GatheringSkill.lua
+Modules\Tooltips\HunterPetSkills.lua
+Modules\NPCs\QuestRewardPrices.lua
+Modules\Social\ChatHistory.lua
+Modules\Map\MinimapCollector.lua
+Modules\Map\MinimapTracking.lua
+Modules\Map\WorldMap.lua
+Modules\Social\PeerComms.lua
+Modules\Social\GroupLanguage.lua
+Data\TransportData.lua
+Modules\Map\TransportTimers.lua
+Modules\Map\Dungeon.lua
+Modules\Merchant\Wishlist.lua
+Modules\Combat\ShieldBoard.lua
+Modules\Combat\ShieldBoardView.lua
+Modules\Bags\BagnonSort.lua
+Modules\Bags\BagnonSlots.lua
+Modules\Bags\EasyItemDestroy.lua
+Modules\Combat\HealBotRanks.lua
+Modules\Combat\HunterRange.lua
+Modules\Interface\InfoBarRates.lua
+Modules\Map\DungeonTimes.lua
+Modules\Map\DungeonTimesView.lua
+Settings\Builder.lua
+Settings\RestockingPage.lua
+Settings\ShieldBoardPage.lua
+Settings\EnhancerPage.lua
+Settings\Panel.lua

@@ -1,0 +1,203 @@
+local _, enhancer = ...
+local FLT = enhancer.OneForAll
+if not FLT then return end
+
+-- The alert RareScanner shows: sound, raid-warning text, chat line and a secure click-to-target button.
+local Q, L = FLT.QoL, FLT.L
+local position = "nearbyRareAlertsPos"
+local View = {}
+enhancer.RareAlertView = View
+local button, model, titleText, nameText, hintText, lootBar, warning, waiter, current, lastSound
+local function N(text) return text end
+local HEADERS = { npc = N"Rare creature nearby", container = N"Treasure nearby", event = N"Event nearby" }
+
+local function place()
+  local offset = Q.Get(position)
+  button:ClearAllPoints()
+  button:SetPoint("TOP", UIParent, "TOP", offset[1], offset[2])
+end
+
+local function build()
+  button = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate, BackdropTemplate")
+  button:Hide()
+  button:SetSize(240, 62)
+  button:SetFrameStrata("HIGH")
+  button:SetClampedToScreen(true)
+  button:SetMovable(true)
+  button:RegisterForClicks("AnyUp", "AnyDown")
+  button:RegisterForDrag("LeftButton")
+  button:SetAttribute("type1", "macro")
+  button:SetAttribute("type2", "closeAlert")
+  button.closeAlert = function() View.Hide() end
+  button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+  button:SetBackdropColor(0.06, 0.06, 0.08, 0.96)
+  button:SetBackdropBorderColor(0.85, 0.64, 0.24, 1)
+  titleText = FLT.NewFS(button, nil, "OVERLAY", "GameFontNormal")
+  titleText:SetPoint("TOP", 0, -8)
+  nameText = FLT.NewFS(button, nil, "OVERLAY", "GameFontHighlight")
+  nameText:SetPoint("TOPLEFT", 24, -24)
+  nameText:SetPoint("TOPRIGHT", -24, -24)
+  hintText = FLT.NewFS(button, nil, "OVERLAY", "GameFontDisableSmall")
+  hintText:SetPoint("BOTTOM", 0, 7)
+  local close = CreateFrame("Button", nil, button, "UIPanelCloseButtonNoScripts")
+  close:SetSize(20, 20)
+  close:SetPoint("TOPRIGHT", 0, 0)
+  close:SetScript("OnClick", function() View.Hide() end)
+  model = CreateFrame("PlayerModel", nil, button)
+  model:SetSize(120, 120)
+  model:SetPoint("BOTTOM", button, "TOP", 0, 2)
+  lootBar = CreateFrame("Frame", nil, button)
+  lootBar:SetPoint("TOP", button, "BOTTOM", 0, -3)
+  button:SetScript("OnDragStart", function(self)
+    if not InCombatLockdown() then self:StartMoving() end
+  end)
+  button:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    if InCombatLockdown() then return end
+    local x = self:GetCenter() - UIParent:GetCenter()
+    Q.Set(position, { math.floor(x + 0.5), math.floor(self:GetTop() - UIParent:GetTop() + 0.5) })
+    place()
+  end)
+end
+
+-- Loot bar like RareScanner's: the first ten existing items of the list, sorted by quality,
+-- drop chance and name once their data has loaded. shortcut: no "upgrade first" order.
+local MAX_ITEMS, ICON_SIZE = 10, 20
+local icons, lootQuery = {}, 0
+
+-- Item icon: tooltip on hover, Shift-click links it, Ctrl-click previews it. Also used by the map popup.
+function View.ItemIcon(itemID)
+  local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant -- WoW Forever: C_Item only
+  return instant and select(5, instant(itemID))
+end
+
+function View.ItemButton(parent, size)
+  local icon = CreateFrame("Button", nil, parent)
+  icon:SetSize(size, size)
+  icon.texture = icon:CreateTexture(nil, "ARTWORK")
+  icon.texture:SetAllPoints()
+  icon:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetItemByID(self.itemID)
+    GameTooltip:Show()
+  end)
+  icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  icon:SetScript("OnClick", function(self)
+    local _, link = GetItemInfo(self.itemID)
+    if link then HandleModifiedItemClick(link) end
+  end)
+  return icon
+end
+
+local function itemIcon(index)
+  icons[index] = icons[index] or View.ItemButton(lootBar, ICON_SIZE)
+  return icons[index]
+end
+
+local function drawLoot(items)
+  for _, icon in ipairs(icons) do icon:Hide() end
+  for index, entry in ipairs(items) do
+    local icon = itemIcon(index)
+    icon.itemID = entry[1]
+    icon.texture:SetTexture(View.ItemIcon(entry[1]))
+    icon:ClearAllPoints()
+    icon:SetPoint("LEFT", lootBar, "LEFT", (index - 1) * ICON_SIZE, 0)
+    icon:Show()
+  end
+  lootBar:SetSize(math.max(1, #items) * ICON_SIZE, ICON_SIZE)
+end
+
+local function better(a, b)
+  local nameA, _, qualityA = GetItemInfo(a[1])
+  local nameB, _, qualityB = GetItemInfo(b[1])
+  qualityA, qualityB = qualityA or 1, qualityB or 1
+  if qualityA ~= qualityB then return qualityA > qualityB end
+  if a[2] ~= b[2] then return a[2] > b[2] end
+  if nameA and nameB and nameA ~= nameB then return nameA < nameB end
+  return a[1] < b[1]
+end
+
+local function fillLoot(loot)
+  lootQuery = lootQuery + 1
+  local query, items = lootQuery, {}
+  for _, entry in ipairs(loot or {}) do
+    if #items == MAX_ITEMS then break end
+    if not (C_Item and C_Item.DoesItemExistByID) or C_Item.DoesItemExistByID(entry[1]) then items[#items + 1] = entry end
+  end
+  drawLoot(items)
+  local waiting = #items
+  for _, entry in ipairs(items) do
+    Item:CreateFromItemID(entry[1]):ContinueOnItemLoad(function()
+      waiting = waiting - 1
+      if waiting > 0 or query ~= lootQuery then return end
+      table.sort(items, better)
+      drawLoot(items)
+    end)
+  end
+end
+
+-- Secure frames can't be built, changed, shown or hidden in combat, so this waits for it to end.
+local function update()
+  if InCombatLockdown() then
+    if not waiter then
+      waiter = CreateFrame("Frame")
+      waiter:SetScript("OnEvent", function(self, event)
+        self:UnregisterEvent(event)
+        update()
+      end)
+    end
+    waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return
+  end
+  if not current then
+    if button then button:Hide() end
+    return
+  end
+  if not button then build() end
+  local npc = current.kind == "npc"
+  titleText:SetText(L[HEADERS[current.kind]])
+  nameText:SetText(current.name)
+  hintText:SetText(npc and L["Click to target"] or L["Not targetable"])
+  button:SetAttribute("macrotext", npc and "/cleartarget\n/targetexact " .. current.name or "")
+  -- shortcut: model by creature ID; RareScanner has display IDs per NPC. Add a table if models stay empty.
+  if npc and current.id and model.SetCreature then
+    model:ClearModel()
+    model:SetCreature(current.id)
+    model:Show()
+  else
+    model:Hide()
+  end
+  fillLoot(Q.Get("rareAlertLoot") and current.loot or nil)
+  place()
+  button:Show()
+end
+
+local function announce(message)
+  if not warning then
+    warning = CreateFrame("Frame", nil, UIParent, "RaidWarningFrameTemplate")
+    warning:UnregisterAllEvents()
+    warning:SetPoint("TOP", RaidWarningFrame, "TOP")
+  end
+  warning:AddMessage(message, ChatTypeInfo.RAID_WARNING, 3)
+end
+
+-- kind: "npc", "container" or "event"; sound, messages, button and loot bar each have a switch.
+function View.Show(kind, id, name, loot)
+  if Q.Get("rareAlertSound") and (not lastSound or GetTime() - lastSound > 0.9) then
+    lastSound = GetTime()
+    PlaySound(kind == "npc" and SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK, "Master")
+  end
+  if FlashClientIcon then FlashClientIcon() end
+  if Q.Get("rareAlertMessages") then
+    local message = L["%s found!"]:format(name)
+    if RaidWarningFrame then FLT.SafeCall("RareAlerts", announce, message) end
+    print("|cffffd200OneForAll Enhancer:|r " .. message)
+  end
+  current = Q.Get("rareAlertButton") and { kind = kind, id = id, name = name, loot = loot } or nil
+  if current or button then update() end
+end
+
+function View.Hide()
+  current = nil
+  if button then update() end
+end
