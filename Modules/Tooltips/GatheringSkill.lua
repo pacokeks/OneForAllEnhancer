@@ -3,7 +3,8 @@ local FLT = enhancer.OneForAll
 local guide = FLT and FLT.GATHER_GUIDE
 local tooltip = GameTooltip
 local objectType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Object
-if not (guide and guide.Herbalism and guide.Herbalism.nodes and guide.Mining and guide.Mining.nodes
+if not (FLT and FLT.L and FLT.QoL and FLT.QoL.Get
+    and guide and guide.Herbalism and guide.Herbalism.nodes and guide.Mining and guide.Mining.nodes
     and tooltip and tooltip.GetPrimaryTooltipData
     and objectType and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall) then return end
 
@@ -44,14 +45,8 @@ local function isPublicTable(value)
 end
 
 local herbRanks, herbNames = {}, {}
-local function requirement(name)
-  -- shortcut: exact known node names only, expand when more client names are verified.
-  if veins[name] then return "Mining", veins[name] end
-  for vein, rank in pairs(veins) do
-    if FLT.Name and name == FLT.Name(vein) then return "Mining", rank end
-  end
-
-  if herbRanks[name] then return "Herbalism", herbRanks[name] end
+local function herbRank(name)
+  if herbRanks[name] then return herbRanks[name] end
   if not (C_Item and C_Item.GetItemNameByID) then return end
   for _, node in ipairs(guide.Herbalism.nodes) do
     local itemID, rank = node[1], node[2]
@@ -66,7 +61,17 @@ local function requirement(name)
       end
     end
   end
-  if herbRanks[name] then return "Herbalism", herbRanks[name] end
+  return herbRanks[name]
+end
+
+local function requirement(name)
+  -- shortcut: exact known node names only, expand when more client names are verified.
+  if veins[name] then return "Mining", veins[name] end
+  for vein, rank in pairs(veins) do
+    if FLT.Name and name == FLT.Name(vein) then return "Mining", rank end
+  end
+  local rank = herbRank(name)
+  if rank then return "Herbalism", rank end
 end
 
 local function playerSkill(profession)
@@ -78,10 +83,16 @@ local function playerSkill(profession)
     if not isPublic(index) then
       complete = false
     elseif index then
-      local _, _, rank, _, _, _, skillLine, modifier = GetProfessionInfo(index)
-      if not isPublic(skillLine) or type(skillLine) ~= "number" then
+      local name, _, rank, _, _, _, skillLine, modifier = GetProfessionInfo(index)
+      local matches
+      if isPublic(skillLine) and type(skillLine) == "number" and skillLine > 0 then
+        matches = skillLine == skillLines[profession]
+      elseif profession == "Herbalism" and FLT.SkillKey and isPublic(name) and type(name) == "string" then
+        matches = FLT.SkillKey(name) == profession
+      else
         complete = false
-      elseif skillLine == skillLines[profession] then
+      end
+      if matches then
         if isPublic(rank) and type(rank) == "number" and isPublic(modifier)
             and (modifier == nil or type(modifier) == "number") then
           return rank + (modifier or 0)

@@ -54,5 +54,7 @@ function enhancer.TransportDockWatch(stop)
   if track and (FLT.IsSecret(event.lane) or event.lane ~= track) then return end
   local left = docked and dep or arr
   local duration = docked and stop.wait or (stop.route.loop - stop.wait)
-  return left, docked, math.max(0, 1 - left / duration)
+  local stamp = event.confirmedAt
+  if FLT.IsSecret(stamp) or type(stamp) ~= "number" then stamp = nil end
+  return left, docked, math.max(0, 1 - left / duration), stamp
 end

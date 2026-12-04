@@ -36,22 +36,30 @@ function comms.GroupChannel()
   if LE_PARTY_CATEGORY_INSTANCE and IsInGroup and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
   return groupChannel()
 end
+comms.HomeGroupChannel = groupChannel
+
+function comms.PayloadLimit(topic)
+  return maxBytes - #topic - 3
+end
 
 function comms.Send(topic, payload, channel)
   -- Omit the channel to send once to the current group and once to the guild.
   local packet = "1\t" .. topic .. "\t" .. payload
-  if #packet > maxBytes or packet:find("%z") or not (C_ChatInfo and C_ChatInfo.SendAddonMessage and register()) then return end
+  if #packet > maxBytes or packet:find("%z") then return nil, "invalid packet" end
+  if not (C_ChatInfo and C_ChatInfo.SendAddonMessage and register()) then return nil, "prefix or API unavailable" end
   if channel == "INSTANCE_CHAT" then
-    if comms.GroupChannel() == channel then pcall(C_ChatInfo.SendAddonMessage, prefix, packet, channel) end
+    if comms.GroupChannel() == channel then return pcall(C_ChatInfo.SendAddonMessage, prefix, packet, channel) end
     return
   end
   local group = groupChannel()
   if (not channel or channel == group) and group then
+    if channel then return pcall(C_ChatInfo.SendAddonMessage, prefix, packet, group) end
     pcall(C_ChatInfo.SendAddonMessage, prefix, packet, group)
   end
   if (not channel or channel == "GUILD") and IsInGuild and IsInGuild() then
-    pcall(C_ChatInfo.SendAddonMessage, prefix, packet, "GUILD")
+    return pcall(C_ChatInfo.SendAddonMessage, prefix, packet, "GUILD")
   end
+  return nil, "channel unavailable"
 end
 
 frame:RegisterEvent("PLAYER_LOGIN")

@@ -1,13 +1,31 @@
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local UI, L = FLT and FLT.UI, FLT and FLT.L
-if not (UI and UI.FramedPanel and L and FLT.NewFS and FLT.SetTex and CreateFrame) then return end
+local Q = FLT and FLT.QoL
+if not (UI and UI.FramedPanel and L and Q and FLT.NewFS and FLT.SetTex and CreateFrame) then return end
 
 local view = {}
 enhancer.TransportTimerView = view
 
 local panel, rows = nil, {}
 local width, rowHeight = 290, 40
+local position = "nearbyTransportTimerPos"
+
+local function placePanel(self)
+  local offset = Q.Get(position) or { 0, -110 }
+  self:ClearAllPoints()
+  self:SetPoint("TOP", UIParent, "TOP", offset[1], offset[2])
+end
+
+local function stopDragging(self)
+  if not self.moving then return end
+  self.moving = nil
+  self:StopMovingOrSizing()
+  local x = self:GetCenter() - UIParent:GetCenter()
+  local y = self:GetTop() - UIParent:GetTop()
+  Q.Set(position, { x, y })
+  placePanel(self)
+end
 local function createRow(index)
   local row = CreateFrame("Frame", nil, panel)
   row:SetPoint("TOPLEFT", 0, -(index - 1) * rowHeight)
@@ -37,10 +55,19 @@ end
 function view.Row(index, icon, title, message, progress)
   if not panel then
     panel = CreateFrame("Frame", "OneForAllEnhancerTransportTimer", UIParent)
-    panel:SetPoint("TOP", UIParent, "TOP", 0, -110)
+    placePanel(panel)
     panel:SetFrameStrata("MEDIUM")
     panel:SetClampedToScreen(true)
     UI.FramedPanel(panel)
+    panel:SetMovable(true)
+    panel:EnableMouse(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", function(self)
+      self.moving = true
+      self:StartMoving()
+    end)
+    panel:SetScript("OnDragStop", stopDragging)
+    panel:SetScript("OnHide", stopDragging)
   end
   local row = rows[index] or createRow(index)
   FLT.SetTex(row.icon, icon)

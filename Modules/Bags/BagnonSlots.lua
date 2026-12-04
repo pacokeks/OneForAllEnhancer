@@ -29,22 +29,24 @@ local function altClickLock(button, mouseButton, down)
   local locked = GetOrCreateTableEntry(cache, "locked")
   local slot = button:GetID()
   locked[slot] = not locked[slot] or nil
-  button:SendSignal("LOCKING_TOGGLED")
+  updateLockIcon(button)
 end
 
 local function installLockIcons(group)
   if InCombatLockdown() then return end
   for _, button in ipairs(group.buttons) do
-    if not lockIcons[button] then
+    if not lockIcons[button] and type(button.GetBagInfo) == "function" then
       local icon = button:CreateTexture(nil, "OVERLAY", nil, 7)
       icon:SetAtlas("legionmission-lock")
       icon:SetSize(12, 12)
       icon:SetPoint("TOPLEFT", 1, -1)
       lockIcons[button] = icon
-      hooksecurefunc(button, "UpdateIgnored", updateLockIcon)
+      if type(button.UpdateIgnored) == "function" then
+        hooksecurefunc(button, "UpdateIgnored", updateLockIcon)
+      end
       button:HookScript("PostClick", altClickLock)
     end
-    updateLockIcon(button)
+    if lockIcons[button] then updateLockIcon(button) end
   end
 end
 

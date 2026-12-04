@@ -47,6 +47,7 @@ local defaults = {
   mmExcludedButtons = {}, mapFadeWhileMoving = true,
   mapSpiritHealers = false,
   nearbyTransportTimers = true, mapTransportTimers = true,
+  nearbyTransportTimerPos = { 0, -110 },
   shareTransportTimers = true,
   liftTimers = false, useLiveDockWatchTimings = false,
   provideDockWatchAPI = true,

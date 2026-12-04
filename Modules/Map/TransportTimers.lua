@@ -6,11 +6,13 @@ local function N(s) return s end -- marks a text that is translated where it is 
 local data = enhancer.TransportData
 local Q, L, UI = FLT.QoL, FLT.L, FLT.UI
 local view = enhancer.TransportTimerView
+local realm = enhancer.TransportRealm
 local api = enhancer.TransportAPI
 local sync = enhancer.TransportPeerSync
 local measurements = enhancer.TransportMeasurements
-if not (data and view and Q and Q.Get and Q.On and L and UI
+if not (data and view and realm and Q and Q.Get and Q.On and L and UI
     and FLT.IsSecret and FLT.SafeCall and CreateFrame and C_Timer and C_Timer.NewTicker) then return end
+local realmKeys, realmTag, sameRealm = realm.Keys, realm.Tag, realm.Matches
 local nearbyKey, mapKey = "nearbyTransportTimers", "mapTransportTimers"
 local liftKey, lifts = "liftTimers", enhancer.TransportLifts
 local shareKey, comms = "shareTransportTimers", enhancer.PeerComms
@@ -92,32 +94,30 @@ local function updateTiming(saved)
   end
 end
 
-local function realmIdentity()
-  local name = GetRealmName and GetRealmName()
-  if not FLT.IsSecret(name) and type(name) == "string" and name ~= "" then return name end
-  local guid = UnitGUID and UnitGUID("player")
-  if FLT.IsSecret(guid) or type(guid) ~= "string" then return end
-  local id = guid:match("^Player%-(%d+)%-")
-  if id then return "realm:" .. id end
-end
-
 local confirmed, lastCall, sessionSightings = {}, {}, {}
 local function realmSightings(create, fromPeers)
-  local realm = realmIdentity()
+  local realm, alias = realmKeys()
   if not realm or type(OneForAllDB) ~= "table" then
     if not fromPeers then return sessionSightings end
     return
   end
   local key = fromPeers and "enhancerTransportPeers" or "enhancerTransportTimers"
   local pending = not fromPeers and next(sessionSightings)
-  if create or pending then
+  local realms = OneForAllDB[key]
+  local alternate = realms and alias and realms[alias]
+  if create or pending or alternate then
     OneForAllDB[key] = OneForAllDB[key] or {}
-    local realms = OneForAllDB[key]
+    realms = OneForAllDB[key]
     realms[realm] = realms[realm] or {}
   end
-  local realms = OneForAllDB[key]
   local saved = realms and realms[realm]
   updateTiming(saved)
+  if alternate and alternate ~= saved then
+    updateTiming(alternate)
+    for id, sighting in pairs(alternate) do
+      if not saved[id] or (confirmed[id] ~= saved[id] and sighting.seen > saved[id].seen) then saved[id] = sighting end
+    end
+  end
   if pending then
     for id, sighting in pairs(sessionSightings) do
       if not saved[id] or sighting.seen > saved[id].seen then saved[id] = sighting end
@@ -128,8 +128,15 @@ local function realmSightings(create, fromPeers)
 end
 
 local invalidBefore, restartAt = 0, nil
+local function readRestart()
+  local restarts = type(OneForAllDB) == "table" and OneForAllDB.enhancerTransportRestarts
+  if not restarts then return end
+  local realm, alias = realmKeys()
+  invalidBefore = math.max(invalidBefore, tonumber(restarts[realm]) or 0, tonumber(restarts[alias]) or 0)
+end
 local function fresh(sighting, now)
   return sighting and type(sighting.seen) == "number" and type(sighting.zero) == "number"
+    and (sighting.source ~= "relayed-estimate" or sighting.timing == timingVersion)
     and sighting.seen >= invalidBefore and now >= sighting.seen and now - sighting.seen <= sightingAge
 end
 
@@ -140,6 +147,7 @@ local function peerEnabled(sighting)
 end
 
 local requestTopic, reportTopic, fixTopic = "TRQ1", "TRS1", "TRF2"
+local groupRequestTopic, estimateTopic = "TRQ2", "TRE1"
 -- Each report record is a route letter, a stop/event digit, and a ten-digit server timestamp.
 local recordBytes = 12
 local function record(route, sighting)
@@ -154,9 +162,31 @@ local function record(route, sighting)
   if event then return route.wire .. event .. ("%010d"):format(math.floor(sighting.seen)) end
 end
 
-local function report(records, channel)
-  local realm = realmIdentity()
-  if realm and #records > 0 then comms.Send(reportTopic, realm .. "\t" .. table.concat(records), channel) end
+local function sendTransport(topic, payload, channel)
+  local ok, result = comms.Send(topic, payload, channel)
+  if debugLog then
+    local detail = ""
+    local secret = FLT.IsSecret(result)
+    if secret then detail = "restricted"
+    elseif type(result) == "number" or type(result) == "boolean" or ok == nil then detail = tostring(result) end
+    local status = ok == nil and "unavailable" or ok and (secret or result ~= false) and "API returned" or "API failed"
+    trace(("Sync send %s %s %s %s"):format(topic, channel or "group/guild", status, detail))
+  end
+end
+local function report(topic, records, channel, realm)
+  realm = realm or realmKeys()
+  if not realm or #records == 0 then return end
+  local limit = comms.PayloadLimit(topic) - #realm - 1
+  local batch = ""
+  for _, entry in ipairs(records) do
+    if #entry > limit then return end
+    if #batch + #entry > limit then
+      sendTransport(topic, realm .. "\t" .. batch, channel)
+      batch = ""
+    end
+    batch = batch .. entry
+  end
+  sendTransport(topic, realm .. "\t" .. batch, channel)
 end
 
 local function observe(stop, arrival, observedAt, source)
@@ -174,12 +204,10 @@ local function observe(stop, arrival, observedAt, source)
   trace("Saved " .. id .. (arrival and " arrival" or " departure")
     .. (saved == sessionSightings and " (session only)" or ""))
   if Q.Get(shareKey) and comms then
-    if source == "waypoint" then
-      local realm = realmIdentity()
-      if realm then comms.Send(fixTopic, realm .. "\t" .. record(stop.route, saved[id])) end
-    else
-      report({record(stop.route, saved[id])})
-    end
+    local topic, records = source == "waypoint" and fixTopic or reportTopic, {record(stop.route, saved[id])}
+    local channel = comms.HomeGroupChannel()
+    if channel then report(topic, records, channel, realmTag()) end
+    report(topic, records, "GUILD")
   end
   if sync and not arrival and source ~= "waypoint" then sync.Send(stop, observedAt) end
   if api then api.Changed(stop) end
@@ -240,19 +268,30 @@ local function countdownText(left, docked, approximate)
   return (L[message] or message):format(timeText(left, approximate))
 end
 
+local debugSources = {}
+local function traceSource(stop, source)
+  if debugLog and debugSources[stop] ~= source then
+    debugSources[stop] = source
+    trace(("Timer source %s stop %d: %s"):format(stop.route.id, stop.index, source))
+  end
+end
 local function countdown(stop, saved, now, peers)
   local route = stop.route
   local sighting = saved and saved[route.id]
   local peer = peers and peers[route.id]
   local personal = fresh(sighting, now)
   if (not personal or confirmed[route.id] ~= sighting) and enhancer.TransportDockWatch then
-    local left, docked, progress = enhancer.TransportDockWatch(stop)
-    if left then return countdownText(left, docked, true), progress, left, docked end
+    local left, docked, progress, stamp = enhancer.TransportDockWatch(stop)
+    if left then
+      traceSource(stop, stamp and "DockWatch" or "DockWatch without observation timestamp")
+      return countdownText(left, docked, true), progress, left, docked
+    end
   end
   if peerEnabled(peer) and fresh(peer, now)
       and (not personal or (confirmed[route.id] ~= sighting and peer.seen > sighting.seen)) then
     sighting = peer
-  elseif not personal then return end
+  elseif not personal then traceSource(stop, "none"); return end
+  traceSource(stop, sighting.source or "local observation")
   local phase = (now - sighting.zero) % route.loop
   local departure = stop.departure == 0 and route.loop or stop.departure
   local docked = phase >= stop.arrival and phase < departure
@@ -489,7 +528,7 @@ SLASH_ONEFORALL_ENHANCER_TRANSPORTDEBUG1 = "/ofatransportdebug"
 SlashCmdList.ONEFORALL_ENHANCER_TRANSPORTDEBUG = function(message)
   local command = (message or ""):match("^%s*(%a*)"):lower()
   if command == "on" then
-    debugLog, debugState = {}, nil
+    debugLog, debugState, debugSources = {}, nil, {}
     trace(("Started (nearby=%s, map=%s, sharing=%s)"):format(
       tostring(Q.Get(nearbyKey)), tostring(Q.Get(mapKey)), tostring(Q.Get(shareKey))))
     print("OFA transport debug on. Use /ofatransportdebug show after the ride.")
@@ -552,6 +591,7 @@ end
 
 local function refreshNearby(at, taxi, faction, saved, now, peers)
   local count = 0
+  local missing = {}
   local aboard = ride and ride.certain
   if Q.Get(nearbyKey) and aboard then
     local elapsed = GetTime() - ride.origin.clock
@@ -568,12 +608,14 @@ local function refreshNearby(at, taxi, faction, saved, now, peers)
           end
         else
           count = count + 1
+        if not message then missing[stop.route.wire] = true end
           showTransportRow(count, stop, message, progress)
         end
       end
     end
     if tram then
       count = count + 1
+      if not tramTime then missing[tram.route.wire] = true end
       showTransportRow(count, tram, tramTime, tramProgress)
     end
   end
@@ -585,6 +627,7 @@ local function refreshNearby(at, taxi, faction, saved, now, peers)
     end
   end
   view.Finish(count)
+  return missing
 end
 
 local LM = FLT.MapLandmarks
@@ -618,6 +661,30 @@ local function refreshMap(saved, now, peers)
 end
 
 local ticker, nextRefresh
+local lastRequest, requestPending
+local retryRoutes, retryChannel, retryAt, retryIndex
+local retryIntervals = { 5, 10, 15 }
+local function retryMissing(missing, clock)
+  local channel = next(missing) and comms and Q.Get(shareKey) and comms.HomeGroupChannel()
+  local realm = channel and realmTag()
+  if not realm then
+    retryRoutes, retryChannel, retryAt = nil, nil, nil
+    return
+  end
+  local wires = {}
+  for _, route in ipairs(data.ROUTES) do
+    if missing[route.wire] then wires[#wires + 1] = route.wire end
+  end
+  local routes = table.concat(wires)
+  if not retryRoutes or routes:find("[^" .. retryRoutes .. "]") or retryChannel ~= channel then
+    retryAt, retryIndex = clock, 1
+  end
+  retryRoutes, retryChannel = routes, channel
+  if clock < retryAt then return end
+  trace("Sync requested missing routes: " .. routes)
+  sendTransport(groupRequestTopic, realm .. "\t" .. routes, channel)
+  retryAt, retryIndex = clock + (retryIntervals[retryIndex] or 60), math.min(retryIndex + 1, 4)
+end
 local events = CreateFrame("Frame")
 local function sharedSightings()
   if Q.Get(shareKey) or Q.Get(dockPeerKey) or Q.Get(discoverKey) then return realmSightings(false, true) end
@@ -628,10 +695,11 @@ local function tick()
   local faction, taxi = UnitFactionGroup("player"), UnitOnTaxi and UnitOnTaxi("player")
   if restartAt and now >= restartAt then
     invalidBefore, restartAt = restartAt, nil
-    local realm = realmIdentity()
+    local realm, alias = realmKeys()
     if realm and type(OneForAllDB) == "table" then
       OneForAllDB.enhancerTransportRestarts = OneForAllDB.enhancerTransportRestarts or {}
       OneForAllDB.enhancerTransportRestarts[realm] = invalidBefore
+      if alias then OneForAllDB.enhancerTransportRestarts[alias] = invalidBefore end
     end
     resetRide()
     confirmed, lastCall = {}, {}
@@ -643,8 +711,10 @@ local function tick()
   if sync then sync.Tick() end
   if not nextRefresh or clock >= nextRefresh then
     nextRefresh = clock + 1
+    readRestart()
     local saved, peers = realmSightings(), sharedSightings()
-    refreshNearby(at, taxi, faction, saved, now, peers)
+    local missing = refreshNearby(at, taxi, faction, saved, now, peers)
+    retryMissing(missing, clock)
     refreshMap(saved, now, peers)
     if api then api.Update() end
   end
@@ -661,17 +731,22 @@ local replies, lastReply = {}, {}
 local conflicts = {}
 local function acceptPeer(stop, event, seen, sender, source)
   local now, route = GetServerTime(), stop.route
-  if seen < invalidBefore or seen > now or now - seen > sightingAge then return end
+  if seen < invalidBefore or seen > now or now - seen > sightingAge then
+    trace("Sync rejected expired or invalid sighting: " .. route.id)
+    return
+  end
   local offset = eventOffset(route, event)
   local localSightings, peers = realmSightings(), realmSightings(true, true)
   if not peers then return end
   local id = route.id
-  if peers[id] and peers[id].seen >= seen then return end
+  local prior = peers[id]
+  if peerEnabled(prior) and fresh(prior, now) and prior.source ~= "relayed-estimate" and prior.seen >= seen then return end
   local zero = seen - offset
   local own = localSightings and localSightings[id]
   if fresh(own, now) and confirmed[id] == own then
     local phase = (zero - own.zero) % route.loop
     if math.min(phase, route.loop - phase) > 5 then
+      if source == "peer-waypoint" then return end
       local prior = conflicts[id]
       if not prior or now - prior.seen > 300 then
         conflicts[id] = { zero = zero, seen = seen, sender = sender }
@@ -690,7 +765,11 @@ end
 
 local function receive(payload, channel, sender, source)
   local realm, records = payload:match("^([^\t]+)\t([A-Z%d]+)$")
-  if not realm or realm ~= realmIdentity() or not records or #records % recordBytes ~= 0 then return end
+  if not realm or not sameRealm(realm) or #records % recordBytes ~= 0 then
+    trace("Sync rejected report: realm or record format")
+    return
+  end
+  readRestart()
   local now, accepted = GetServerTime(), false
   for i = 1, #records, recordBytes do
     local wire, event, seen = records:sub(i, i + recordBytes - 1):match("^(%u)(%d)(%d+)$")
@@ -700,7 +779,10 @@ local function receive(payload, channel, sender, source)
       local stop = route.stops[math.floor(event / 2) + 1]
       if stop and seen <= now and now - seen <= sightingAge then
         local pending = replies[channel]
-        if pending then pending[wire] = math.max(pending[wire] or 0, seen) end
+        if pending then
+          local heard = source == "peer-waypoint" and pending.estimated or pending.observed
+          heard[wire] = math.max(heard[wire] or 0, seen)
+        end
         if acceptPeer(stop, event, seen, sender, source or "peer") then accepted = true end
       end
     end
@@ -708,37 +790,134 @@ local function receive(payload, channel, sender, source)
   if accepted then refreshNow() end
 end
 
-local function reply(realm, channel)
-  if realm ~= realmIdentity() or replies[channel] then return end
-  local now = GetTime()
-  if lastReply[channel] and now - lastReply[channel] < 30 then return end
-  local pending = {}
-  replies[channel] = pending
-  lastReply[channel] = now
-  C_Timer.After(1 + math.random() * 3, function()
-    if replies[channel] ~= pending then return end
-    replies[channel] = nil
-    local saved, nowServer, records = realmSightings(), GetServerTime(), {}
-    for _, route in ipairs(data.ROUTES) do
-      local sighting = saved and saved[route.id]
-      if fresh(sighting, nowServer) and sighting.source ~= "waypoint"
-          and math.floor(sighting.seen) > (pending[route.wire] or 0) then
-        records[#records + 1] = record(route, sighting)
+local function receiveEstimates(payload, channel)
+  if (channel ~= "PARTY" and channel ~= "RAID") or comms.HomeGroupChannel() ~= channel then return end
+  local realm, timing, records = payload:match("^([^\t]+)\t(%d+)\t([A-Z%d]+)$")
+  local width = 21
+  if not realm or not sameRealm(realm) or tonumber(timing) ~= timingVersion or #records % width ~= 0 then
+    trace("Sync rejected estimates: realm, timing or record format")
+    return
+  end
+  readRestart()
+  local now, accepted = GetServerTime(), false
+  local saved, peers = realmSightings(), realmSightings(true, true)
+  if not peers then return end
+  for i = 1, #records, width do
+    local wire, phase, stamp = records:sub(i, i + width - 1):match("^(%u)(%d%d%d%d%d%d%d%d%d%d)(%d+)$")
+    local route, zero, seen = routesByWire[wire], tonumber(phase), tonumber(stamp)
+    if route and zero <= now and now - zero <= route.loop + 60 then
+      local estimate = { zero = zero, seen = seen, timing = timingVersion, source = "relayed-estimate" }
+      local own, prior = saved and saved[route.id], peers[route.id]
+      if fresh(estimate, now) and not fresh(own, now) and
+          (not peerEnabled(prior) or not fresh(prior, now) or (prior.source == estimate.source and seen > prior.seen)) then
+        peers[route.id], accepted = estimate, true
+        trace("Sync accepted estimate: " .. route.id)
+        if api then api.Changed(route.stops[1]) end
+      else
+        trace("Sync skipped estimate: older, expired or stronger timer for " .. route.id)
       end
     end
-    report(records, channel)
+  end
+  if accepted then refreshNow() end
+end
+
+local function relayEstimate(route, peer, now)
+  if peerEnabled(peer) and fresh(peer, now) then return peer.zero, peer.seen end
+  if not enhancer.TransportDockWatch then return end
+  for _, stop in ipairs(route.stops) do
+    local left, docked, _, seen = enhancer.TransportDockWatch(stop)
+    if left and seen and seen >= invalidBefore and seen <= now and now - seen <= sightingAge then
+      local offset = docked and stop.departure or stop.arrival
+      return now + left - offset, seen
+    end
+  end
+end
+
+local groupReplies, lastGroupReply = {}, {}
+local function replyToGroup(payload, channel)
+  if channel ~= "PARTY" and channel ~= "RAID" then return end
+  local realm, wires = payload:match("^([^\t]+)\t([A-Z]+)$")
+  if not realm or not sameRealm(realm) or #wires > #data.ROUTES then
+    trace("Sync rejected group request: realm or routes")
+    return
+  end
+  local pending = groupReplies[channel] or {}
+  for wire in wires:gmatch(".") do if routesByWire[wire] then pending[wire] = true end end
+  if groupReplies[channel] or not next(pending) then return end
+  groupReplies[channel] = pending
+  local delay = lastGroupReply[channel] and 5 - (GetTime() - lastGroupReply[channel]) or 0
+  C_Timer.After(math.max(delay, 1 + math.random() * 3), function()
+    if groupReplies[channel] ~= pending then return end
+    groupReplies[channel] = nil
+    if not sameRealm(realm) or comms.HomeGroupChannel() ~= channel then return end
+    lastGroupReply[channel] = GetTime()
+    readRestart()
+    local saved, peers, now = realmSightings(), sharedSightings(), GetServerTime()
+    local observed, estimated, relayed = {}, {}, {}
+    for _, route in ipairs(data.ROUTES) do
+      if pending[route.wire] then
+        local own = saved and saved[route.id]
+        if fresh(own, now) then
+          local records = own.source == "waypoint" and estimated or observed
+          records[#records + 1] = record(route, own)
+        else
+          local zero, seen = relayEstimate(route, peers and peers[route.id], now)
+          if zero then
+            zero = zero + math.floor((now - zero) / route.loop) * route.loop
+            relayed[#relayed + 1] = ("%s%010d%010d"):format(route.wire, math.floor(zero), math.floor(seen))
+          end
+        end
+      end
+    end
+    local tag = realmTag()
+    if not tag then return end
+    report(reportTopic, observed, channel, tag)
+    report(fixTopic, estimated, channel, tag)
+    report(estimateTopic, relayed, channel, tag .. "\t" .. timingVersion)
+    if #observed + #estimated + #relayed == 0 then trace("Sync reply has no eligible timer") end
   end)
 end
 
-local lastRequest, requestPending
+local function reply(realm, channel)
+  if not sameRealm(realm) then trace("Sync rejected request: realm"); return end
+  if replies[channel] then return end
+  local now = GetTime()
+  local remaining = lastReply[channel] and math.max(0, 30 - (now - lastReply[channel])) or 0
+  local pending = { observed = {}, estimated = {} }
+  replies[channel] = pending
+  C_Timer.After(remaining + 1 + math.random() * 3, function()
+    if replies[channel] ~= pending then return end
+    replies[channel] = nil
+    if not sameRealm(realm) then return end
+    lastReply[channel] = GetTime()
+    local saved, nowServer = realmSightings(), GetServerTime()
+    local observed, estimated = {}, {}
+    for _, route in ipairs(data.ROUTES) do
+      local sighting = saved and saved[route.id]
+      if fresh(sighting, nowServer) then
+        local heard, records = pending.observed[route.wire] or 0, observed
+        if sighting.source == "waypoint" then
+          heard, records = math.max(heard, pending.estimated[route.wire] or 0), estimated
+        end
+        if math.floor(sighting.seen) > heard then records[#records + 1] = record(route, sighting) end
+      end
+    end
+    report(reportTopic, observed, channel, realm)
+    report(fixTopic, estimated, channel, realm)
+  end)
+end
+
 local function requestSightings()
   if not (comms and Q.Get(shareKey)) then return end
-  local realm = realmIdentity()
+  local realm = realmKeys()
   if not realm then return end
   local remaining = lastRequest and (15 - (GetTime() - lastRequest)) or 0
   if remaining <= 0 then
     lastRequest = GetTime()
-    comms.Send(requestTopic, realm)
+    if debugLog then trace("Sync requested snapshot on login or roster change") end
+    local channel = comms.HomeGroupChannel()
+    if channel then sendTransport(requestTopic, realm, channel) end
+    sendTransport(requestTopic, realm, "GUILD")
   elseif not requestPending then
     requestPending = true
     C_Timer.After(remaining, function()
@@ -774,6 +953,8 @@ local function applySharing()
   if sharing == enabled then return end
   sharing = enabled
   comms.Listen(requestTopic, enabled and reply or nil)
+  comms.Listen(groupRequestTopic, enabled and replyToGroup or nil)
+  comms.Listen(estimateTopic, enabled and receiveEstimates or nil)
   comms.Listen(reportTopic, enabled and receive or nil)
   comms.Listen(fixTopic, enabled and function(payload, channel, sender)
     receive(payload, channel, sender, "peer-waypoint")
@@ -783,7 +964,8 @@ local function applySharing()
     requestSightings()
   else
     events:UnregisterEvent("PLAYER_GUILD_UPDATE")
-    replies = {}
+    replies, groupReplies = {}, {}
+    retryRoutes, retryChannel, retryAt = nil, nil, nil
   end
 end
 
@@ -791,9 +973,7 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, ...)
   if event == "PLAYER_LOGIN" then
     self:UnregisterEvent(event)
-    local restarts = type(OneForAllDB) == "table" and OneForAllDB.enhancerTransportRestarts
-    local realm = restarts and realmIdentity()
-    if realm and type(restarts[realm]) == "number" then invalidBefore = restarts[realm] end
+    readRestart()
     if api then
       api.Start(function(stop, now)
         local id = stop.route.id
@@ -844,6 +1024,8 @@ events:SetScript("OnEvent", function(self, event, ...)
   elseif event == "GROUP_ROSTER_UPDATE" then
     confirmed, lastCall = {}, {}
     resetRide()
+    groupReplies = {}
+    retryRoutes, retryChannel, retryAt = nil, nil, nil
     if lifts then lifts.Reset() end
     FLT.SafeCall("TransportTimers", refreshNow)
     requestSightings()

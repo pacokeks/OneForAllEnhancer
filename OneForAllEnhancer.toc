@@ -8,7 +8,7 @@
 ## SavedVariablesPerCharacter: OneForAllEnhancerChatHistory
 ## SavedVariables: OneForAllEnhancerDungeonTimes
 ## DefaultState: enabled
-## Version: 1.1.1
+## Version: 1.1.2
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -61,6 +61,7 @@ Modules\Map\TransportPeerSync.lua
 Modules\Map\TransportMeasurements.lua
 Modules\Map\TransportLifts.lua
 Modules\Map\TransportTimerView.lua
+Modules\Map\TransportRealm.lua
 Modules\Map\TransportTimers.lua
 Modules\Map\Dungeon.lua
 Modules\Merchant\Wishlist.lua
