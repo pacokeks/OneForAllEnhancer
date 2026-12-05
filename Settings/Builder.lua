@@ -75,17 +75,19 @@ end
 
 -- A slider from lo to hi in steps of 1 with a number box beside it at the row's right end; either one sets the value.
 -- get() returns the saved value, set(value) saves a value already clamped to lo..hi.
-function Builder:slider(holder, lo, hi, get, set)
+function Builder:slider(holder, lo, hi, get, set, step)
+  step = step or 1
+  local function fit(value) return math.max(lo, math.min(hi, math.floor(value / step + 0.5) * step)) end
   local box = FLT.SkinBlizz(CreateFrame("EditBox", nil, holder, "InputBoxTemplate"))
   box:SetSize(52, 20)
   box:SetPoint("RIGHT", -10, 0)
   box:SetAutoFocus(false)
-  box:SetNumeric(true)
-  box:SetMaxLetters(#tostring(hi))
+  box:SetMaxLetters(math.max(#tostring(lo), #tostring(hi))) -- not SetNumeric: it refuses a minus sign
   box:SetJustifyH("CENTER")
   local showing -- true while the controls are only being set to the saved value
-  local slider = UI.Slider(holder, 180, lo, hi, 1, function(value)
+  local slider = UI.Slider(holder, 180, lo, hi, step, function(value)
     if showing then return end
+    value = fit(value)
     box:SetText(tostring(value))
     if value ~= get() then set(value) end
   end)
@@ -101,7 +103,7 @@ function Builder:slider(holder, lo, hi, get, set)
   box:SetScript("OnEditFocusLost", function(self)
     local value = tonumber(self:GetText())
     if value then
-      value = math.max(lo, math.min(hi, math.floor(value + 0.5)))
+      value = fit(value)
       if value ~= get() then set(value) end
     end
     show()

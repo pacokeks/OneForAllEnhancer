@@ -15,23 +15,21 @@ function Settings.ShieldBoardSection(page)
   end
   local function edit(key, label, minimum, maximum, step, description)
     local holder = page:row(label, description)
+    if minimum then
+      page:slider(holder, minimum, maximum, function() return SB.Get(key) end, function(value) SB.Set(key, value) end, step)
+      return
+    end
     local field = FLT.SkinBlizz(CreateFrame("EditBox", nil, holder, "InputBoxTemplate"))
-    field:SetSize(minimum and 65 or 165, 22)
+    field:SetSize(165, 22)
     field:SetPoint("RIGHT", -10, 0)
     field:SetAutoFocus(false)
-    field:SetMaxLetters(minimum and 6 or 200)
+    field:SetMaxLetters(200)
     local function refresh() field:SetText(tostring(SB.Get(key))) end
     field:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     field:SetScript("OnEscapePressed", function(self) refresh(); self:ClearFocus() end)
     field:SetScript("OnEditFocusLost", function(self)
       local value = self:GetText()
-      if minimum then
-        value = tonumber(value)
-        if value then
-          value = math.max(minimum, math.min(maximum, math.floor(value / step + 0.5) * step))
-        end
-      end
-      if value ~= nil and value ~= SB.Get(key) then SB.Set(key, value) end
+      if value ~= SB.Get(key) then SB.Set(key, value) end
       refresh()
     end)
     page:addRefresher(refresh)

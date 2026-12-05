@@ -8,7 +8,7 @@
 ## SavedVariablesPerCharacter: OneForAllEnhancerChatHistory
 ## SavedVariables: OneForAllEnhancerDungeonTimes
 ## DefaultState: enabled
-## Version: 1.1.3
+## Version: 1.1.4
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 

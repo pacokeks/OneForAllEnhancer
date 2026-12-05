@@ -36,6 +36,10 @@ local function installLockIcons(group)
   if InCombatLockdown() then return end
   for _, button in ipairs(group.buttons) do
     if not lockIcons[button] and type(button.GetBagInfo) == "function" then
+      -- BagBrother's full-slot marker can cover the stack count in edit mode.
+      if button.LockedMarker then
+        button.LockedMarker:SetDrawLayer("OVERLAY", -1)
+      end
       local icon = button:CreateTexture(nil, "OVERLAY", nil, 7)
       icon:SetAtlas("legionmission-lock")
       icon:SetSize(12, 12)
