@@ -3,6 +3,13 @@
 local _, enhancer = ...
 enhancer.LOCALES = enhancer.LOCALES or {}
 enhancer.LOCALES.ptBR = function() return {
+  ["CastTicks"] = "CastTicks",
+  ["Adds channel ticks and a spell queue zone to the default player cast bar."] = "Adiciona marcas de canalização e uma zona de fila de feitiços à barra de lançamento padrão do jogador.",
+  ["Channel ticks"] = "Marcas de canalização",
+  ["Marks recurring channel ticks and flashes as each tick is reached."] = "Marca os pulsos periódicos e pisca brevemente quando cada pulso acontece.",
+  ["Spell queue zone"] = "Zona de fila de feitiços",
+  ["Shows the spell queue window at the end of normal casts."] = "Mostra a janela de fila no fim dos lançamentos normais.",
+
   ["Spirit Healers on the world map"] = "Anjos da Cura no mapa-múndi",
   ["Shows Spirit Healer locations on supported zone maps."] = "Mostra a localização dos Anjos da Cura nos mapas de zona compatíveis.",
   ["Spirit Healer"] = "Anjo da Cura",
@@ -164,6 +171,14 @@ enhancer.LOCALES.ptBR = function() return {
   ["Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload."] = "Usa os nomes traduzidos do Enhancer quando o cliente do WoW e o OneForAll estão em russo. Requer recarregar a interface.",
   ["Combat & Healing"] = "Combate e cura",
   ["Check HealBot spell ranks"] = "Verificar níveis de feitiços do HealBot",
+  ["Offer new spells for the action bar"] = "Oferecer novos feitiços para a barra de ações",
+  ["Asks to add newly learned abilities to the action bar."] = "Pergunta se você quer adicionar habilidades recém-aprendidas à barra de ações.",
+  ["Add %s to the action bar?"] = "Adicionar %s à barra de ações?",
+  ["Add to action bar"] = "Adicionar",
+  ["Skip this spell"] = "Ignorar",
+  ["Empty the cursor before adding this spell."] = "Libere o cursor antes de adicionar este feitiço.",
+  ["Could not pick up this spell."] = "Não foi possível pegar este feitiço com o cursor.",
+  ["Choose a slot for the spell on your action bar."] = "Escolha um espaço na barra de ações para este feitiço.",
   ["Offers the highest known rank for HealBot click bindings."] = "Oferece o nível conhecido mais alto para os atalhos de clique do HealBot.",
   ["Hunter range indicator"] = "Indicador de alcance do caçador",
   ["Shows whether your target is in melee, the dead zone, shooting range, or too far. Shift-drag to move. Hunters only."] = "Mostra se o alvo está no corpo a corpo, na zona morta, no alcance de tiro ou longe demais. Shift + arrastar para mover. Apenas caçadores.",
@@ -239,6 +254,9 @@ enhancer.LOCALES.ptBR = function() return {
   ["Warn at Inner Fire charges"] = "Avisar com cargas de Fogo Interior",
   ["Flash on Inner Fire charge loss"] = "Piscar ao perder uma carga de Fogo Interior",
   ["Unlock secondary arc for dragging"] = "Desbloquear o arco secundário para arrastá-lo",
+  ["Main arc size (%)"] = "Tamanho do arco principal (%)",
+  ["Main arc horizontal offset"] = "Deslocamento horizontal do arco principal",
+  ["Main arc vertical offset"] = "Deslocamento vertical do arco principal",
   ["Secondary arc size (%)"] = "Tamanho do arco secundário (%)",
   ["Diagnostics"] = "Diagnóstico",
   ["Print Inner Fire combat events"] = "Mostrar os eventos de combate de Fogo Interior",
@@ -353,4 +371,16 @@ enhancer.LOCALES.ptBR = function() return {
   -- Modules/Social/BuffThanks
   ["Empty = /thank. Emote, custom text, or /say, /yell, /whisper."] = "Vazio = /thank. Emote, texto ou /say, /yell, /whisper.",
   ["For chat, enter /say, /yell or /whisper followed by your message. %n is the player's name. A confirmation window pops up for /say and /yell. Whispers and emotes do not need confirmation."] = "Para o chat: digite /say, /yell ou /whisper seguido da mensagem. %n é o nome do jogador. Uma janela de confirmação aparece para /say e /yell. /whisper e emotes não precisam de confirmação.",
+  -- Modules/Map/MinimapCollector: bar colours; Modules/Skins
+  ["Border colour"] = "Cor da borda",
+  ["Colour of the line around the button bar."] = "Cor da linha ao redor da barra de botões.",
+  ["Background colour"] = "Cor de fundo",
+  ["Colour of the inside of the button bar."] = "Cor do interior da barra de botões.",
+  ["Skins"] = "Visuais",
+  ["UI skin"] = "Visual da interface",
+  ["Changes the look of OneForAll's windows. Requires a UI reload."] = "Altera a aparência das janelas do OneForAll. Requer recarregar a interface.",
+  ["OneForAll"] = "OneForAll",
+  ["Native UI"] = "Interface nativa",
+  ["The skin changes after a reload of the interface."] = "O visual muda após recarregar a interface.",
+  ["Feedback and Suggestions are Always Welcome - Post on our Discord!"] = "Comentários e sugestões são sempre bem-vindos – escreva no nosso Discord!",
 } end

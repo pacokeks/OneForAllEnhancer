@@ -115,9 +115,17 @@ function Settings.ShieldBoardSection(page)
   page:row("Based on ShieldBoard by Billie Jeanne and nanShield.")
   local shieldHeight = -page.y
   shieldSettings:SetHeight(shieldHeight)
+  -- Rows added after ShieldBoard live in a frame of their own that hangs under ShieldBoard's rows, or under its
+  -- checkbox while ShieldBoard is off. ShieldBoard is the last section today, so it stays empty.
+  local tail = CreateFrame("Frame", nil, page.content)
+  tail:SetHeight(1)
+  page.rowParent, page.y = tail, 0
   page.refreshLayout = function()
     local enabled = Q.Get("shieldBoard") and true or false
     shieldSettings:SetShown(enabled)
-    page:resize(shieldTop + (enabled and shieldHeight or 0) + 8)
+    local top = shieldTop + (enabled and shieldHeight or 0)
+    tail:ClearAllPoints()
+    tail:SetPoint("TOPLEFT", 0, -top); tail:SetPoint("TOPRIGHT", 0, -top)
+    page:resize(top - page.y + 8) -- page.y: how far the rows after ShieldBoard run down
   end
 end

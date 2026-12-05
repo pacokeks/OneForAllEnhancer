@@ -8,7 +8,7 @@
 ## SavedVariablesPerCharacter: OneForAllEnhancerChatHistory
 ## SavedVariables: OneForAllEnhancerDungeonTimes
 ## DefaultState: enabled
-## Version: 1.1.2
+## Version: 1.1.3
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -71,10 +71,30 @@ Modules\Bags\BagnonSort.lua
 Modules\Bags\BagnonSlots.lua
 Modules\Bags\EasyItemDestroy.lua
 Modules\Combat\HealBotRanks.lua
+Modules\Combat\LearnedSpellBar.lua
+Data\CastTickSpells.lua
+Modules\Combat\CastTicks.lua
 Modules\Combat\HunterRange.lua
 Modules\Interface\InfoBarRates.lua
 Modules\Map\DungeonTimes.lua
 Modules\Map\DungeonTimesView.lua
+Modules\Skins\Skins.lua
+Modules\Skins\Native\Shared.lua
+Modules\Skins\Native\Art.lua
+Modules\Skins\Native\Controls.lua
+Modules\Skins\Native\Panels.lua
+Modules\Skins\Native\Tabs.lua
+Modules\Skins\Native\Window.lua
+Modules\Skins\Native\WindowButtons.lua
+Modules\Skins\Native\GearSlots.lua
+Modules\Skins\Native\CharacterBackdrop.lua
+Modules\Skins\Native\ModelControls.lua
+Modules\Skins\Native\Widgets.lua
+Modules\Skins\Native\MinimapBar.lua
+Modules\Skins\Native\SettingsPage.lua
+Modules\Skins\Native\TalentTreeArt.lua
+Modules\Skins\Native\TalentBar.lua
+Modules\Skins\Native\TalentTrees.lua
 Settings\Builder.lua
 Settings\RestockingPage.lua
 Settings\ShieldBoardPage.lua

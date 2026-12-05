@@ -55,18 +55,22 @@ end
 local function layout(arc, left)
   local n, curve, rotation = get("segmentCount"), get("curveAngle"), get("rotationOffset")
   local clockwise = get("direction")
-  local scale = left and get("ifScale") / 100 or 1
-  local offset = get("secondaryPosition")
+  local scale = get(left and "ifScale" or "mainScale") / 100
+  local x, y = get("mainX"), get("mainY")
+  if left then
+    local offset = get("secondaryPosition")
+    x, y = offset[1], offset[2]
+  end
   local font, size = get("numFont"), left and get("ifChargesSize") or get("numSize")
   local tx, ty = left and 0 or get("numX"), left and 0 or get("numY")
-  local key = table.concat({ n, curve, rotation, tostring(clockwise), scale, offset[1], offset[2], font, size, tx, ty }, "|")
+  local key = table.concat({ n, curve, rotation, tostring(clockwise), scale, x, y, font, size, tx, ty }, "|")
   if arc.layout == key or arc.dragX then return end
   arc.layout = key
   local frame = arc.frame
   frame:SetScale(scale)
   frame:ClearAllPoints()
   frame:SetPoint("CENTER", UIParent, "CENTER",
-    (left and (-100 + offset[1]) / scale or 100), (left and (30 + offset[2]) / scale or 30))
+    ((left and -100 or 100) + x) / scale, (30 + y) / scale)
   local face = SB.Media("font", font) or (font:find("[/\\]") and font)
   local ok, applied
   if face then ok, applied = pcall(arc.number.SetFont, arc.number, face, size, "OUTLINE") end

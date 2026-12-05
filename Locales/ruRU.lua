@@ -3,6 +3,13 @@
 local _, enhancer = ...
 enhancer.LOCALES = enhancer.LOCALES or {}
 enhancer.LOCALES.ruRU = function() return {
+  ["CastTicks"] = "CastTicks",
+  ["Adds channel ticks and a spell queue zone to the default player cast bar."] = "Добавляет отметки тактов поддерживаемых заклинаний и зону очереди к стандартной полосе заклинаний игрока.",
+  ["Channel ticks"] = "Такты поддерживаемых заклинаний",
+  ["Marks recurring channel ticks and flashes as each tick is reached."] = "Отмечает периодические такты и подсвечивает отметку в момент срабатывания.",
+  ["Spell queue zone"] = "Зона очереди заклинаний",
+  ["Shows the spell queue window at the end of normal casts."] = "Показывает окно очереди в конце обычного произнесения заклинаний.",
+
   ["Spirit Healers on the world map"] = "Духовные целители на карте мира",
   ["Shows Spirit Healer locations on supported zone maps."] = "Показывает расположение духовных целителей на поддерживаемых картах зон.",
   ["Spirit Healer"] = "Духовный целитель",
@@ -163,6 +170,14 @@ enhancer.LOCALES.ruRU = function() return {
   ["Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload."] = "Использует переведённые названия Enhancer, когда клиент WoW и OneForAll настроены на русский язык. Требуется перезагрузка интерфейса.",
   ["Combat & Healing"] = "Бой и исцеление",
   ["Check HealBot spell ranks"] = "Проверять ранги заклинаний HealBot",
+  ["Offer new spells for the action bar"] = "Предлагать новые заклинания для панели команд",
+  ["Asks to add newly learned abilities to the action bar."] = "Спрашивает, нужно ли добавить новые изученные способности на панель команд.",
+  ["Add %s to the action bar?"] = "Добавить %s на панель команд?",
+  ["Add to action bar"] = "Добавить",
+  ["Skip this spell"] = "Пропустить",
+  ["Empty the cursor before adding this spell."] = "Освободите курсор перед добавлением заклинания.",
+  ["Could not pick up this spell."] = "Не удалось взять заклинание курсором.",
+  ["Choose a slot for the spell on your action bar."] = "Выберите ячейку для заклинания на панели команд.",
   ["Offers the highest known rank for HealBot click bindings."] = "Предлагает самый высокий известный ранг для привязок щелчков HealBot.",
   ["Hunter range indicator"] = "Индикатор дистанции охотника",
   ["Shows whether your target is in melee, the dead zone, shooting range, or too far. Shift-drag to move. Hunters only."] = "Показывает, находится ли цель в ближнем бою, в мёртвой зоне, в радиусе стрельбы или слишком далеко. Перемещение — перетаскивание с Shift. Только для охотников.",
@@ -235,6 +250,9 @@ enhancer.LOCALES.ruRU = function() return {
   ["Warn at Inner Fire charges"] = "Предупреждать при таком числе зарядов «Внутреннего огня»",
   ["Flash on Inner Fire charge loss"] = "Мигать при потере заряда «Внутреннего огня»",
   ["Unlock secondary arc for dragging"] = "Разрешить перемещение второй дуги",
+  ["Main arc size (%)"] = "Размер основной дуги (%)",
+  ["Main arc horizontal offset"] = "Смещение основной дуги по горизонтали",
+  ["Main arc vertical offset"] = "Смещение основной дуги по вертикали",
   ["Secondary arc size (%)"] = "Размер второй дуги (%)",
   ["Diagnostics"] = "Диагностика",
   ["Print Inner Fire combat events"] = "Выводить события «Внутреннего огня» в чат",
@@ -347,4 +365,16 @@ enhancer.LOCALES.ruRU = function() return {
   -- Modules/Social/BuffThanks
   ["Empty = /thank. Emote, custom text, or /say, /yell, /whisper."] = "Пустое поле = /thank. Можно указать эмоцию, свой текст или команду /say, /yell, /whisper.",
   ["For chat, enter /say, /yell or /whisper followed by your message. %n is the player's name. A confirmation window pops up for /say and /yell. Whispers and emotes do not need confirmation."] = "Для отправки в чат введите /say, /yell или /whisper, а затем сообщение. Вместо %n подставляется имя игрока. Для /say и /yell появится окно подтверждения. Для /whisper и эмоций подтверждение не требуется.",
+  -- Modules/Map/MinimapCollector: bar colours; Modules/Skins
+  ["Border colour"] = "Цвет рамки",
+  ["Colour of the line around the button bar."] = "Цвет линии вокруг панели кнопок.",
+  ["Background colour"] = "Цвет фона",
+  ["Colour of the inside of the button bar."] = "Цвет внутренней части панели кнопок.",
+  ["Skins"] = "Оформление",
+  ["UI skin"] = "Оформление интерфейса",
+  ["Changes the look of OneForAll's windows. Requires a UI reload."] = "Меняет внешний вид окон OneForAll. Требуется перезагрузка интерфейса.",
+  ["OneForAll"] = "OneForAll",
+  ["Native UI"] = "Стандартный интерфейс",
+  ["The skin changes after a reload of the interface."] = "Оформление изменится после перезагрузки интерфейса.",
+  ["Feedback and Suggestions are Always Welcome - Post on our Discord!"] = "Отзывы и предложения всегда приветствуются – пишите в нашем Discord!",
 } end

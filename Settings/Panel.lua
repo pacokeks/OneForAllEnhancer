@@ -16,7 +16,7 @@ local function createSettings(parent, category)
     if b.refreshLayout then b.refreshLayout() end
   end)
   content:Hide()
-  return content
+  return content, b
 end
 
 -- Adds the Enhancer pages to the navigation of OneForAll's Quality of Life panel.
@@ -74,32 +74,48 @@ for _, spec in ipairs(UI.panels) do
         body:Show()
       end
 
+      -- Builds a page when the panel is made, not on the first click, so its button in the side list can show how
+      -- many of its options are on, like OneForAll's own groups.
+      local function build(page)
+        page.body = CreateFrame("Frame", nil, panel)
+        page.body:SetAllPoints(body)
+        local header = UI.PageHeader(page.body, {})
+        header:Set(page.icon, L[page.label], L[page.description])
+        header.box:Hide()
+        local pageScroll = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, page.body, "UIPanelScrollFrameTemplate"))
+        pageScroll:SetPoint("TOPLEFT", 10, -60)
+        pageScroll:SetPoint("BOTTOMRIGHT", -28, 8)
+        UI.PlaceScrollBar(pageScroll)
+        local holder = CreateFrame("Frame", nil, pageScroll)
+        holder:SetSize(content:GetWidth(), 1)
+        pageScroll:SetScrollChild(holder)
+        local settings, b = createSettings(holder, page.key)
+        settings:SetPoint("TOPLEFT", 4, -4)
+        settings:Show()
+        local count = FLT.NewFS(page.entry, nil, "OVERLAY", "GameFontDisableSmall")
+        count:SetPoint("RIGHT", -5, 0)
+        do local font, _, flags = count:GetFont(); if font then count:SetFont(font, 10, flags) end end
+        local function showCount()
+          local on = 0
+          for _, get in ipairs(b.checks) do if get() then on = on + 1 end end
+          count:SetText(on .. "/" .. #b.checks)
+        end
+        b.onChange = showCount
+        panel:HookScript("OnShow", showCount)
+        showCount()
+      end
+
       for _, entry in ipairs(entries) do entry:HookScript("OnClick", hideExtra) end
       local y = bottom - UI.NAV.step
       for _, page in ipairs(pages) do
         page.entry, y = UI.NavEntry(nav, y, L[page.label], page.icon)
         extra[page.key] = page
+        build(page)
+        page.body:Hide()
         page.entry:SetScript("OnClick", function()
           if active == page then return end
           if search:GetText() ~= "" then search:SetText("") end
           hideExtra()
-          if not page.body then
-            page.body = CreateFrame("Frame", nil, panel)
-            page.body:SetAllPoints(body)
-            local header = UI.PageHeader(page.body, {})
-            header:Set(page.icon, L[page.label], L[page.description])
-            header.box:Hide()
-            local pageScroll = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, page.body, "UIPanelScrollFrameTemplate"))
-            pageScroll:SetPoint("TOPLEFT", 10, -60)
-            pageScroll:SetPoint("BOTTOMRIGHT", -28, 8)
-            UI.PlaceScrollBar(pageScroll)
-            local holder = CreateFrame("Frame", nil, pageScroll)
-            holder:SetSize(content:GetWidth(), 1)
-            pageScroll:SetScrollChild(holder)
-            local settings = createSettings(holder, page.key)
-            settings:SetPoint("TOPLEFT", 4, -4)
-            settings:Show()
-          end
           active = page
           for _, entry in ipairs(entries) do entry:SetActive(false) end
           page.entry:SetActive(true)

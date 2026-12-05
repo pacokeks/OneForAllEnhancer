@@ -73,12 +73,40 @@ local itemUsable = C_Item and C_Item.IsUsableItem or IsUsableItem
 local spellName = C_Spell and C_Spell.GetSpellName or GetSpellInfo
 local merchantCount = GetMerchantNumItems or (C_MerchantFrame and C_MerchantFrame.GetNumItems)
 local buyItem = BuyMerchantItem or (C_MerchantFrame and C_MerchantFrame.BuyItem)
+local itemQuantities = type(C_MerchantFrame) == "table" and type(C_MerchantFrame.GetItemInfo) == "function"
 
 function R.Settings(create)
   local db = OneForAllCharDB
   if type(db) ~= "table" then return {items = {}} end
-  if not db.restock and create then db.restock = {items = {}} end
-  return db.restock or {items = {}}
+  -- Own key: OneForAll keeps its own restock list (item id -> amount) in db.restock, so sharing that key let each
+  -- addon overwrite the other's data. Keys saved there by earlier Enhancer versions (not item ids) move over once.
+  if not db.enhancerRestock and type(db.restock) == "table" and type(db.restock.items) == "table" then
+    local moved = {}
+    for key, value in pairs(db.restock) do
+      if not tonumber(key) then moved[key] = value end
+    end
+    for key in pairs(moved) do db.restock[key] = nil end
+    db.enhancerRestock = moved
+  end
+  if not db.enhancerRestock and create then db.enhancerRestock = {items = {}} end
+  local settings = db.enhancerRestock
+  if settings and type(settings.items) ~= "table" then settings.items = {} end
+  return settings or {items = {}}
+end
+
+-- Whether the player's class can use a category at all (ammo: ranged weapons, poisons: rogues, reagents: the table above).
+local AMMO_CLASSES = {HUNTER = true, WARRIOR = true, ROGUE = true}
+function R.ClassUses(kind)
+  local _, class = UnitClass("player")
+  if kind == "ammo" then return AMMO_CLASSES[class] == true end
+  if kind == "poison" then return class == "ROGUE" end
+  if kind == "reagent" then
+    for _, classes in pairs(reagents) do
+      if classes[class] then return true end
+    end
+    return false
+  end
+  return true
 end
 
 local function merchantItem(index)
@@ -226,15 +254,16 @@ local function buy(row, shortfall)
   if not price or price < 0 or not bundle or bundle < 1 or extended or buyable == false or usable == false then return end
   local limit = GetMerchantItemMaxStack and GetMerchantItemMaxStack(row.index)
   if not limit or limit < 1 then limit = row.item.maxStack or bundle end
-  local bundles = math.min(math.ceil(shortfall / bundle), math.floor(limit / bundle))
-  if available and available >= 0 then bundles = math.min(bundles, available) end
+  local units = itemQuantities and 1 or bundle
+  local quantity = math.min(math.ceil(shortfall / units), math.floor(limit / units))
+  if available and available >= 0 then quantity = math.min(quantity, available * bundle / units) end
   if price > 0 then
-    bundles = math.min(bundles, math.floor(GetMoney() / price))
+    quantity = math.min(quantity, math.floor(GetMoney() * bundle / (price * units)))
   end
-  if bundles <= 0 then return end
-  local amount = bundles * bundle
-  buyItem(row.index, amount)
-  return amount
+  if quantity <= 0 then return end
+  if not itemQuantities and bundle > 1 then quantity = 1 end
+  buyItem(row.index, quantity)
+  return quantity * units
 end
 
 local visit, pending = 0, nil
@@ -277,7 +306,7 @@ function R.Open(paused, ready)
     end
     for _, row in ipairs(stock) do
       local kind = row.item.kind
-      if kind ~= "reagent" and (settings[kind] or 0) > 0 and not settings[kind .. "Item"]
+      if kind ~= "reagent" and (settings[kind] or 0) > 0 and not settings[kind .. "Off"] and not settings[kind .. "Item"]
         and (kind ~= "ammo" or row.item.subclass == ammo) then
         wanted[kind] = true
       end
@@ -292,7 +321,7 @@ function R.Open(paused, ready)
 
     for _, kind in ipairs(categories) do
       local target, selected = settings[kind] or 0, settings[kind .. "Item"]
-      if target > 0 then
+      if target > 0 and not settings[kind .. "Off"] then -- switched off by its icon on the Restock page
         for _, row in ipairs(choices(stock, kind, selected, ammo)) do
           local total = heldCount(row, bags, selected)
           if total < target then

@@ -3,6 +3,13 @@
 local _, enhancer = ...
 enhancer.LOCALES = enhancer.LOCALES or {}
 enhancer.LOCALES.esES = function() return {
+  ["CastTicks"] = "CastTicks",
+  ["Adds channel ticks and a spell queue zone to the default player cast bar."] = "Añade marcas de canalización y una zona de cola de hechizos a la barra de lanzamiento predeterminada del jugador.",
+  ["Channel ticks"] = "Marcas de canalización",
+  ["Marks recurring channel ticks and flashes as each tick is reached."] = "Marca cada pulso periódico y hace que la marca destelle brevemente cuando se produce.",
+  ["Spell queue zone"] = "Zona de cola de hechizos",
+  ["Shows the spell queue window at the end of normal casts."] = "Muestra la ventana de cola al final de los lanzamientos normales.",
+
   ["Spirit Healers on the world map"] = "Ángeles de la Resurrección en el mapa del mundo",
   ["Shows Spirit Healer locations on supported zone maps."] = "Muestra las ubicaciones de los Ángeles de la Resurrección en los mapas de zona compatibles.",
   ["Spirit Healer"] = "Ángel de la Resurrección",
@@ -164,6 +171,14 @@ enhancer.LOCALES.esES = function() return {
   ["Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload."] = "Usa los nombres traducidos de Enhancer cuando el cliente de WoW y OneForAll están en ruso. Requiere recargar la interfaz.",
   ["Combat & Healing"] = "Combate y sanación",
   ["Check HealBot spell ranks"] = "Comprobar rangos de hechizos de HealBot",
+  ["Offer new spells for the action bar"] = "Ofrecer hechizos nuevos para la barra de acción",
+  ["Asks to add newly learned abilities to the action bar."] = "Pregunta si quieres añadir las facultades recién aprendidas a la barra de acción.",
+  ["Add %s to the action bar?"] = "¿Añadir %s a la barra de acción?",
+  ["Add to action bar"] = "Añadir",
+  ["Skip this spell"] = "Omitir",
+  ["Empty the cursor before adding this spell."] = "Libera el cursor antes de añadir este hechizo.",
+  ["Could not pick up this spell."] = "No se pudo recoger este hechizo con el cursor.",
+  ["Choose a slot for the spell on your action bar."] = "Elige una casilla de la barra de acción para este hechizo.",
   ["Offers the highest known rank for HealBot click bindings."] = "Ofrece el rango conocido más alto para las asignaciones de clic de HealBot.",
   ["Hunter range indicator"] = "Indicador de alcance de cazador",
   ["Shows whether your target is in melee, the dead zone, shooting range, or too far. Shift-drag to move. Hunters only."] = "Indica si tu objetivo está cuerpo a cuerpo, en la zona muerta, a distancia de disparo o demasiado lejos. Mayús + arrastrar para mover. Solo cazadores.",
@@ -239,6 +254,9 @@ enhancer.LOCALES.esES = function() return {
   ["Warn at Inner Fire charges"] = "Avisar con cargas de Fuego interno",
   ["Flash on Inner Fire charge loss"] = "Destellar al perder una carga de Fuego interno",
   ["Unlock secondary arc for dragging"] = "Desbloquear el arco secundario para moverlo",
+  ["Main arc size (%)"] = "Tamaño del arco principal (%)",
+  ["Main arc horizontal offset"] = "Desplazamiento horizontal del arco principal",
+  ["Main arc vertical offset"] = "Desplazamiento vertical del arco principal",
   ["Secondary arc size (%)"] = "Tamaño del arco secundario (%)",
   ["Diagnostics"] = "Diagnóstico",
   ["Print Inner Fire combat events"] = "Mostrar los eventos de combate de Fuego interno",
@@ -353,4 +371,16 @@ enhancer.LOCALES.esES = function() return {
   -- Modules/Social/BuffThanks
   ["Empty = /thank. Emote, custom text, or /say, /yell, /whisper."] = "Vacío = /thank. Emote, texto propio o /say, /yell, /whisper.",
   ["For chat, enter /say, /yell or /whisper followed by your message. %n is the player's name. A confirmation window pops up for /say and /yell. Whispers and emotes do not need confirmation."] = "Para el chat: escribe /say, /yell o /whisper seguido del mensaje. %n es el nombre del jugador. Para /say y /yell se abre una ventana de confirmación. /whisper y los emotes no necesitan confirmación.",
+  -- Modules/Map/MinimapCollector: bar colours; Modules/Skins
+  ["Border colour"] = "Color del borde",
+  ["Colour of the line around the button bar."] = "Color de la línea alrededor de la barra de botones.",
+  ["Background colour"] = "Color de fondo",
+  ["Colour of the inside of the button bar."] = "Color del interior de la barra de botones.",
+  ["Skins"] = "Aspectos",
+  ["UI skin"] = "Aspecto de la interfaz",
+  ["Changes the look of OneForAll's windows. Requires a UI reload."] = "Cambia el aspecto de las ventanas de OneForAll. Requiere recargar la interfaz.",
+  ["OneForAll"] = "OneForAll",
+  ["Native UI"] = "Interfaz nativa",
+  ["The skin changes after a reload of the interface."] = "El aspecto cambia tras recargar la interfaz.",
+  ["Feedback and Suggestions are Always Welcome - Post on our Discord!"] = "Los comentarios y sugerencias siempre son bienvenidos: ¡escríbenos en Discord!",
 } end

@@ -199,6 +199,39 @@ local function exclusions()
   return type(list) == "table" and list or {}
 end
 
+-- The picture of a minimap button for the exclusions list, as |T...|t text.
+-- Its icon is the button's .icon / .Icon, else its normal texture, else the first picture it draws on its ARTWORK
+-- layer: buttons built by hand (background, icon, ring as three unnamed textures) name none of them and showed a
+-- question mark. A picture that is one cell of a sheet keeps that cell (its texture coordinates).
+local function usable(texture)
+  return type(texture) == "number" or (type(texture) == "string" and texture ~= "" and not texture:find("[|:]"))
+end
+local function iconMarkup(f)
+  local icon
+  if f ~= true then
+    icon = f.icon or f.Icon
+    if type(icon) ~= "table" and type(icon) ~= "userdata" then icon = nil end
+    icon = icon or (f.GetNormalTexture and f:GetNormalTexture())
+    if not (icon and icon.GetTexture and usable(icon:GetTexture())) then
+      icon = nil
+      for _, region in ipairs({ f:GetRegions() }) do
+        if region.GetObjectType and region:GetObjectType() == "Texture" and region:GetDrawLayer() == "ARTWORK"
+          and usable(region:GetTexture()) then icon = region; break end
+      end
+    end
+  end
+  if not icon then return "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t" end
+  local texture = icon:GetTexture()
+  local l, t, _, b, r = 0, 0, 0, 1, 1
+  if icon.GetTexCoord then l, t, _, b, r = icon:GetTexCoord() end -- UL x, UL y, LL x, LL y, UR x
+  if type(l) ~= "number" or type(r) ~= "number" or type(t) ~= "number" or type(b) ~= "number"
+    or (l == 0 and r == 1 and t == 0 and b == 1) or l >= r or t >= b then
+    return ("|T%s:16:16|t"):format(texture)
+  end
+  -- the cell as pixels of a 1024 x 1024 sheet: only the proportions count
+  return ("|T%s:16:16:0:0:1024:1024:%d:%d:%d:%d|t"):format(texture, l * 1024 + 0.5, r * 1024 + 0.5, t * 1024 + 0.5, b * 1024 + 0.5)
+end
+
 function FLT.MinimapCollectorOptions()
   local excluded, names = exclusions(), {}
   for name, checked in pairs(excluded) do
@@ -210,18 +243,8 @@ function FLT.MinimapCollectorOptions()
   local options = {}
   for name, f in pairs(names) do
     local label = name:match("^LibDBIcon10_(.+)") or name:match("^MinimapButton_.*LibDBIcon_(.+)") or name
-    local texture
-    if f ~= true then
-      local icon = f.icon or f.Icon
-      if type(icon) ~= "table" and type(icon) ~= "userdata" then icon = nil end
-      icon = icon or (f.GetNormalTexture and f:GetNormalTexture())
-      texture = icon and icon.GetTexture and icon:GetTexture()
-    end
-    if type(texture) ~= "number" and (type(texture) ~= "string" or texture == "" or texture:find("[|:]")) then
-      texture = "Interface\Icons\INV_Misc_QuestionMark"
-    end
     options[#options + 1] = {
-      key = name, label = ("|T%s:16:16|t %s"):format(texture, (label:gsub("|", "||"))),
+      key = name, label = ("%s %s"):format(iconMarkup(f), (label:gsub("|", "||"))),
       checked = excluded[name] == true, sortName = label:lower(),
     }
   end
@@ -250,6 +273,74 @@ end
 
 function enhancer.CollectorButtonSize(value)
   return clamp(math.floor((tonumber(value) or 100) + 0.5), 25, 300)
+end
+
+-- Colour of the bar's rim (QoL "mmCollectBorderColor", {r, g, b}); the gold it always had when nothing usable is saved.
+local rim
+local function borderColor()
+  local c = qol().Get("mmCollectBorderColor")
+  if type(c) ~= "table" or type(c[1]) ~= "number" or type(c[2]) ~= "number" or type(c[3]) ~= "number" then
+    return 0.95, 0.76, 0.32, 1
+  end
+  return c[1], c[2], c[3], type(c[4]) == "number" and c[4] or 1 -- {r, g, b, opacity}
+end
+-- Colour of the bar's inside (QoL "mmCollectBackColor", {r, g, b}); the dark brown it always had otherwise.
+local inside
+local function backColor()
+  local c = qol().Get("mmCollectBackColor")
+  if type(c) ~= "table" or type(c[1]) ~= "number" or type(c[2]) ~= "number" or type(c[3]) ~= "number" then
+    return 0.06, 0.05, 0.04, 0.97
+  end
+  return c[1], c[2], c[3], type(c[4]) == "number" and c[4] or 0.97 -- {r, g, b, opacity}
+end
+-- The rim is a line only, with nothing behind the inside. It was a whole gold box with the dark inside drawn over
+-- it, so a see-through inside showed solid gold and never the game behind the bar.
+-- Without the Native UI skin both are OneForAll's rounded art (the skin squares that art; roundedArt tells it to
+-- leave these pieces alone, should the two ever be used together).
+-- The outline art's line is 4 of the 16 px of a corner piece (Assets/rr_ring_w, measured): 2.5 px at a 10 px
+-- corner. The inside starts where that line ends, so neither shows through the other.
+local RIM_CORNER, RIM_LINE = 10, 2.5
+local function roundedArt(...)
+  FLT._nativeSkinKeepArt = true
+  local ok, piece = pcall(UI.RoundRect, ...)
+  FLT._nativeSkinKeepArt = nil
+  if not ok then error(piece, 0) end
+  return piece
+end
+-- Native UI skin: the bar is Blizzard's tooltip frame - its rounded
+-- border and a flat fill inside it - on one backdrop frame under the buttons. The border and the fill are tinted
+-- and hidden through that backdrop's two colours, so each still has its own colour, opacity and on/off.
+local nativeBox
+local function nativePart(method)
+  if not nativeBox then
+    nativeBox = CreateFrame("Frame", nil, bar, "BackdropTemplate")
+    nativeBox:SetAllPoints()
+    nativeBox:SetFrameLevel(bar:GetFrameLevel())
+    nativeBox:SetBackdrop({
+      bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+  end
+  local part = { 1, 1, 1, 1, shown = true }
+  local function apply() nativeBox[method](nativeBox, part[1], part[2], part[3], part.shown and part[4] or 0) end
+  function part:SetColor(r, g, b, a) self[1], self[2], self[3], self[4] = r, g, b, a or 1; apply() end
+  function part:SetShown(shown) self.shown = shown and true or false; apply() end
+  return part
+end
+local function nativeLook() return enhancer.Skins and enhancer.Skins.IsNative() and BackdropTemplateMixin and true or false end
+local function makeRim()
+  if nativeLook() then return nativePart("SetBackdropBorderColor") end
+  return roundedArt(bar, bar, "BACKGROUND", 0, RIM_CORNER, 0, 1, 1, 1, 1, UI.ASSET_ROOT .. "rr_ring_w")
+end
+local function makeInside()
+  if nativeLook() then return nativePart("SetBackdropColor") end
+  return roundedArt(bar, bar, "BACKGROUND", 1, RIM_CORNER - RIM_LINE, RIM_LINE, 1, 1, 1, 1)
+end
+
+-- QoL "mmCollectBorder" / "mmCollectBack": the rim and the inside can each be switched off (shown unless false)
+local function applyBarParts()
+  if rim then rim:SetShown(qol().Get("mmCollectBorder") ~= false) end
+  if inside then inside:SetShown(qol().Get("mmCollectBack") ~= false) end
 end
 
 local function applyButtonSize()
@@ -294,14 +385,17 @@ layout = function()
   local cols, rows = math.max(1, math.min(perLine, n)), math.max(1, math.ceil(n / perLine))
   if vertical then cols, rows = rows, cols end
   local width = n == 0 and math.min(220, maxWidth) or cols * SLOT + PAD * 2
-  if custom then
+  -- A bar sized by its grip: the width picks how many buttons go in a row, and the bar then fits its buttons
+  -- exactly. It kept the dragged size, so a bar pulled wide or tall stood far larger than its buttons.
+  if custom and n > 0 then
     width = clamp(custom[1], 2 * PAD + minColumns * SLOT, maxWidth)
-    cols = math.max(1, math.floor((width - 2 * PAD) / SLOT))
+    cols = math.min(n, math.max(1, math.floor((width - 2 * PAD) / SLOT)))
     rows = math.max(1, math.ceil(n / cols))
+    width = cols * SLOT + PAD * 2
   end
   columns = cols
   local contentHeight = rows * SLOT + PADY * 2
-  local height = clamp(custom and custom[2] or contentHeight, math.min(contentHeight, maxHeight), maxHeight)
+  local height = math.min(contentHeight, maxHeight)
   bar:SetSize(width, height)
   canvas:SetSize(width, math.max(height, contentHeight))
   maxScroll = math.max(0, contentHeight - height)
@@ -443,6 +537,7 @@ local function stopSizing()
   end
   sizing = nil
   bar:SetScript("OnUpdate", nil)
+  if not grip:IsMouseOver() then grip:GetNormalTexture():SetAlpha(0) end
   layout()
 end
 
@@ -495,8 +590,10 @@ local function create()
   bar:SetScale(SCALE)
   -- smooth gold rim like the ring of the OneForAll button, dark inside
   if UI.RoundRect then
-    UI.RoundRect(bar, bar, "BACKGROUND", 0, 10, 0, 0.95, 0.76, 0.32, 1)     -- thin gold rim
-    UI.RoundRect(bar, bar, "BACKGROUND", 1, 9, 1.5, 0.06, 0.05, 0.04, 0.97) -- dark inside
+    rim = makeRim() -- thin rim, gold unless QoL "mmCollectBorderColor" says otherwise
+    inside = makeInside(); inside:SetColor(backColor()) -- inside, dark unless QoL "mmCollectBackColor" says otherwise
+    rim:SetColor(borderColor())
+    applyBarParts()
   else
     UI.FramedPanel(bar)
   end
@@ -524,14 +621,20 @@ local function create()
   local texture = UI.ASSET_ROOT .. "grip_resize"
   grip:SetNormalTexture(texture)
   grip:SetHighlightTexture(texture, "ADD")
+  -- the grip's lines show only under the mouse and while the bar is being sized
+  grip:GetNormalTexture():SetAlpha(0)
   grip:SetScript("OnMouseDown", startSizing)
   grip:SetScript("OnMouseUp", function(_, mouse) if mouse == "LeftButton" then stopSizing() end end)
   grip:SetScript("OnEnter", function(self)
+    self:GetNormalTexture():SetAlpha(1)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(L["Resize window"], 1, 0.82, 0)
     GameTooltip:Show()
   end)
-  grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  grip:SetScript("OnLeave", function(self)
+    if not sizing then self:GetNormalTexture():SetAlpha(0) end
+    GameTooltip:Hide()
+  end)
   bar:SetScript("OnHide", function() finishDrag(false); stopSizing() end)
 
   collector:SetScript("OnClick", function(_, mouse)
@@ -634,4 +737,7 @@ if FLT.QoL and FLT.QoL.On then
     if bar and bar:IsShown() then layout() end
   end)
   FLT.QoL.On("mmDir", function() if bar and bar:IsShown() then layout() end end)
+  FLT.QoL.On("mmCollectBorderColor", function() if rim then rim:SetColor(borderColor()) end end)
+  FLT.QoL.On("mmCollectBackColor", function() if inside then inside:SetColor(backColor()) end end)
+  FLT.QoL.On("mmCollectBorder", applyBarParts); FLT.QoL.On("mmCollectBack", applyBarParts)
 end

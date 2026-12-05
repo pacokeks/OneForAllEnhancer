@@ -11,7 +11,7 @@ Builder.__index = Builder
 function Builder.New(parent)
   local content = CreateFrame("Frame", nil, parent)
   content:SetSize(parent:GetWidth() - 8, 1)
-  return setmetatable({ parent = parent, content = content, rowParent = content, y = -4, refreshers = {} }, Builder)
+  return setmetatable({ parent = parent, content = content, rowParent = content, y = -4, refreshers = {}, checks = {} }, Builder)
 end
 
 function Builder:row(label, description, indent, tip)
@@ -24,8 +24,11 @@ function Builder:row(label, description, indent, tip)
   highlight:SetAllPoints()
   highlight:SetColorTexture(FLT.SkinC(0.90, 0.66, 0.22, 0.06))
   local title = FLT.NewFS(holder, nil, "OVERLAY", "GameFontHighlight")
-  title:SetPoint("TOPLEFT", 60 + (indent or 0), -3)
+  -- with a description the title is the upper of two lines; alone it sits on the row's middle, level with its control
+  if description then title:SetPoint("TOPLEFT", 60 + (indent or 0), -3)
+  else title:SetPoint("LEFT", 60 + (indent or 0), 0) end
   title:SetText(L[label])
+  holder.title = title -- for a control placed right after the text
   local subtitle = FLT.NewFS(holder, nil, "OVERLAY", "GameFontDisableSmall")
   subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
   subtitle:SetText(description and L[description] or "")
@@ -53,7 +56,13 @@ function Builder:checkbox(label, description, indent, get, set, tip)
   local check = FLT.SkinBlizz(CreateFrame("CheckButton", nil, holder, "UICheckButtonTemplate"))
   check:SetSize(24, 24)
   check:SetPoint("LEFT", 8 + (indent or 0), 0)
-  check:SetScript("OnClick", function(self) set(self:GetChecked() and true or false) end)
+  -- every checkbox counts towards the "on/all" number on the page's button in the side list, like OneForAll's own
+  local page = self
+  page.checks[#page.checks + 1] = get
+  check:SetScript("OnClick", function(self)
+    set(self:GetChecked() and true or false)
+    if page.onChange then page.onChange() end
+  end)
   holder:SetScript("OnClick", function() check:Click() end)
   self:addRefresher(function() check:SetChecked(get()) end)
   return holder
@@ -62,6 +71,43 @@ end
 -- On/off row bound to a OneForAll QoL setting.
 function Builder:option(key, label, description, indent, tip)
   self:checkbox(label, description, indent, function() return Q.Get(key) end, function(value) Q.Set(key, value) end, tip)
+end
+
+-- A slider from lo to hi in steps of 1 with a number box beside it at the row's right end; either one sets the value.
+-- get() returns the saved value, set(value) saves a value already clamped to lo..hi.
+function Builder:slider(holder, lo, hi, get, set)
+  local box = FLT.SkinBlizz(CreateFrame("EditBox", nil, holder, "InputBoxTemplate"))
+  box:SetSize(52, 20)
+  box:SetPoint("RIGHT", -10, 0)
+  box:SetAutoFocus(false)
+  box:SetNumeric(true)
+  box:SetMaxLetters(#tostring(hi))
+  box:SetJustifyH("CENTER")
+  local showing -- true while the controls are only being set to the saved value
+  local slider = UI.Slider(holder, 180, lo, hi, 1, function(value)
+    if showing then return end
+    box:SetText(tostring(value))
+    if value ~= get() then set(value) end
+  end)
+  slider:SetPoint("RIGHT", box, "LEFT", -14, 0)
+  local function show()
+    showing = true
+    slider:SetValue(get())
+    box:SetText(tostring(get()))
+    showing = false
+  end
+  box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  box:SetScript("OnEscapePressed", function(self) show(); self:ClearFocus() end)
+  box:SetScript("OnEditFocusLost", function(self)
+    local value = tonumber(self:GetText())
+    if value then
+      value = math.max(lo, math.min(hi, math.floor(value + 0.5)))
+      if value ~= get() then set(value) end
+    end
+    show()
+  end)
+  self:addRefresher(show)
+  return slider, box
 end
 
 function Builder:addRefresher(refresh)
