@@ -8,7 +8,7 @@
 ## SavedVariablesPerCharacter: OneForAllEnhancerChatHistory
 ## SavedVariables: OneForAllEnhancerDungeonTimes
 ## DefaultState: enabled
-## Version: 1.1.4
+## Version: 1.1.5
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -25,6 +25,7 @@ Locales\ruRU.lua
 Locales\Locales.lua
 Data\TrainerCosts.lua
 Modules\NPCs\TrainerSpells.lua
+Modules\NPCs\TrainAll.lua
 Modules\NPCs\BookAlerts.lua
 Modules\Social\BuffThanks.lua
 Modules\Bags\LootFeedStyle.lua
@@ -65,6 +66,7 @@ Modules\Map\TransportRealm.lua
 Modules\Map\TransportTimers.lua
 Modules\Map\Dungeon.lua
 Modules\Merchant\Wishlist.lua
+Modules\Merchant\SetArrows.lua
 Modules\Combat\ShieldBoard.lua
 Modules\Combat\ShieldBoardView.lua
 Modules\Bags\BagnonSort.lua
@@ -98,5 +100,6 @@ Modules\Skins\Native\TalentTrees.lua
 Settings\Builder.lua
 Settings\RestockingPage.lua
 Settings\ShieldBoardPage.lua
+Settings\SetArrowsPage.lua
 Settings\EnhancerPage.lua
 Settings\Panel.lua

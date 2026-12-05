@@ -6,8 +6,8 @@ local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
 local SB = enhancer.ShieldBoard
 local function N(s) return s end -- marks a text that is translated where it is shown
 
--- ShieldBoard options. Its rows live in their own frame so they can collapse
--- when ShieldBoard is off; page.refreshLayout resizes the page accordingly.
+-- ShieldBoard options. Its rows collapse (page:collapsible)
+-- when ShieldBoard is off.
 function Settings.ShieldBoardSection(page)
   local function toggle(key, label, description)
     page:checkbox(label, description, nil, function() return SB.Get(key) end,
@@ -56,11 +56,7 @@ function Settings.ShieldBoardSection(page)
       SB.SetEnabled(value)
       page.refreshLayout()
     end)
-  local shieldTop = -page.y
-  local shieldSettings = CreateFrame("Frame", nil, page.content)
-  shieldSettings:SetPoint("TOPLEFT", 16, page.y)
-  shieldSettings:SetPoint("TOPRIGHT", 0, page.y)
-  page.rowParent, page.y = shieldSettings, 0
+  local finish = page:collapsible(function() return Q.Get("shieldBoard") end)
   for _, group in ipairs(SB.options) do
     page:heading(group[1])
     for i = 2, #group do
@@ -111,19 +107,5 @@ function Settings.ShieldBoardSection(page)
     edit(key .. "Custom", N"Custom sound", nil, nil, nil, L["SharedMedia name, sound file path, or sound kit ID."])
   end
   page:row("Based on ShieldBoard by Billie Jeanne and nanShield.")
-  local shieldHeight = -page.y
-  shieldSettings:SetHeight(shieldHeight)
-  -- Rows added after ShieldBoard live in a frame of their own that hangs under ShieldBoard's rows, or under its
-  -- checkbox while ShieldBoard is off. ShieldBoard is the last section today, so it stays empty.
-  local tail = CreateFrame("Frame", nil, page.content)
-  tail:SetHeight(1)
-  page.rowParent, page.y = tail, 0
-  page.refreshLayout = function()
-    local enabled = Q.Get("shieldBoard") and true or false
-    shieldSettings:SetShown(enabled)
-    local top = shieldTop + (enabled and shieldHeight or 0)
-    tail:ClearAllPoints()
-    tail:SetPoint("TOPLEFT", 0, -top); tail:SetPoint("TOPRIGHT", 0, -top)
-    page:resize(top - page.y + 8) -- page.y: how far the rows after ShieldBoard run down
-  end
+  finish()
 end

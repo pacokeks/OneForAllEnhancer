@@ -65,8 +65,97 @@ for _, spec in ipairs(UI.panels) do
           description = N"Keep supplies in your bags." },
       }
       local extra, active = {}, nil
+
+      -- Search over the options of all Enhancer pages. One result list moves into the page whose box is typed in.
+      local results, list, noMatch, buttons, findOptions
+      local function visible(frame, stop) -- false when the row sits in a collapsed block
+        while frame and frame ~= stop do
+          if not frame:IsShown() then return false end
+          frame = frame:GetParent()
+        end
+        return true
+      end
+      local function open(target, row)
+        active.header.box:SetText("")
+        if active ~= target then target.entry:Click() end
+        local top, rowTop = target.settings:GetTop(), row.holder:GetTop()
+        if top and rowTop then target.scroll:SetVerticalScroll(math.max(0, top - rowTop - 4)) end
+      end
+      local function button(i)
+        local b = CreateFrame("Button", nil, list)
+        b:SetHeight(34)
+        b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 36)
+        b:SetPoint("TOPRIGHT", 0, -4 - (i - 1) * 36)
+        local highlight = b:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints()
+        highlight:SetColorTexture(FLT.SkinC(0.90, 0.66, 0.22, 0.06))
+        b.label = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlight")
+        b.label:SetPoint("TOPLEFT", 60, -3) -- room for the switch, like the rows on the pages
+        b.path = FLT.NewFS(b, nil, "OVERLAY", "GameFontDisableSmall")
+        b.path:SetPoint("TOPLEFT", b.label, "BOTTOMLEFT", 0, -3)
+        b:SetScript("OnClick", function(self) open(self.target, self.row) end)
+        b.switch = FLT.SkinBlizz(CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate"))
+        b.switch:SetSize(24, 24)
+        b.switch:SetPoint("LEFT", 8, 0)
+        b.switch:SetScript("OnClick", function(self)
+          b.row.toggle(self:GetChecked() and true or false)
+          -- switching can open or close a block of options: list again
+          findOptions(active, active.header.box:GetText():lower())
+        end)
+        buttons[i] = b
+        return b
+      end
+      findOptions = function(page, text)
+        if text == "" then
+          if results and results:GetParent() == page.body then results:Hide() end
+          page.scroll:Show()
+          page.header:Set(page.icon, L[page.label], L[page.description])
+          return
+        end
+        if not results then
+          results = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, page.body, "UIPanelScrollFrameTemplate"))
+          UI.PlaceScrollBar(results)
+          list = CreateFrame("Frame", nil, results)
+          list:SetSize(content:GetWidth(), 1)
+          results:SetScrollChild(list)
+          noMatch = FLT.NewFS(list, nil, "OVERLAY", "GameFontDisable")
+          noMatch:SetPoint("TOPLEFT", 12, -12)
+          noMatch:SetText(L["No setting matches your search."])
+          buttons = {}
+        end
+        results:SetParent(page.body)
+        results:ClearAllPoints()
+        results:SetPoint("TOPLEFT", 10, -60)
+        results:SetPoint("BOTTOMRIGHT", -28, 8)
+        page.scroll:Hide()
+        results:Show()
+        local n = 0
+        for _, target in ipairs(pages) do
+          for _, row in ipairs(target.builder.rows) do
+            if row.find:find(text, 1, true) and visible(row.holder, target.settings) then
+              n = n + 1
+              local b = buttons[n] or button(n)
+              b.target, b.row = target, row
+              b.check = row.toggle and b.switch or nil
+              b.switch:SetShown(row.toggle ~= nil)
+              if row.get then b.switch:SetChecked(row.get() and true or false) end
+              b.label:SetText(L[row.label])
+              b.path:SetText(L[target.label] .. (row.section and " - " .. L[row.section] or ""))
+              b:Show()
+            end
+          end
+        end
+        for i = n + 1, #buttons do buttons[i]:Hide() end
+        noMatch:SetShown(n == 0)
+        list:SetHeight(math.max(40, n * 36 + 8))
+        results:SetVerticalScroll(0)
+        page.header:Set("Interface\\Icons\\INV_Misc_Spyglass_02", L["Search"],
+          n == 1 and L["1 Enhancer setting found."] or string.format(L["%d Enhancer settings found."], n))
+      end
+
       local function hideExtra()
         if not active then return end
+        if active.header.box:GetText() ~= "" then active.header.box:SetText("") end
         UI.CloseDropDown()
         active.entry:SetActive(false)
         active.body:Hide()
@@ -79,19 +168,21 @@ for _, spec in ipairs(UI.panels) do
       local function build(page)
         page.body = CreateFrame("Frame", nil, panel)
         page.body:SetAllPoints(body)
-        local header = UI.PageHeader(page.body, {})
-        header:Set(page.icon, L[page.label], L[page.description])
-        header.box:Hide()
+        page.header = UI.PageHeader(page.body, { placeholder = L["Search Enhancer settings..."],
+          onSearch = function(text) findOptions(page, text) end })
+        page.header:Set(page.icon, L[page.label], L[page.description])
         local pageScroll = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, page.body, "UIPanelScrollFrameTemplate"))
         pageScroll:SetPoint("TOPLEFT", 10, -60)
         pageScroll:SetPoint("BOTTOMRIGHT", -28, 8)
         UI.PlaceScrollBar(pageScroll)
+        page.scroll = pageScroll
         local holder = CreateFrame("Frame", nil, pageScroll)
         holder:SetSize(content:GetWidth(), 1)
         pageScroll:SetScrollChild(holder)
         local settings, b = createSettings(holder, page.key)
         settings:SetPoint("TOPLEFT", 4, -4)
         settings:Show()
+        page.settings, page.builder = settings, b
         local count = FLT.NewFS(page.entry, nil, "OVERLAY", "GameFontDisableSmall")
         count:SetPoint("RIGHT", -5, 0)
         do local font, _, flags = count:GetFont(); if font then count:SetFont(font, 10, flags) end end

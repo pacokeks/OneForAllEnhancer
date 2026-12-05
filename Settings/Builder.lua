@@ -11,7 +11,7 @@ Builder.__index = Builder
 function Builder.New(parent)
   local content = CreateFrame("Frame", nil, parent)
   content:SetSize(parent:GetWidth() - 8, 1)
-  return setmetatable({ parent = parent, content = content, rowParent = content, y = -4, refreshers = {}, checks = {} }, Builder)
+  return setmetatable({ parent = parent, content = content, rowParent = content, y = -4, refreshers = {}, checks = {}, rows = {} }, Builder)
 end
 
 function Builder:row(label, description, indent, tip)
@@ -29,6 +29,13 @@ function Builder:row(label, description, indent, tip)
   else title:SetPoint("LEFT", 60 + (indent or 0), 0) end
   title:SetText(L[label])
   holder.title = title -- for a control placed right after the text
+  -- search text: the English and the shown words, like OneForAll's own settings search
+  local words = {}
+  for _, text in ipairs({ label, description or "", tip or "", self.section or "" }) do
+    words[#words + 1] = text; words[#words + 1] = L[text]
+  end
+  self.rows[#self.rows + 1] = { holder = holder, label = label, section = self.section,
+    find = table.concat(words, " "):lower() }
   local subtitle = FLT.NewFS(holder, nil, "OVERLAY", "GameFontDisableSmall")
   subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
   subtitle:SetText(description and L[description] or "")
@@ -47,6 +54,7 @@ function Builder:row(label, description, indent, tip)
 end
 
 function Builder:heading(label)
+  self.section = label
   UI.SectionTitle(self.rowParent, L[label], 4, self.y, -8)
   self.y = self.y - 30
 end
@@ -59,10 +67,15 @@ function Builder:checkbox(label, description, indent, get, set, tip)
   -- every checkbox counts towards the "on/all" number on the page's button in the side list, like OneForAll's own
   local page = self
   page.checks[#page.checks + 1] = get
-  check:SetScript("OnClick", function(self)
-    set(self:GetChecked() and true or false)
+  local function toggle(value)
+    check:SetChecked(value)
+    set(value)
     if page.onChange then page.onChange() end
-  end)
+  end
+  check:SetScript("OnClick", function(self) toggle(self:GetChecked() and true or false) end)
+  -- the search result list shows this switch too
+  local row = self.rows[#self.rows]
+  row.get, row.toggle = get, toggle
   holder:SetScript("OnClick", function() check:Click() end)
   self:addRefresher(function() check:SetChecked(get()) end)
   return holder
@@ -119,6 +132,38 @@ end
 function Builder:resize(height)
   self.content:SetHeight(height)
   self.parent:SetHeight(height + 8)
+end
+
+-- Rows after this call collapse when shown() is false; call the returned finish() after the last of them. Rows after
+-- finish() hang in a frame of their own under the block (or under the row before it while hidden). Several blocks
+-- chain; page.refreshLayout() shows or hides them and resizes the page.
+function Builder:collapsible(shown)
+  local parent, top = self.rowParent, -self.y
+  local body = CreateFrame("Frame", nil, parent)
+  body:SetPoint("TOPLEFT", 16, self.y)
+  body:SetPoint("TOPRIGHT", 0, self.y)
+  self.rowParent, self.y = body, 0
+  return function()
+    local height = -self.y
+    body:SetHeight(height)
+    local tail = CreateFrame("Frame", nil, parent)
+    tail:SetHeight(1)
+    self.rowParent, self.y = tail, 0
+    self.blocks = self.blocks or {}
+    self.blocks[#self.blocks + 1] = { shown = shown, top = top, body = body, height = height, tail = tail }
+    self.refreshLayout = function()
+      local offset = 0
+      for _, block in ipairs(self.blocks) do
+        local enabled = block.shown() and true or false
+        block.body:SetShown(enabled)
+        local below = block.top + (enabled and block.height or 0)
+        block.tail:ClearAllPoints()
+        block.tail:SetPoint("TOPLEFT", 0, -below); block.tail:SetPoint("TOPRIGHT", 0, -below)
+        offset = offset + below
+      end
+      self:resize(offset - self.y + 8) -- self.y: how far the rows after the last block run down
+    end
+  end
 end
 
 -- pages[category](builder) fills one settings page; Panel.lua decides which page to show.

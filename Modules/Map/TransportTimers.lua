@@ -18,6 +18,8 @@ local liftKey, lifts = "liftTimers", enhancer.TransportLifts
 local shareKey, comms = "shareTransportTimers", enhancer.PeerComms
 local dockPeerKey, discoverKey = "dockWatchPeerSync", "discoverTransportPeers"
 local range, sightingAge = 180, 3 * 60 * 60
+-- OneForAll 6.9+ shows docks in its own window; older versions keep the dock rows in our panel.
+local clockTime = FLT.TransportTime
 local stops, stopsByMap = {}, {}
 local debugLog, debugState
 local function trace(message)
@@ -607,9 +609,11 @@ local function refreshNearby(at, taxi, faction, saved, now, peers)
             tram, tramTime, tramProgress, tramLeft, tramDocked = stop, message, progress, left, docked
           end
         else
-          count = count + 1
-        if not message then missing[stop.route.wire] = true end
-          showTransportRow(count, stop, message, progress)
+          if not message then missing[stop.route.wire] = true end
+          if not clockTime then
+            count = count + 1
+            showTransportRow(count, stop, message, progress)
+          end
         end
       end
     end
@@ -630,6 +634,47 @@ local function refreshNearby(at, taxi, faction, saved, now, peers)
   return missing
 end
 
+-- Our stops behind a OneForAll landmark destination: same pier, and a route that reaches the destination's map.
+local landmarkDest = { zeppelin = 4, tram = 4, ship = 5, air = 5 }
+local dockStops = {}
+local function serves(route, mapID)
+  for _, stop in ipairs(route.stops) do if stop.pin[1] == mapID then return true end end
+end
+local function stopsFor(mapID, dest)
+  local key = tostring(mapID) .. ":" .. tostring(dest)
+  if dockStops[key] then return dockStops[key] end
+  local found, landmarks = {}, FLT.MAP_LANDMARKS or {}
+  local at = FLT.TRANSPORT_TIMES and FLT.TRANSPORT_TIMES.at and FLT.TRANSPORT_TIMES.at[key]
+  for kind, first in pairs(landmarkDest) do
+    for _, mark in ipairs(landmarks[kind] or {}) do
+      for i = first, mark[1] == mapID and #mark or 0 do
+        if mark[i] == dest then
+          for _, stop in ipairs(stopsByMap[mapID] or {}) do
+            if stop.pin[2] == mark[2] and stop.pin[3] == mark[3] and (not at or serves(stop.route, at.map)) then
+              found[#found + 1] = stop
+            end
+          end
+        end
+      end
+    end
+  end
+  dockStops[key] = found
+  return found
+end
+
+-- OneForAll's clock estimate for one of our stops at this pin (never our own timer: that one already had no answer).
+local function estimate(stop, entry, mapID)
+  if not clockTime then return end
+  for _, dest in ipairs(entry.dest or {}) do
+    for _, candidate in ipairs(stopsFor(mapID, dest)) do
+      if candidate == stop then
+        local state, left = clockTime(mapID, dest)
+        if left then return countdownText(left, state == "dock", true), left, state == "dock" end
+      end
+    end
+  end
+end
+
 local LM = FLT.MapLandmarks
 local function refreshMap(saved, now, peers)
   view.Map(function(entry, mapID)
@@ -645,6 +690,7 @@ local function refreshMap(saved, now, peers)
         or ((stop.route.vehicle == "zeppelin" or stop.route.vehicle == "skycutter") and kind == "zeppelin")
       if matches and entry.x == coords[2] and entry.y == coords[3] then
         local message, _, left, docked = countdown(stop, saved, now, peers)
+        if not message then message, left, docked = estimate(stop, entry, mapID) end
         message = message or L["No Timer Available"] or "No Timer Available"
         if stop.route.track then
           if not tram or preferTram(tramLeft, tramDocked, left, docked) then
@@ -688,6 +734,28 @@ end
 local events = CreateFrame("Frame")
 local function sharedSightings()
   if Q.Get(shareKey) or Q.Get(dockPeerKey) or Q.Get(discoverKey) then return realmSightings(false, true) end
+end
+
+function enhancer.TransportCountdown(mapID, dest)
+  local saved, now, peers = realmSightings(), GetServerTime(), sharedSightings()
+  local message, left, docked
+  for _, stop in ipairs(stopsFor(mapID, dest)) do
+    local text, _, stopLeft, stopDocked = countdown(stop, saved, now, peers)
+    if preferTram(left, docked, stopLeft, stopDocked) then message, left, docked = text, stopLeft, stopDocked end
+  end
+  return message, left, docked
+end
+
+-- OneForAll's dock window and pin tooltips read FLT.TransportTime once a second; a fresh Enhancer timer wins over its clock
+-- estimate. now = 0 is OneForAll's "is this a dock" check and always goes to the original.
+if clockTime then
+  function FLT.TransportTime(mapID, dest, now)
+    if now == nil and mapID and dest and Q.Get(nearbyKey) then
+      local _, left, docked = enhancer.TransportCountdown(mapID, dest)
+      if left then return docked and "dock" or "away", left end
+    end
+    return clockTime(mapID, dest, now)
+  end
 end
 
 local function tick()

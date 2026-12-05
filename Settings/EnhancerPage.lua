@@ -70,6 +70,7 @@ function Settings.pages.enhancer(page)
 
   page:heading("NPCs & Vendors")
   page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
+  page:option("trainerTrainAll", "Train All button", "Adds a button to learn all available skills at a class trainer.")
   page:option("bookAlertDisableButton", "Book alert disable button", "Adds a button to turn off nearby book alerts. Requires a UI reload.")
   page:option("nearbyRareAlerts", "Nearby rare alerts", "Alerts like RareScanner when a rare creature, treasure chest or event is nearby, and shows them on the world map. Choose below what alerts you and how.")
   page:option("rareAlertNpcs", "Alert for rare creatures", "Alerts when a rare creature is nearby.", 16)
@@ -100,6 +101,7 @@ function Settings.pages.enhancer(page)
   page:option("wishlistGroupSources", "Group wishlist by source", "Group the overview by dungeon or profession, with the most wished items first.", 16)
   page:option("wishlistPopout", "Open wishlist in a separate window", "Opens the Wishlist overview in a movable window.", 16)
   page:option("wishlistAuctionatorSync", "Sync wishlist with Auctionator", "Keeps a separate Auctionator shopping list of this character's tradeable wishlist items.")
+  Settings.SetArrowsSection(page)
 
   page:heading("Dungeons")
   page:option("dungeonTimes", "Dungeon times", "Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.")
@@ -137,11 +139,10 @@ function Settings.pages.enhancer(page)
     end)
     page:addRefresher(refreshTracking)
   end
-  page:option("transportPinLinks", "Transport map links", "Click transport pins to open their destination maps.")
   page:checkbox("Fade world map while moving", "Makes the world map transparent while your character moves.", nil,
     function() return C_CVar.GetCVarBool("mapFade") end,
     function(value) Q.Set("mapFadeWhileMoving", value) end)
-  page:option("nearbyTransportTimers", "Nearby transport timers", "Show countdowns at docks, towers, and tram stations, and your arrival time while riding.")
+  page:option("nearbyTransportTimers", "Nearby transport timers", "Use observed and shared timings in OneForAll's boat and zeppelin timer, and show tram countdowns and your arrival time while riding.")
   page:option("mapTransportTimers", "Transport timers on the world map", "Show countdowns beside boat, airship, and tram pins from Map Landmarks.")
   page:option("liftTimers", "Lift timers", "Show countdowns at supported lift landings after observing a lift in motion.")
   page:option("useLiveDockWatchTimings", "Use live DockWatch timings", "Use live estimates from DockWatch when that addon is installed and enabled.")
