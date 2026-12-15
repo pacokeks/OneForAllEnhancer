@@ -43,15 +43,18 @@ local function create()
   heading:SetPoint("TOPLEFT", 196, -6)
 
   local buttons, pages, current, selected = {}, {}, nil, "general"
-  local choose
+  local choose, expanded
   local function refresh()
     if not P.Enabled() and selected ~= "general" and selected ~= "profiles" then return choose("profiles") end
     unlock:SetEnabled(P.Enabled() and Bars.IsActive())
     local unlocked = Bars.IsUnlocked()
+    -- A mover click keeps the full window open until the bars lock again.
+    if not unlocked then expanded = false end
     title:SetText(L["Action bars"] .. "  /  " .. P.Active() .. (P.HasEdits() and " *" or ""))
     unlock:SetText(unlocked and L["Lock"] or L["Unlock"])
-    frame:SetHeight(unlocked and 52 or 480)
-    if unlocked then body:Hide(); return end
+    local compact = unlocked and not expanded
+    frame:SetHeight(compact and 52 or 480)
+    if compact then body:Hide(); return end
     body:Show()
     for id, button in pairs(buttons) do
       local available = id == "general" or id == "profiles" or P.Enabled()
@@ -101,8 +104,15 @@ local function create()
   list:SetHeight(y)
   choose(P.Enabled() and selected or "profiles")
   Bars.UpdateWindow = refresh
+  frame.choose = function(id) expanded = true; choose(id) end
   frame:SetScript("OnShow", refresh)
   return frame
+end
+
+-- Opens the window on one bar or element, e.g. from a mover click.
+function Bars.OpenWindow(id)
+  Bars.ToggleWindow(true)
+  window.choose(id)
 end
 
 function Bars.ToggleWindow(force)

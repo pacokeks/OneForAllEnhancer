@@ -276,6 +276,8 @@ Bars.BuildSettings = function(page, kind, refresh)
     general(page, refresh)
     page:checkbox("Lock spells on action bars", nil, nil, function() return P.Option("barsLockSpells") end,
       function(on) P.SetOption("barsLockSpells", on) end, "Prevent accidental dragging. The pickup modifier still works outside combat.")
+    page:checkbox("Move in Blizzard Edit Mode", nil, nil, function() return P.Option("barsEditMode") ~= false end,
+      function(on) P.SetOption("barsEditMode", on) end, "Opening Edit Mode unlocks these bars. Click a bar to open its settings.")
     oneBag(page)
     snap(page)
     page:checkbox("Snap while dragging", nil, nil, function() return P.Option("barsSnapLive") end,

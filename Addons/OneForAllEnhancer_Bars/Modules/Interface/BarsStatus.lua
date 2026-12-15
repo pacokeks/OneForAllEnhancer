@@ -143,8 +143,8 @@ function C.Status(s)
     C.bars.xp = root
   end
   if s.enabled then root:Show() else root:Hide() end
-  for _, name in ipairs({ "StatusTrackingBarManager", "MainStatusTrackingBarContainer",
-      "SecondaryStatusTrackingBarContainer", "MainMenuExpBar", "ReputationWatchBar" }) do
+  -- The containers stay under the hidden manager: Edit Mode calls a manager method on their parent.
+  for _, name in ipairs({ "StatusTrackingBarManager", "MainMenuExpBar", "ReputationWatchBar" }) do
     local frame = rawget(_G, name)
     if frame and frame:GetParent() ~= C.hidden then frame:SetParent(C.hidden) end
   end

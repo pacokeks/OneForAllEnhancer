@@ -20,14 +20,17 @@ local hooked, queued, applying = {}, {}, false
 local function watch(frame, id)
   if not (hooksecurefunc and C_Timer and C_Timer.After) or hooked[frame] then return end
   hooked[frame] = true
-  hooksecurefunc(frame, "SetPoint", function()
+  local function queue()
     if applying or queued[id] or not C.active then return end
     queued[id] = true
     C_Timer.After(0, function()
       queued[id] = nil
       if InCombatLockdown() then C.pendingElements = true else C.Elements(id) end
     end)
-  end)
+  end
+  hooksecurefunc(frame, "SetPoint", queue)
+  -- Stance and pet bars get their size only after login; the holder and its mover follow.
+  if frame.HookScript then frame:HookScript("OnSizeChanged", queue) end
 end
 
 local function anchor(frame, holder, id, x, point)

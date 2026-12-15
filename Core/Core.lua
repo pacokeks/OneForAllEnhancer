@@ -153,7 +153,7 @@ local defaults = {
   meterWindows = { { id = 1, mode = "damage", segment = "current", w = 161, h = 75 },
     { id = 2, mode = "damage", segment = "overall", w = 168, h = 75, attach = 1, side = "LEFT" } },
   -- Empty default preserves the old barsEnabled choice until an account design is selected.
-  barsEnabled = false, barsSnap = true, barsSnapLive = true, barsSnapDistance = 15, barsLockSpells = false, barsProfiles = {}, barsDefaultDesign = "", barsLegacyDefault = "",
+  barsEnabled = false, barsSnap = true, barsSnapLive = true, barsSnapDistance = 15, barsLockSpells = false, barsEditMode = true, barsProfiles = {}, barsDefaultDesign = "", barsLegacyDefault = "",
 }
 for key, value in pairs(defaults) do Q.DEFAULTS[key] = value end
 

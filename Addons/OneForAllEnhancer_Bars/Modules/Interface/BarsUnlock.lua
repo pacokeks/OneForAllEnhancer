@@ -72,6 +72,8 @@ local function overlay(bar)
   if bar.mover then return bar.mover end
   local box = CreateFrame("Frame", nil, bar)
   box:SetAllPoints()
+  -- Blizzard bars we adopt keep their own high levels (StanceBar: 70); the settings window is DIALOG.
+  box:SetFrameStrata("HIGH")
   box:SetFrameLevel(bar:GetFrameLevel() + 20)
   local fill = box:CreateTexture(nil, "OVERLAY")
   fill:SetAllPoints()
@@ -81,8 +83,13 @@ local function overlay(bar)
   label:SetText(type(bar.id) == "number" and L["Bar %d"]:format(bar.id) or L[enhancer.BarsData.labels[bar.id]])
   box:EnableMouse(true)
   box:RegisterForDrag("LeftButton")
-  box:SetScript("OnDragStart", function() start(bar) end)
+  box:SetScript("OnDragStart", function() box.dragged = true; start(bar) end)
   box:SetScript("OnDragStop", function() if dragging == bar then stop(true) end end)
+  -- A click without a drag opens this bar's settings, like selecting a frame in Edit Mode.
+  box:SetScript("OnMouseDown", function() box.dragged = false end)
+  box:SetScript("OnMouseUp", function(_, button)
+    if button == "LeftButton" and not box.dragged and Bars.OpenWindow then Bars.OpenWindow(bar.id) end
+  end)
   bar.mover = box
   return box
 end
@@ -106,6 +113,15 @@ function Bars.SetUnlocked(on)
   showOverlays()
   if C.Grid then C.Grid(unlocked) end
   if Bars.UpdateWindow then Bars.UpdateWindow() end
+end
+
+-- Blizzard's Edit Mode can't adopt addon frames; show our movers while it is open instead.
+local editMode = EditModeManagerFrame
+if editMode and editMode.HookScript then
+  editMode:HookScript("OnShow", function()
+    if C.active and P.Enabled() and P.Option("barsEditMode") ~= false then Bars.SetUnlocked(true) end
+  end)
+  editMode:HookScript("OnHide", function() if unlocked then Bars.SetUnlocked(false) end end)
 end
 
 local events = CreateFrame("Frame")
