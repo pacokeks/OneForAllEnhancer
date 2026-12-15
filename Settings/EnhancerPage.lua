@@ -100,7 +100,7 @@ function Settings.pages.enhancer(page)
   }
   local refreshRole
   local roleRow = page:checkbox("Default dungeon finder role",
-    "Uses the selected role regardless of specialization.", nil,
+    "Saves the role per character and uses it for all specializations.", nil,
     function() return Q.Get("defaultDungeonRoleEnabled") end,
     function(value) Q.Set("defaultDungeonRoleEnabled", value); refreshRole(); page.refreshLayout() end)
   local rolePicker = FLT.SkinBlizz(CreateFrame("DropdownButton", nil, roleRow, "WowStyle1DropdownTemplate"))
@@ -108,15 +108,15 @@ function Settings.pages.enhancer(page)
   rolePicker:SetPoint("RIGHT", -10, 0)
   refreshRole = function()
     rolePicker:SetShown(Q.Get("defaultDungeonRoleEnabled"))
-    local role = Q.Get("defaultDungeonRole")
+    local role = enhancer.DungeonRole.Get()
     for _, entry in ipairs(roles) do
       if role == entry[1] then rolePicker:OverrideText(L[entry[2]]); break end
     end
   end
   rolePicker:SetupMenu(function(_, menu)
     for _, entry in ipairs(roles) do
-      menu:CreateRadio(L[entry[2]], function(role) return Q.Get("defaultDungeonRole") == role end,
-        function(role) Q.Set("defaultDungeonRole", role); refreshRole() end, entry[1])
+      menu:CreateRadio(L[entry[2]], function(role) return enhancer.DungeonRole.Get() == role end,
+        function(role) enhancer.DungeonRole.Set(role); refreshRole() end, entry[1])
     end
   end)
   page:addRefresher(refreshRole)

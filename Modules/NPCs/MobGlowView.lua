@@ -48,7 +48,7 @@ local function animate(self, elapsed)
   local breath = 0.5 + 0.5 * sin(glow.phase)
   local r, g, b = GOLD[1], GOLD[2], GOLD[3]
   sized(glow.shade, SIZE * 1.9); tint(glow.shade, 0, 0, 0, a * 0.28)
-  sized(glow.haze, SIZE * (1.55 + 0.12 * breath)); tint(glow.haze, r, g, b, a * 0.5 * (0.85 + 0.15 * breath))
+  sized(glow.haze, SIZE * (1.55 + 0.12 * breath)); tint(glow.haze, r, g, b, a * glow.hazeAlpha * (0.85 + 0.15 * breath))
   for i, d in ipairs(glow.dust) do -- motes slowly rising through the light
     local climb = (-glow.spin * 0.14 + i / DUST) % 1
     d:SetPoint("CENTER", self, "CENTER", (i - 2) * SIZE * 0.24 + sin(-glow.spin * 0.9 + i * 2.3) * SIZE * 0.05, (climb - 0.45) * SIZE * 0.8)
@@ -70,6 +70,7 @@ end
 local function build(plate)
   local glow = CreateFrame("Frame", nil, plate)
   glow:SetSize(1, 1); glow:Hide()
+  glow:EnableMouse(false)
   glow.shade = layer(glow, "nodeglow_glow", "BACKGROUND"); glow.shade:SetBlendMode("BLEND")
   glow.haze = layer(glow, "nodeglow_glow", "BACKGROUND")
   glow.dust, glow.stars = {}, {}
@@ -93,6 +94,8 @@ function enhancer.SetMobGlow(plate, guid, drop)
   if glow.guid == guid then return end
   local ok, level = pcall(plate.GetFrameLevel, plate)
   if ok and type(level) == "number" then glow:SetFrameLevel(max(level - 1, 0)) end
+  -- Quest objects without a readable GUID use the softinteract token.
+  glow.hazeAlpha = (guid == "softinteract" or guid:match("^GameObject%-")) and 0.2 or 0.5
   glow.guid, glow.appear, glow.phase, glow.spin = guid, 0, 0, random() * 2 * pi
   for _, star in ipairs(glow.stars) do star.age, star.life = 0, 0 end
   glow:SetScript("OnUpdate", animate)

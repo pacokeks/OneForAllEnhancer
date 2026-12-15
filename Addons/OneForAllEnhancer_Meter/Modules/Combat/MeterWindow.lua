@@ -64,6 +64,10 @@ local function spellTooltip(win, row, mode)
       right = ("%s (%.1f%%)"):format(right, s.total / total * 100)
     end
     GameTooltip:AddDoubleLine(iconText(s.icon) .. tostring(s.name or s.id), right, 1, 1, 1, 1, 1, 1)
+    for id, count in pairs(s.casts or {}) do
+      local name = core.SpellInfo(id)
+      GameTooltip:AddDoubleLine("   → " .. (name or tostring(id)), count .. "x", 0.75, 0.75, 0.75, 0.75, 0.75, 0.75)
+    end
   end
   if #spells == 0 then GameTooltip:AddLine(L["No spells recorded."], 0.7, 0.7, 0.7) end
 end
@@ -86,7 +90,8 @@ end
 local function rowEnter(bar)
   local win, row = bar.win, bar.data
   if not row then return end
-  local mode = Meter.MODE[win.cfg.mode] or Meter.MODES[1]
+  local mode = core.Mode(win.cfg)
+  if mode.key == "kicktracker" then return enhancer.KickTracker.ShowTooltip(bar, row) end
   GameTooltip:SetOwner(bar, "ANCHOR_NONE")
   GameTooltip:ClearAllPoints()
   GameTooltip:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 2)
@@ -180,6 +185,7 @@ function Window:ApplyLook()
   for _, bar in ipairs(self.rows) do
     style(bar.left, "Row", 14)
     style(bar.right, "Row", 14)
+    for _, count in pairs(bar.counts or {}) do style(count, "Row", 14) end
   end
 end
 
@@ -188,17 +194,80 @@ function core.RowsThatFit(height)
   return math.max(0, math.floor((height + GAP) / (ROW_H + GAP)))
 end
 
+-- Reserve a row for the tracker icons without changing the saved window size.
+local function trackerHeader(win, fit, width)
+  if win.headerWidth == width and win.headerVisible == (fit > 1) then return end
+  win.headerWidth, win.headerVisible = width, fit > 1
+  win.heads = win.heads or {}
+  for i, column in ipairs(enhancer.KickTracker.Columns) do
+    local head = win.heads[i]
+    if not head then
+      head = CreateFrame("Frame", nil, win.frame)
+      win.heads[i] = head
+      head:SetSize(ROW_H, ROW_H)
+      local icon = head:CreateTexture(nil, "ARTWORK")
+      icon:SetAllPoints()
+      icon:SetTexture(column.icon)
+      head:EnableMouse(true)
+      dragScripts(head, win)
+      head:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L[column.label])
+        GameTooltip:Show()
+      end)
+      head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    head:SetPoint("TOP", win.frame, "TOPRIGHT", -(i - 0.5) * width, 0)
+    head:SetShown(fit > 1)
+  end
+end
+
+local function layoutCounts(bar, width)
+  bar.right:Hide()
+  bar.counts = bar.counts or {}
+  for i, column in ipairs(enhancer.KickTracker.Columns) do
+    local count = bar.counts[column.kind]
+    if not count then
+      count = bar:CreateFontString(nil, "OVERLAY")
+      bar.counts[column.kind] = count
+      style(count, "Row", 14)
+      count:SetWordWrap(false)
+      count:SetJustifyH("CENTER")
+    end
+    count:SetWidth(width)
+    count:SetPoint("RIGHT", -(i - 1) * width, 0)
+    count:Show()
+  end
+  bar.left:SetPoint("RIGHT", bar, "RIGHT", -3 * width, 0)
+end
+
 function Window:Refresh()
   local cfg = self.cfg
-  local mode = Meter.MODE[cfg.mode] or Meter.MODES[1]
+  local mode = core.Mode(cfg)
   if not mode then return end
   local rows, top, duration = Meter.Rows(mode.key, cfg.segment)
   local title = L[mode.label]
-  if cfg.segment == "overall" then title = title .. " - " .. L["Overall"] end
+  local tracker = mode.key == "kicktracker"
+  if tracker ~= (self.tracker or false) then
+    self.tracker = tracker
+    core.TrackerToolbar(self, tracker)
+    if not tracker then
+      self.headerWidth = nil
+      for _, head in ipairs(self.heads) do head:Hide() end
+    end
+  end
+  if not tracker and cfg.segment == "overall" then title = title .. " - " .. L["Overall"] end
   local clock = Meter.Clock(duration)
   self.titleText:SetText(title)
   self.clockText:SetText(clock ~= "" and ("[" .. clock .. "]") or "")
   local fit = core.RowsThatFit(self.frame:GetHeight())
+  local width, offset = nil, 0
+  if tracker then
+    width = math.min(40, math.floor((self.frame:GetWidth() - 32) / 4))
+    width = math.max(12, width)
+    trackerHeader(self, fit, width)
+    if fit > 1 then fit, offset = fit - 1, ROW_H + GAP end
+  end
   if not core.secret(top) and (type(top) ~= "number" or top <= 0) then top = 1 end
   for i = 1, math.max(fit, #self.rows) do
     local row = rows[i]
@@ -212,7 +281,24 @@ function Window:Refresh()
       bar:SetStatusBarColor(classColor(row.class))
       setIcon(bar.icon, row)
       bar.left:SetText(("%d. %s"):format(i, Meter.DisplayName(row.name)))
-      bar.right:SetText(Meter.RightText(mode, row))
+      if bar.countWidth ~= width or (bar.offset or 0) ~= offset then
+        bar.countWidth, bar.offset = width, offset
+        local y = -(i - 1) * (ROW_H + GAP) - offset
+        bar:SetPoint("TOPLEFT", 0, y)
+        bar:SetPoint("TOPRIGHT", 0, y)
+        if tracker then
+          layoutCounts(bar, width)
+        else
+          for _, count in pairs(bar.counts) do count:Hide() end
+          bar.left:SetPoint("RIGHT", bar.right, "LEFT", -4, 0)
+          bar.right:Show()
+        end
+      end
+      if tracker then
+        enhancer.KickTracker.SetCounts(bar.counts, row)
+      else
+        bar.right:SetText(Meter.RightText(mode, row))
+      end
       bar:Show()
     elseif bar then
       bar.data = nil

@@ -36,6 +36,20 @@ local MODES = {
 }
 Meter.MODES = {}
 Meter.MODE = {}
+local tracker = { key = "kicktracker", label = N"KickTracker" }
+function Meter.CanTrack()
+  local kt = enhancer.KickTracker
+  return Q.Get("meterEnabled") and kt and kt.Columns and kt.Enabled() or false
+end
+
+function core.TrackerActive()
+  return Q.Get("meterKickTracker") and Meter.CanTrack()
+end
+
+function core.Mode(cfg)
+  if cfg.mode == tracker.key and core.TrackerActive() then return tracker end
+  return Meter.MODE[cfg.mode] or Meter.MODES[1]
+end
 for _, mode in ipairs(MODES) do
   if mode.type or mode.log then
     Meter.MODES[#Meter.MODES + 1] = mode
@@ -114,6 +128,10 @@ end
 -- Rows of a mode and segment: list of { name, class, icon, guid, total, perSecond, deathRecapID, deathTime },
 -- the largest total (for the bar length) and the segment's seconds.
 function Meter.Rows(modeKey, segment)
+  if modeKey == tracker.key and core.TrackerActive() then
+    local rows = enhancer.KickTracker.Rows()
+    return rows, rows[1] and rows[1].total or 0
+  end
   local mode = Meter.MODE[modeKey] or Meter.MODES[1]
   local duration = Meter.Duration(segment)
   if mode.log then return core.LogRows(mode.log, segment) end
@@ -138,7 +156,7 @@ function Meter.Rows(modeKey, segment)
         if gap then row.total = row.total + gap.total; gaps[row.guid] = nil end
       end
       for guid, gap in pairs(gaps) do
-        rows[#rows + 1] = { guid = guid, name = gap.name, class = gap.class, total = gap.total }
+        if gap.total > 0 then rows[#rows + 1] = { guid = guid, name = gap.name, class = gap.class, total = gap.total } end
       end
       table.sort(rows, function(a, b) return a.total > b.total end)
       return rows, rows[1].total, duration
@@ -185,7 +203,19 @@ function Meter.Spells(modeKey, segment, guid, creatureID)
   if modeKey == "interrupts" and core.InterruptGaps and not secret(total) then
     local gap = core.InterruptGaps(segment)[guid]
     if gap then
-      list[#list + 1] = { name = FLT.L["Interrupts"], total = gap.total }
+      local extra = core.Copy(gap.amounts)
+      for _, spell in ipairs(list) do
+        if not secret(spell.id) and spell.id and not secret(spell.total) and spell.total then
+          spell.casts = gap.casts[spell.id]
+          spell.total = spell.total + (extra[spell.id] or 0)
+          extra[spell.id] = nil
+        end
+      end
+      for id, amount in pairs(extra) do
+        local name, icon
+        if id == 0 then name = FLT.L["Interrupts"] else name, icon = core.SpellInfo(id) end
+        list[#list + 1] = { id = id, name = name, icon = icon, total = amount, casts = gap.casts[id] }
+      end
       total = (total or 0) + gap.total
     end
   end

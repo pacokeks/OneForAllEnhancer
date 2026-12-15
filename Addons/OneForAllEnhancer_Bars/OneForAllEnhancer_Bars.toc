@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: OneForAll Enhancer - Bars
+## Title-deDE: OneForAll Enhancer - Bars
+## Title-ruRU: OneForAll Enhancer - Панели
+## Author: Merdos
+## Notes: Movable action bars that snap together, with profiles.
+## Group: OneForAllEnhancer
+## Dependencies: OneForAllEnhancer
+## DefaultState: enabled
+## Version: 1.2.3
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
+
+Init.lua
+Data\BarsPresets.lua
+Modules\Interface\BarsProfile.lua
+Modules\Interface\BarsSnap.lua
+Modules\Interface\Bars.lua
+Modules\Interface\BarsBindings.lua
+Modules\Interface\BarsDisplay.lua
+Modules\Interface\BarsStatus.lua
+Modules\Interface\BarsElements.lua
+Modules\Interface\BarsUnlock.lua
+Settings\BarsPage.lua
+Settings\BarsWindow.lua

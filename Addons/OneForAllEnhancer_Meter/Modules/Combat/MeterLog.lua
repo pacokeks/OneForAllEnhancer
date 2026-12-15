@@ -9,52 +9,51 @@ local GROUP = 0x00000007 -- COMBATLOG_OBJECT_AFFILIATION_MINE | _PARTY | _RAID
 local PLAYER = 0x00000400 -- COMBATLOG_OBJECT_TYPE_PLAYER
 local band = bit and bit.band
 
--- Crowd control that Details lists under "CC": counted by name, so every rank of a spell counts.
-local CC_SPELLS = { 710, 118, 5782, 6770, 9484, 2637, 3355, 6358, 1776, 2094, 1513, 339, 20066, 853, 8122, 5484,
-  5246, 2878, 605, 19386, 1090, 5211, 408 }
-local ccNames, ccIDs = {}, {}
-for _, id in ipairs(CC_SPELLS) do
-  ccIDs[id] = true
-  local name = core.SpellInfo(id)
-  if name then ccNames[name] = true end
-end
+local stops = enhancer.ControlStops
 
 local data
 local function fresh() return { interrupts = {}, casts = {}, overheal = {}, cc = {}, start = nil, stop = nil } end
 function core.ResetLog()
+  stops.CancelPending("meter")
   data = { current = fresh(), overall = fresh(), overallSeconds = 0 }
 end
 core.ResetLog()
 
-local function add(kind, name, amount)
-  for _, segment in ipairs({ data.current, data.overall }) do
-    local entry = segment[kind][name]
-    if not entry then
-      entry = { name = name, total = 0 }
-      segment[kind][name] = entry
-    end
-    entry.total = entry.total + amount
+-- Keyed by the player's GUID, so two players with the same name (from different realms) stay apart.
+local function addTo(segment, kind, guid, name, amount)
+  local entry = segment[kind][guid]
+  if not entry then
+    entry = { name = name, total = 0 }
+    segment[kind][guid] = entry
   end
+  entry.total = entry.total + amount
+end
+-- Runs per combat log heal: no temporary table.
+local function add(kind, guid, name, amount)
+  addTo(data.current, kind, guid, name, amount)
+  addTo(data.overall, kind, guid, name, amount)
 end
 
 -- One combat log event, unpacked: the source must be a player of the own group.
-function core.LogEvent(subevent, sourceName, sourceFlags, spellID, spellName, amount, overhealing)
-  if core.secret(subevent) or core.secret(sourceName) or core.secret(sourceFlags) then return end
-  if not (sourceName and type(sourceFlags) == "number" and band) then return end
+function core.LogEvent(subevent, sourceGUID, sourceName, sourceFlags, spellID, spellName, amount, overhealing)
+  if core.secret(subevent) or core.secret(sourceGUID) or core.secret(sourceName) or core.secret(sourceFlags) then return end
+  if not (sourceGUID and sourceName and type(sourceFlags) == "number" and band) then return end
   if band(sourceFlags, GROUP) == 0 or band(sourceFlags, PLAYER) == 0 then return end
   if subevent == "SPELL_HEAL" or subevent == "SPELL_PERIODIC_HEAL" then
     if type(overhealing) == "number" and not core.secret(overhealing) and overhealing > 0 then
-      add("overheal", sourceName, overhealing)
+      add("overheal", sourceGUID, sourceName, overhealing)
     end
   elseif subevent == "SPELL_AURA_APPLIED" then
     if core.secret(spellID) or core.secret(spellName) then return end
-    if ccIDs[spellID] or (spellName and ccNames[spellName]) then add("cc", sourceName, 1) end
+    if stops.IsControl(spellID, spellName) then add("cc", sourceGUID, sourceName, 1) end
   end
 end
 
 -- Only attribute a stop when the event supplies a group member and a unique cast.
-local function interrupted(cast, guid)
-  if core.secret(cast) or core.secret(guid) or not cast or not guid or data.current.casts[cast] then return end
+local function interrupted(cast, guid, stop)
+  if core.secret(cast) or core.secret(guid) or not cast or not guid then return end
+  local previous = data.current.casts[cast]
+  if previous and (not stop or previous ~= guid) then return end
   if not (UnitGUID and UnitName and UnitClass and C_DamageMeter and C_DamageMeter.GetCombatSessionFromType
     and Enum and Enum.DamageMeterSessionType and Enum.DamageMeterType and Enum.DamageMeterType.Interrupts) then return end
   local raid = IsInRaid and IsInRaid()
@@ -64,14 +63,18 @@ local function interrupted(cast, guid)
     if not core.secret(id) and id == guid then
       local name, class = UnitName(unit), select(2, UnitClass(unit))
       if core.secret(name) or core.secret(class) or not name then return end
-      data.current.casts[cast] = true
+      data.current.casts[cast] = stop and true or guid
       local entry = data.current.interrupts[id] or { name = name, class = class, total = 0 }
-      entry.total = entry.total + 1
+      if not previous then entry.total = entry.total + 1 end
+      if stop then stops.Record(entry, stop) end
       data.current.interrupts[id] = entry
+      if data.current.stop then data.current.finalGaps = nil end
       return
     end
   end
 end
+
+stops.meter = function(stop) interrupted(stop.id, stop.source, stop) end
 
 -- Overall already includes Blizzard's current fight. Add only the missing part.
 local function missing()
@@ -84,15 +87,40 @@ local function missing()
     if row.sourceGUID then native[row.sourceGUID] = row.totalAmount end
   end
   for guid, entry in pairs(seen) do
-    local gap = entry.total - (native[guid] or 0)
-    if gap > 0 then gaps[guid] = { name = entry.name, class = entry.class, total = gap } end
+    local spells = {}
+    if entry.controls and native[guid] and native[guid] > 0 then
+      if not C_DamageMeter.GetCombatSessionSourceFromType then return {} end
+      local source = C_DamageMeter.GetCombatSessionSourceFromType(Enum.DamageMeterSessionType.Current,
+        Enum.DamageMeterType.Interrupts, guid)
+      if not source or type(source.combatSpells) ~= "table" then return {} end
+      for _, spell in ipairs(source.combatSpells) do
+        if core.secret(spell.spellID) or core.secret(spell.totalAmount) then return {} end
+        if spell.spellID then spells[spell.spellID] = spell.totalAmount end
+      end
+    end
+    local amounts = stops.Gaps(entry, native[guid] or 0, spells)
+    local gap = { name = entry.name, class = entry.class, total = 0, amounts = amounts, casts = {} }
+    for id, amount in pairs(amounts) do
+      gap.total = gap.total + amount
+    end
+    for id, control in pairs(entry.controls or {}) do gap.casts[id] = core.Copy(control.casts) end
+    if gap.total > 0 or entry.controls then gaps[guid] = gap end
   end
   return gaps
 end
 local function accumulate(dest, gaps)
   for guid, entry in pairs(gaps) do
-    local prior = dest[guid]
-    dest[guid] = { name = entry.name, class = entry.class, total = entry.total + (prior and prior.total or 0) }
+    local prior = dest[guid] or { name = entry.name, class = entry.class, total = 0, amounts = {}, casts = {} }
+    prior.total = prior.total + entry.total
+    for id, amount in pairs(entry.amounts) do
+      prior.amounts[id] = (prior.amounts[id] or 0) + amount
+    end
+    for id, spells in pairs(entry.casts) do
+      local casts = prior.casts[id] or {}
+      for spell, count in pairs(spells) do casts[spell] = (casts[spell] or 0) + count end
+      prior.casts[id] = casts
+    end
+    dest[guid] = prior
   end
   return dest
 end
@@ -133,16 +161,17 @@ function core.LogRows(kind, segment, now)
   local source = (segment == "overall" and data.overall or data.current)[kind]
   local duration = seconds(segment, now)
   local rows, top = {}, 0
-  for name, entry in pairs(source) do
+  for guid, entry in pairs(source) do
     local class
-    if UnitClass then class = select(2, UnitClass(name)) end
-    rows[#rows + 1] = { name = name, class = class, total = entry.total,
+    if GetPlayerInfoByGUID then class = select(2, GetPlayerInfoByGUID(guid)) end
+    rows[#rows + 1] = { guid = guid, name = entry.name, class = class, total = entry.total,
       perSecond = core.Meter.PerSecond(entry.total, nil, duration) or 0 }
     if entry.total > top then top = entry.total end
   end
   table.sort(rows, function(a, b)
     if a.total ~= b.total then return a.total > b.total end
-    return a.name < b.name
+    if a.name ~= b.name then return a.name < b.name end
+    return a.guid < b.guid
   end)
   return rows, top, duration
 end
@@ -157,8 +186,8 @@ events:SetScript("OnEvent", function(_, event, unit, cast, spellID, guid)
   elseif event == "PLAYER_REGEN_DISABLED" then core.FightStart(GetTime())
   elseif event == "PLAYER_REGEN_ENABLED" then core.FightEnd(GetTime())
   else
-    local _, subevent, _, _, sourceName, sourceFlags, _, _, _, _, _, spellID, spellName, _, amount, overhealing =
+    local _, subevent, _, sourceGUID, sourceName, sourceFlags, _, _, _, _, _, spellID, spellName, _, amount, overhealing =
       CombatLogGetCurrentEventInfo()
-    core.LogEvent(subevent, sourceName, sourceFlags, spellID, spellName, amount, overhealing)
+    core.LogEvent(subevent, sourceGUID, sourceName, sourceFlags, spellID, spellName, amount, overhealing)
   end
 end)

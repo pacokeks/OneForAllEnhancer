@@ -80,6 +80,8 @@ for _, spec in ipairs(UI.panels) do
       local pages = {
         { key = "enhancer", label = N"Enhancer", icon = "Interface\\Icons\\INV_Misc_Gear_01",
           description = N"Additional settings and features for OneForAll." },
+        { key = "bars", label = N"Action Bars (Enh.)", icon = "Interface\\Icons\\INV_Misc_Book_09",
+          description = N"Movable action bars that snap together, with profiles." },
         { key = "restocking", label = N"Restock (Enh.)", icon = "Interface\\Icons\\INV_Misc_Food_15",
           description = N"Keep supplies in your bags." },
         { key = "buffer", label = N"Buffer (Enh.)", icon = "Interface\\Icons\\Spell_Holy_WordFortitude",

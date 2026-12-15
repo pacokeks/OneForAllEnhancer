@@ -1,0 +1,152 @@
+local _, enhancer = ...
+local FLT, C, data = enhancer.OneForAll, enhancer.BarsCore, enhancer.BarsData
+if not (FLT and C and C.bars and data and CreateFrame and UIParent) then return end
+
+local names = {
+  micro = "MicroMenu", bags = "MainMenuBarBackpackButton", xp = "StatusTrackingBarManager",
+  pet = "PetActionBar", stance = "StanceBar", vehicle = "MainMenuBarVehicleLeaveButton",
+  extra = "ExtraActionBarFrame", queue = "QueueStatusButton",
+}
+local micro = { "CharacterMicroButton", "ProfessionMicroButton", "SpellbookMicroButton", "TalentMicroButton",
+  "LegacyMicroButton", "QuestLogMicroButton", "GuildMicroButton", "LFDMicroButton", "CollectionsMicroButton",
+  "HelpMicroButton", "StoreMicroButton", "MainMenuMicroButton" }
+local bags = { "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot",
+  "CharacterReagentBag0Slot", "KeyRingButton" }
+local stripBags = { "KeyRingButton", "CharacterReagentBag0Slot", "CharacterBag3Slot", "CharacterBag2Slot",
+  "CharacterBag1Slot", "CharacterBag0Slot", "MainMenuBarBackpackButton" }
+local hooked, queued, applying = {}, {}, false
+
+-- Edit Mode and Blizzard layout managers may re-anchor their children after login.
+local function watch(frame, id)
+  if not (hooksecurefunc and C_Timer and C_Timer.After) or hooked[frame] then return end
+  hooked[frame] = true
+  hooksecurefunc(frame, "SetPoint", function()
+    if applying or queued[id] or not C.active then return end
+    queued[id] = true
+    C_Timer.After(0, function()
+      queued[id] = nil
+      if InCombatLockdown() then C.pendingElements = true else C.Elements(id) end
+    end)
+  end)
+end
+
+local function anchor(frame, holder, id, x, point)
+  watch(frame, id)
+  point = point or "TOPLEFT"
+  if frame:GetParent() ~= holder then
+    frame:SetParent(holder)
+  elseif frame:GetNumPoints() == 1 then
+    local a, parent, b, dx, dy = frame:GetPoint()
+    if a == point and parent == holder and b == point and dx == (x or 0) and dy == 0 then return end
+  end
+  frame:ClearAllPoints()
+  frame:SetPoint(point, holder, point, x or 0, 0)
+end
+
+local function strip(frame)
+  if not frame then return end
+  for _, key in ipairs({ "BorderArt", "BackgroundArt", "Background", "Border" }) do
+    local art = frame[key]
+    if art and art.SetAlpha then art:SetAlpha(0) end
+  end
+end
+
+local function hideContainer(name)
+  local frame = rawget(_G, name)
+  if frame and frame:GetParent() ~= C.hidden then frame:SetParent(C.hidden) end
+end
+
+local function arrange(id)
+  local frame = rawget(_G, names[id])
+  if id == "vehicle" then frame = frame or rawget(_G, "VehicleExitButton") end
+  if id == "xp" then
+    if frame or rawget(_G, "MainStatusTrackingBarContainer") then C.Status(C.Profile.Bar(id)) end
+    return
+  end
+  if not frame then return end
+  local s, holder = C.Profile.Bar(id), C.bars[id]
+  if not holder then
+    holder = CreateFrame("Frame", nil, UIParent)
+    holder.id, C.bars[id] = id, holder
+  end
+  holder:SetScale(s.scale)
+  holder:SetAlpha(s.alpha)
+  holder:ClearAllPoints()
+  holder:SetSize(math.max(1, frame:GetWidth()), math.max(1, frame:GetHeight()))
+  if id == "micro" then
+    strip(frame)
+    strip(MicroMenuContainer)
+    strip(MicroButtonAndBagsBar)
+    strip(BagsBar)
+    local x, step = 0, 24 + s.padding
+    if s.strip and s.padding == 3 then
+      local count = 0
+      for _, name in ipairs(micro) do
+        local button = rawget(_G, name)
+        if button and button:IsShown() then count = count + 1 end
+      end
+      if count > 11 then step = 297 / count end
+    end
+    for _, name in ipairs(micro) do
+      local button = rawget(_G, name)
+      if button then
+        anchor(button, holder, id, x)
+        if button:IsShown() then x = x + step end
+      end
+    end
+    holder:SetSize(math.max(x, s.strip and 297 or 32), 36)
+    if x > 0 then
+      hideContainer("MicroMenu")
+      hideContainer("MicroMenuContainer")
+      hideContainer("MicroButtonAndBagsBar")
+      hideContainer("BagsBar")
+    end
+  elseif id == "bags" then
+    if BagsBar and BagsBar.ExpandToggle then BagsBar.ExpandToggle:SetParent(C.hidden) end
+    local x = 0
+    if s.strip and not s.oneBag then
+      for _, name in ipairs(stripBags) do
+        local button = rawget(_G, name)
+        if button then
+          anchor(button, holder, id, x)
+          x = x + button:GetWidth() + 2
+        end
+      end
+      x = x - 2
+    else
+      anchor(frame, holder, id)
+      x = frame:GetWidth()
+      for _, name in ipairs(bags) do
+        local button = rawget(_G, name)
+        if button then
+          if s.oneBag or name == "KeyRingButton" then
+            button:SetParent(C.hidden)
+          else
+            anchor(button, holder, id, x + 5)
+            x = x + 5 + button:GetWidth()
+          end
+        end
+      end
+    end
+    holder:SetSize(x, frame:GetHeight())
+    hideContainer("BagsBar")
+  else
+    anchor(frame, holder, id)
+  end
+  local left = s.rightInset and (-s.rightInset / s.scale - holder:GetWidth()) or s.x / s.scale
+  holder:SetPoint("TOPLEFT", UIParent, s.point, left, s.y / s.scale)
+  if s.enabled then holder:Show() else holder:Hide() end
+end
+
+function C.Elements(only)
+  if applying or not C.active then return end
+  if InCombatLockdown() then C.pendingElements = true; return end
+  applying = true
+  for _, id in ipairs(data.elements) do
+    if not only or only == id then
+      local ok, err = pcall(arrange, id)
+      if not ok then geterrorhandler()(err) end
+    end
+  end
+  applying = false
+end

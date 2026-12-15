@@ -23,40 +23,52 @@ local function info(text) DEFAULT_CHAT_FRAME:AddMessage("KickTracker: " .. text,
 local function changed() if KT.Refresh then KT.Refresh() end end
 local function secret(value) return issecretvalue and issecretvalue(value) or false end
 
--- Saved in the settings store, so a /reload keeps them:
---   counts[name]["kind\tspellID"] = our count since the last reset
---   seen[name]["kind\tspellID"] = the meter's overall amount at the last look, so only growth is added
+-- Saved in the settings store, so a /reload keeps them. Keyed by the member's GUID, so two players with the same
+-- name (from different realms) stay apart:
+--   counts[guid]["kind\tspellID"] = our count since the last reset
+--   seen[guid]["kind\tspellID"] = the meter's overall amount at the last look, so only growth is added
 local function data()
   local saved = Q.Get("kickTrackerData")
-  if type(saved) ~= "table" or type(saved.counts) ~= "table" or type(saved.seen) ~= "table" then
-    saved = { counts = {}, seen = {} } -- Q.Get gives the shared default for an unset key: store our own table
+  if type(saved) ~= "table" or type(saved.counts) ~= "table" or type(saved.seen) ~= "table" or not saved.byGUID then
+    -- Q.Get gives the shared default for an unset key: store our own table. Counts saved by name are dropped.
+    saved = { counts = {}, seen = {}, byGUID = true }
     Q.Set("kickTrackerData", saved)
   end
   return saved
 end
 -- Compare confirmed casts with meter gains within each fight. Only the gap is saved.
+local stops = enhancer.ControlStops
 local observed, reported, pending = {}, {}, {}
-local function reconcile(name)
-  local counts = data().counts[name]
-  local gap = (observed[name] or 0) - (reported[name] or 0)
-  counts["kick\t0"] = (counts["kick\t0"] or 0) + math.max(0, gap) - (pending[name] or 0)
-  if counts["kick\t0"] == 0 then counts["kick\t0"] = nil end
-  pending[name] = gap > 0 and gap or nil
+local function reconcile(guid)
+  local counts = data().counts[guid]
+  local native = reported[guid] or {}
+  local gaps = stops.Gaps(observed[guid] or { total = 0 }, native.total or 0, native)
+  for id, amount in pairs(pending[guid] or {}) do
+    local key = "kick\t" .. id
+    counts[key] = counts[key] - amount
+    if counts[key] == 0 then counts[key] = nil end
+  end
+  for id, amount in pairs(gaps) do
+    local key = "kick\t" .. id
+    counts[key] = (counts[key] or 0) + amount
+  end
+  pending[guid] = next(gaps) and gaps or nil
 end
 local function startFight()
-  observed, reported = {}, {}
-  pending = {}
+  observed, reported, pending = {}, {}, {}
 end
 function KT.Reset()
+  stops.CancelPending("tracker")
   startFight()
   data().counts = {}
   changed()
 end
 
--- The group: every raid slot, or you and the party; GUIDs of members and their pets lead to the member.
-local roster, members, guids, ownGUID = {}, {}, {}, {}
+-- The group: every raid slot, or you and the party; GUIDs of members and their pets lead to the member's GUID.
+-- byName: a name without realm, to the member's GUID, or false when two members share it.
+local roster, members, guids, byName = {}, {}, {}, {}
 function KT.UpdateRoster()
-  roster, members, guids, ownGUID = {}, {}, {}, {}
+  roster, members, guids, byName = {}, {}, {}, {}
   local units = {}
   if IsInRaid() then
     for slot = 1, tonumber(MAX_RAID_MEMBERS) or 40 do units[#units + 1] = { "raid" .. slot, "raidpet" .. slot } end
@@ -65,14 +77,15 @@ function KT.UpdateRoster()
     for slot = 1, tonumber(MAX_PARTY_MEMBERS) or 4 do units[#units + 1] = { "party" .. slot, "partypet" .. slot } end
   end
   for _, pair in ipairs(units) do
-    local name = UnitName(pair[1])
-    if name then
+    local name, member = UnitName(pair[1]), UnitGUID and UnitGUID(pair[1])
+    if name and member and not secret(member) then
       local _, class = UnitClass(pair[1])
-      roster[#roster + 1] = { name = name, class = class }
-      members[name] = true
+      roster[#roster + 1] = { guid = member, name = name, class = class }
+      members[member] = true
+      if not secret(name) then byName[name] = byName[name] == nil and member end
       for _, unit in ipairs(pair) do
-        local guid = UnitGUID and UnitGUID(unit)
-        if guid and not secret(guid) then guids[guid] = name; ownGUID[name] = ownGUID[name] or guid end
+        local guid = UnitGUID(unit)
+        if guid and not secret(guid) then guids[guid] = member end
       end
     end
   end
@@ -94,7 +107,7 @@ local function hitUnits(spell)
 end
 
 -- Reads the meter's amounts, or nil while a value is secret (in combat):
--- { [name] = { ["kind\tspellID"] = amount, ["to\tkind\tspellID\tunit"] = amount } }
+-- { [memberGUID] = { ["kind\tspellID"] = amount, ["to\tkind\tspellID\tunit"] = amount } }
 local function amounts()
   local result = {}
   for _, meterType in ipairs({ TYPE.Interrupts, TYPE.Dispels }) do
@@ -104,9 +117,10 @@ local function amounts()
       for i = 1, #sources do
         local source = sources[i]
         if secret(source.name) or secret(source.sourceGUID) then return nil end
-        -- by GUID first: the meter may show the realm after a space ("Name Realm"), and a pet has its own name
-        local name = guids[source.sourceGUID] or type(source.name) == "string" and source.name:match("^([^%-]+)")
-        if name and members[name] then
+        -- by GUID; by name only when no GUID matches and the name is unique in the group
+        local member = guids[source.sourceGUID]
+          or type(source.name) == "string" and byName[source.name:match("^([^%-%s]+)")]
+        if member and members[member] then
           local spells = DM.GetCombatSessionSourceFromType(SESSION.Overall, meterType, source.sourceGUID, source.sourceCreatureID)
           spells = spells and spells.combatSpells
           for j = 1, type(spells) == "table" and #spells or 0 do
@@ -114,11 +128,11 @@ local function amounts()
             if secret(spell.spellID) or secret(spell.totalAmount) then return nil end
             local kind = meterType == TYPE.Interrupts and "kick" or CLEANSE[spell.spellID] and "cleanse" or "dispel"
             local key = kind .. "\t" .. tostring(spell.spellID)
-            result[name] = result[name] or {}
-            result[name][key] = (result[name][key] or 0) + (tonumber(spell.totalAmount) or 0)
+            result[member] = result[member] or {}
+            result[member][key] = (result[member][key] or 0) + (tonumber(spell.totalAmount) or 0)
             for unit, amount in pairs(hitUnits(spell)) do
               local to = "to\t" .. key .. "\t" .. unit
-              result[name][to] = (result[name][to] or 0) + amount
+              result[member][to] = (result[member][to] or 0) + amount
             end
           end
         end
@@ -129,17 +143,16 @@ local function amounts()
 end
 
 -- In combat the meter's names, GUIDs and amounts are secret: they can be shown, not matched or added. A member's own
--- GUID (from UnitGUID) still asks the meter for that member's running fight, so the window shows it next to the saved
+-- GUID (from UnitGUID, saved with the roster) still asks the meter for that member's running fight, so the window shows it next to the saved
 -- count: { kick = { amount }, dispel = { amount }, cleanse = { amount } }, missing when unknown. Boxed, so a
 -- secret amount is never tested.
 -- shortcut: pets are left out (their amounts can't be added to the owner's), they count after the fight.
 local secretNow = false
-local function liveOf(name)
-  local guid = ownGUID[name]
-  if not (secretNow and guid and SESSION.Current) then return nil end
+local function liveOf(guid)
+  if not (secretNow and SESSION.Current) then return nil end
   local live = {}
   local kicks = DM.GetCombatSessionSourceFromType(SESSION.Current, TYPE.Interrupts, guid)
-  if not pending[name] and kicks and type(kicks.combatSpells) == "table" and #kicks.combatSpells > 0 then live.kick = { kicks.totalAmount } end
+  if not pending[guid] and kicks and type(kicks.combatSpells) == "table" and #kicks.combatSpells > 0 then live.kick = { kicks.totalAmount } end
   local dispels = DM.GetCombatSessionSourceFromType(SESSION.Current, TYPE.Dispels, guid)
   local spells, uses = dispels and dispels.combatSpells, {}
   for i = 1, type(spells) == "table" and #spells or 0 do
@@ -162,27 +175,31 @@ function KT.Poll()
   secretNow = not now
   if not now then changed(); return end -- in combat: redraw so the running fight's amounts show
   local saved, grew = data(), wasSecret
-  for name, list in pairs(now) do
-    local seen = saved.seen[name] or {}
-    saved.seen[name] = seen
+  for guid, list in pairs(now) do
+    local seen = saved.seen[guid] or {}
+    saved.seen[guid] = seen
     for key, amount in pairs(list) do
       local last = seen[key] or 0
       local gained = amount >= last and amount - last or amount
       if gained > 0 then
-        saved.counts[name] = saved.counts[name] or {}
-        saved.counts[name][key] = (saved.counts[name][key] or 0) + gained
+        saved.counts[guid] = saved.counts[guid] or {}
+        saved.counts[guid][key] = (saved.counts[guid][key] or 0) + gained
         if key:match("^kick\t") then
-          reported[name] = (reported[name] or 0) + gained
-          reconcile(name)
+          local id = tonumber(key:match("^kick\t(%d+)$"))
+          local native = reported[guid] or { total = 0 }
+          native.total = native.total + gained
+          if id then native[id] = (native[id] or 0) + gained end
+          reported[guid] = native
+          reconcile(guid)
         end
         grew = true
       end
       seen[key] = amount
     end
   end
-  for name, seen in pairs(saved.seen) do -- a member's spell gone from the meter: it was reset
-    if members[name] then
-      for key in pairs(seen) do if not (now[name] and now[name][key]) then seen[key] = nil end end
+  for guid, seen in pairs(saved.seen) do -- a member's spell gone from the meter: it was reset
+    if members[guid] then
+      for key in pairs(seen) do if not (now[guid] and now[guid][key]) then seen[key] = nil end end
     end
   end
   if grew then changed() end
@@ -192,15 +209,20 @@ end
 function KT.Rows()
   local counts, rows = data().counts, {}
   for _, member in ipairs(roster) do
-    local row = { name = member.name, class = member.class, kick = 0, dispel = 0, cleanse = 0, live = liveOf(member.name) }
-    for key, count in pairs(counts[member.name] or {}) do
+    local row = { guid = member.guid, name = member.name, class = member.class, kick = 0, dispel = 0, cleanse = 0,
+      live = liveOf(member.guid) }
+    for key, count in pairs(counts[member.guid] or {}) do
       local kind = key:match("^(%a+)\t")
       if row[kind] then row[kind] = row[kind] + count end
     end
     row.total = row.kick + row.dispel + row.cleanse
     rows[#rows + 1] = row
   end
-  table.sort(rows, function(a, b) return a.total > b.total or (a.total == b.total and a.name < b.name) end)
+  table.sort(rows, function(a, b)
+    if a.total ~= b.total then return a.total > b.total end
+    if a.name ~= b.name then return a.name < b.name end
+    return a.guid < b.guid
+  end)
   return rows
 end
 
@@ -218,13 +240,13 @@ local function byCount(a, b)
   return a.name < b.name
 end
 
--- The tooltip: list of { kind, spell, count } in the order of KT.KINDS, then by count. With detailed, each entry also
+-- The tooltip of the member with this GUID: list of { kind, spell, count } in the order of KT.KINDS, then by count. With detailed, each entry also
 -- has targets = { { name, count } } (whom the spell hit), and the second result lists the interrupted casts:
 -- { { mob, spell, count } }.
-function KT.Details(name, detailed)
+function KT.Details(guid, detailed)
   local list, casts, order, byKey = {}, {}, {}, {}
   for index, kind in ipairs(KT.KINDS) do order[kind] = index end
-  local counts = data().counts[name] or {}
+  local counts = data().counts[guid] or {}
   for key, count in pairs(counts) do
     local kind, id = key:match("^(%a+)\t(%d+)$")
     if order[kind] then
@@ -255,28 +277,38 @@ end
 -- An interrupted cast of a visible unit (target, focus, nameplate …): interruptedBy is the interrupter's GUID. Every unit
 -- token that shows the caster reports the same cast, so a cast counts once.
 local castsSeen, castsCount = {}, 0
-function KT.OnInterrupted(unit, castGUID, spellID, interruptedBy)
+function KT.OnInterrupted(unit, castGUID, spellID, interruptedBy, stop)
   if not KT.Enabled() or secret(interruptedBy) or not interruptedBy or secret(castGUID) then return end
-  local name = guids[interruptedBy]
-  if not name then return end
+  local member = guids[interruptedBy]
+  if not member then return end
   if castGUID then
-    if castsSeen[castGUID] then return end
+    local previous = castsSeen[castGUID]
+    if previous and (not stop or previous ~= member or not observed[member]) then return end
     if castsCount > 200 then castsSeen, castsCount = {}, 0 end
-    castsSeen[castGUID], castsCount = true, castsCount + 1
-    observed[name] = (observed[name] or 0) + 1
-    data().counts[name] = data().counts[name] or {}
-    reconcile(name)
+    castsSeen[castGUID], castsCount = stop and true or member, castsCount + 1
+    local entry = observed[member] or { total = 0 }
+    observed[member] = entry
+    if not previous then entry.total = entry.total + 1 end
+    if stop then stops.Record(entry, stop) end
+    data().counts[member] = data().counts[member] or {}
+    reconcile(member)
+    if previous then changed(); return end
   end
-  local mob = UnitName(unit)
+  local mob
+  if stop then mob = stop.mob else mob = UnitName(unit) end
   if secret(spellID) or not spellID or secret(mob) or type(mob) ~= "string" then
     if castGUID then changed() end
     return
   end
   local counts = data().counts
-  counts[name] = counts[name] or {}
+  counts[member] = counts[member] or {}
   local key = "cast\t" .. tostring(spellID) .. "\t" .. mob
-  counts[name][key] = (counts[name][key] or 0) + 1
+  counts[member][key] = (counts[member][key] or 0) + 1
   changed()
+end
+
+stops.tracker = function(stop)
+  KT.OnInterrupted(stop.unit, stop.id, stop.spell, stop.source, stop)
 end
 
 -- Resets: at login (which also covers a logout) and on entering a dungeon or raid with another instance ID than the
@@ -309,8 +341,9 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "UNIT_P
   "UNIT_SPELLCAST_INTERRUPTED" }) do events:RegisterEvent(event) end
 
 -- The window is always shown while the tracker is on; /kt hides it until the next /kt or reload.
-local hidden, ticker = false, nil
+local hidden, ticker
 function KT.Apply()
+  if hidden == nil then hidden = not Q.Get("kickTrackerAutoOpen") end
   if KT.Enabled() then
     if not ticker and C_Timer and C_Timer.NewTicker then ticker = C_Timer.NewTicker(0.5, KT.Poll) end
     KT.Poll()

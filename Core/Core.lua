@@ -102,7 +102,7 @@ local defaults = {
   defaultDungeonRoleEnabled = false, defaultDungeonRole = "DAMAGER",
   defaultDungeonRoleLogin = true, defaultDungeonRoleJoin = true, defaultDungeonRoleReload = false,
   groupSearchFilter = false,
-  kickTracker = false, kickTrackerPos = { 0, 0 }, kickTrackerBgAlpha = 70, kickTrackerDetailed = false,
+  kickTracker = false, kickTrackerAutoOpen = false, kickTrackerPos = { 0, 0 }, kickTrackerWidth = 230, kickTrackerBgAlpha = 70, kickTrackerDetailed = false,
   rollTracker = false, rollTrackerAutoOpen = true, rollTrackerPos = { 0, 0 }, rollTrackerSize = { 260, 280 }, rollBgAlpha = 100,
   rollWorld = true, rollPvP = false, rollDungeon = true, rollRaid = true,
   rollIgnoreDouble = false, rollRejectBounds = false, rollPromote69 = false, rollMainOff = false, rollShowNotRolled = true,
@@ -145,13 +145,15 @@ local defaults = {
   bufferPaladinAutoOpen = false, bufferPaladinPos = { 0, 120 }, bufferPallyPower = true, bufferListPos = { 0, 0 },
   bufferKey = "", bufferReminder = true, bufferIgnoreMana = true, bufferReminderSound = false, bufferReminderPos = { 0, 0 },
   bufferSoundEvery = 5, bufferSoundMax = 0,
-  meterEnabled = true, meterHideRealm = true, meterClampToScreen = true, meterBgAlpha = 0, meterBgColor = { 0.094, 0.094, 0.094 },
+  meterEnabled = true, meterKickTracker = true, meterHideRealm = true, meterClampToScreen = true, meterBgAlpha = 0, meterBgColor = { 0.094, 0.094, 0.094 },
   meterRowFontSize = 14, meterTitleFontSize = 12, meterRowColor = { 1, 1, 1 }, meterTitleColor = { 1, 1, 1 },
   meterResetLogout = true, meterResetLogin = false, meterResetReload = false, meterResetDungeon = true,
   meterResetPending = false, meterLastInstanceID = 0,
   -- the user's Details: damage done of the current fight, and beside it of the whole session
   meterWindows = { { id = 1, mode = "damage", segment = "current", w = 161, h = 75 },
     { id = 2, mode = "damage", segment = "overall", w = 168, h = 75, attach = 1, side = "LEFT" } },
+  -- Empty default preserves the old barsEnabled choice until an account design is selected.
+  barsEnabled = false, barsSnap = true, barsSnapLive = true, barsSnapDistance = 15, barsLockSpells = false, barsProfiles = {}, barsDefaultDesign = "", barsLegacyDefault = "",
 }
 for key, value in pairs(defaults) do Q.DEFAULTS[key] = value end
 
@@ -168,6 +170,7 @@ end
 -- and "ofa": /ofae rt = /rt, /ofae sortdebug = /ofasortdebug. Commands of turned-off sub-addons are not registered.
 local function subCommand(command)
   if command == "" then return end
+  if command == "bars" and enhancer.Bars then return enhancer.Bars.Slash end
   for key, handler in pairs(SlashCmdList) do
     if type(key) == "string" and key:find("^ONEFORALL_ENHANCER_") then
       local index, slash = 1, _G["SLASH_" .. key .. "1"]

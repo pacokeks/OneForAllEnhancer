@@ -38,6 +38,7 @@ function Builder:row(label, description, indent, tip)
   self.rows[#self.rows + 1] = { holder = holder, label = label, section = self.section,
     find = table.concat(words, " "):lower() }
   local subtitle = FLT.NewFS(holder, nil, "OVERLAY", "GameFontDisableSmall")
+  holder.subtitle = subtitle
   subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
   subtitle:SetText(description and L[description] or "")
   local settings = enhancer.Settings

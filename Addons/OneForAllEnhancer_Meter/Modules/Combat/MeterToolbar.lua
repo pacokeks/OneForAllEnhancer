@@ -31,11 +31,13 @@ function core.OpenMenu(win, which, owner)
   local cfg, choices, all = win.cfg, {}, which == "all"
   local function header(label) if all then choices[#choices + 1] = { header = true, label = label } end end
   local function add(key, label, checked) choices[#choices + 1] = { key = key, label = label, checked = checked or false } end
+  local modeKey = core.Mode(cfg).key
   if all or which == "display" then
     header(L["Display"])
-    for _, mode in ipairs(Meter.MODES) do add("mode:" .. mode.key, L[mode.label], cfg.mode == mode.key) end
+    for _, mode in ipairs(Meter.MODES) do add("mode:" .. mode.key, L[mode.label], modeKey == mode.key) end
+    if core.TrackerActive() then add("mode:kicktracker", L["KickTracker"], modeKey == "kicktracker") end
   end
-  if all or which == "segment" then
+  if modeKey ~= "kicktracker" and (all or which == "segment") then
     header(L["Segment"])
     for _, segment in ipairs(Meter.SEGMENTS) do add("seg:" .. segment.key, L[segment.label], cfg.segment == segment.key) end
   end
@@ -46,7 +48,7 @@ function core.OpenMenu(win, which, owner)
     add("lock", cfg.locked and L["Unlock"] or L["Lock"])
     if #core.list > 1 then add("close", L["Close window"]) end
     add("settings", L["Open settings"])
-    if all then add("reset", L["Reset meter"]) end
+    if all then add("reset", modeKey == "kicktracker" and L["Clear all counts"] or L["Reset meter"]) end
   end
   UI.OpenDropDown(owner, choices, nil, function(key) core.MenuPick(win, key) end, 190)
 end
@@ -70,13 +72,20 @@ function core.BuildToolbar(win)
     iconTexture(b, "HIGHLIGHT", tool):SetBlendMode("ADD")
     b:SetAlpha(0.92)
     b:SetScript("OnClick", function(self)
-      if tool.menu then core.OpenMenu(win, tool.menu, self) else Meter.ConfirmReset() end
+      if tool.menu then core.OpenMenu(win, tool.menu, self) else core.MenuPick(win, "reset") end
     end)
+    if tool.menu == "segment" then win.segmentButton = b end
+    if not tool.menu then win.resetButton = b end
     tip(b, L[tool.label])
     previous = b
   end
   win.clockText:SetPoint("RIGHT", previous, "LEFT", -2, 0)
   win.titleText:SetPoint("RIGHT", win.clockText, "LEFT", -3, 0)
+end
+
+function core.TrackerToolbar(win, active)
+  win.segmentButton:SetShown(not active)
+  tip(win.resetButton, active and L["Clear all counts"] or L["Reset meter"])
 end
 
 local function textButton(win, width)

@@ -1,12 +1,33 @@
 -- Default dungeon role: sets your chosen role when you join a group or list in the group finder.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
-if not (FLT and FLT.QoL and FLT.QoL.Get and FLT.QoL.On and CreateFrame and InCombatLockdown
+if not (FLT and FLT.QoL and FLT.QoL.Get and FLT.QoL.Set) then return end
+
+local Q = FLT.QoL
+local DungeonRole = {}
+enhancer.DungeonRole = DungeonRole
+
+function DungeonRole.Get()
+  local roles = Q.Get("defaultDungeonRoleByChar")
+  local key = FLT.CharKey and FLT.CharKey()
+  -- Keep the old account choice for characters without a selection.
+  return (type(roles) == "table" and roles[key]) or Q.Get("defaultDungeonRole")
+end
+
+function DungeonRole.Set(role)
+  local key = FLT.CharKey and FLT.CharKey()
+  if not key then return end
+  local roles = Q.Get("defaultDungeonRoleByChar")
+  if type(roles) ~= "table" then roles = {} end
+  roles[key] = role
+  Q.Set("defaultDungeonRoleByChar", roles)
+end
+
+if not (Q.On and CreateFrame and InCombatLockdown
     and IsInGroup and LE_PARTY_CATEGORY_HOME and UnitGroupRolesAssigned and UnitSetRole
     and C_LFGListRoles and C_LFGListRoles.GetRoles and C_LFGListRoles.SetRoles
     and C_LFGList and C_LFGList.HasActiveEntryInfo and C_Timer and C_Timer.After) then return end
 
-local Q = FLT.QoL
 local events = CreateFrame("Frame")
 local join = "defaultDungeonRoleJoin"
 local pending, waitingFor
@@ -16,7 +37,7 @@ local function apply()
   if not trigger then return end
   pending, waitingFor = nil, nil
   if not Q.Get("defaultDungeonRoleEnabled") or not Q.Get(trigger) then return end
-  local role = Q.Get("defaultDungeonRole")
+  local role = DungeonRole.Get()
   if role ~= "TANK" and role ~= "HEALER" and role ~= "DAMAGER" then return end
   if InCombatLockdown() then
     pending, waitingFor = trigger, "PLAYER_REGEN_ENABLED"
@@ -51,7 +72,7 @@ local function changed()
   request("defaultDungeonRoleEnabled")
 end
 Q.On("defaultDungeonRoleEnabled", changed)
-Q.On("defaultDungeonRole", changed)
+Q.On("defaultDungeonRoleByChar", changed)
 
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")

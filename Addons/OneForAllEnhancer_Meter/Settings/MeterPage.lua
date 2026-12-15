@@ -45,6 +45,10 @@ function Settings.pages.meter(page)
     Meter.SetEnabled(value)
     page.refreshLayout()
   end)
+  local finishTracker = page:collapsible(Meter.CanTrack)
+  page:option("meterKickTracker", "Integrate KickTracker",
+    "Adds KickTracker to the display menu. Both windows share counts and reset together.")
+  finishTracker()
   local finish = page:collapsible(enabled)
 
   page:heading("Meter windows")

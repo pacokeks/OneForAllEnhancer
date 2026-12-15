@@ -35,7 +35,6 @@ function Meter.AddWindow()
 end
 
 local function closeWindow(win)
-  if #core.list <= 1 then return end
   core.Ungroup(win)
   for i, cfg in ipairs(core.list) do
     if cfg == win.cfg then table.remove(core.list, i); break end
@@ -47,6 +46,15 @@ local function closeWindow(win)
   updateAllControls()
 end
 
+local function closeTrackers(enabled)
+  if enabled then return end
+  for i = #core.list, 1, -1 do
+    local cfg = core.list[i]
+    if cfg.mode == "kicktracker" then closeWindow(windows[cfg.id]) end
+  end
+end
+Q.On("meterKickTracker", closeTrackers)
+
 function core.MenuPick(win, key)
   local kind, value = key:match("^(%a+):(.+)$")
   if kind == "mode" then win.cfg.mode = value
@@ -54,8 +62,16 @@ function core.MenuPick(win, key)
   elseif key == "add" then Meter.AddWindow(); return
   elseif key == "ungroup" then core.Ungroup(win); updateAllControls(); return
   elseif key == "lock" then win.cfg.locked = not win.cfg.locked or nil; core.UpdateControls(win)
-  elseif key == "close" then closeWindow(win); return
-  elseif key == "reset" then Meter.ConfirmReset(); return
+  elseif key == "close" then
+    if #core.list > 1 then closeWindow(win) end
+    return
+  elseif key == "reset" then
+    if core.Mode(win.cfg).key == "kicktracker" then
+      StaticPopup_Show("OFAENHANCER_KICK_RESET")
+    else
+      Meter.ConfirmReset()
+    end
+    return
   elseif key == "settings" then Meter.OpenSettings(); return
   end
   core.Save()
@@ -83,6 +99,8 @@ end
 
 function Meter.Refresh()
   if not shown() then return end
+  -- OneForAll defers setting callbacks in combat, but the saved toggle changes immediately.
+  if InCombatLockdown and InCombatLockdown() and not Q.Get("meterKickTracker") then closeTrackers(false) end
   for _, win in pairs(windows) do win:Refresh() end
 end
 core.Refresh = Meter.Refresh
@@ -93,6 +111,13 @@ end
 
 -- Asks first: the reset also clears Details, which reads the same server data.
 if StaticPopupDialogs then
+  StaticPopupDialogs.OFAENHANCER_KICK_RESET = {
+    text = FLT.L["Clear all KickTracker counts?"], button1 = YES, button2 = NO,
+    OnAccept = function()
+      if core.TrackerActive() then enhancer.KickTracker.Reset(); Meter.Refresh() end
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+  }
   StaticPopupDialogs.OFAENHANCER_METER_RESET = {
     text = FLT.L["Reset all meter data? This also clears Details."],
     button1 = YES, button2 = NO, OnAccept = function() Meter.Reset() end,
@@ -118,10 +143,11 @@ end
 
 local function load()
   local list = core.Copy(Q.Get("meterWindows"))
-  if type(list) ~= "table" or #list == 0 then list = { { id = 1, mode = "damage", segment = "current", w = 160, h = 75 } } end
+  if type(list) ~= "table" then list = { { id = 1, mode = "damage", segment = "current", w = 160, h = 75 } } end
   core.list = list
   for _, cfg in ipairs(list) do build(cfg) end
   core.PlaceAll()
+  closeTrackers(Q.Get("meterKickTracker"))
   updateAllControls()
   Meter.SetEnabled(shown())
 end
