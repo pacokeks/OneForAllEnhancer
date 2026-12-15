@@ -2,11 +2,11 @@
 
 <img src="Assets/Icon.png" alt="OneForAll Enhancer shield icon" width="80">
 
-OneForAll Enhancer is a companion addon for **OneForAll** in **World of Warcraft Forever**. Its options are built into OneForAll's settings.
+OneForAll Enhancer is a companion addon for **OneForAll** in **World of Warcraft Forever**. Its options are built into OneForAll's settings. It also runs without OneForAll: then `/ofae` (or **Options → AddOns → OneForAll Enhancer**) opens its own settings window, and the features that extend OneForAll's own windows are left out.
 
 ## Features
 
-Options are under **Quality of Life → Enhancer** (`/ofae`). Larger features have their own **(Enh.)** pages in the Quality of Life sidebar. Options that change what loads take effect after `/reload`.
+With OneForAll, options are under **Quality of Life → Enhancer** (`/ofae`). Larger features have their own **(Enh.)** pages in the Quality of Life sidebar. Options that change what loads take effect after `/reload`.
 
 ### New in 1.2.0
 

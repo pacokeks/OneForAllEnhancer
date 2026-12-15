@@ -15,20 +15,20 @@ local PAGES = {
     { "merchantKnownRecipes", N"Highlight learned recipes", N"Marks recipes you already know in green at merchants.", rec = true },
     { "questRewardVendorPrices", N"Quest reward vendor prices", N"Shows the vendor price per item on quest rewards.", rec = true },
     { "trainerTrainAll", N"Train All button", N"Adds a button to learn all available skills at a class trainer.", rec = true },
-    { "lootFeedStyling", N"Customize Loot Feed text", N"Use the selected text style for the Loot Feed." },
+    { "lootFeedStyling", N"Customize Loot Feed text", N"Use the selected text style for the Loot Feed.", ofa = true },
   } },
   { N"Tooltips & Chat", {
-    { "playerTooltipTalents", N"Player talent summary", N"Shows the main talent tree and points spent in each tree on player tooltips.", rec = true },
-    { "gatheringSkillRequirements", N"Gathering skill requirements", N"Shows required and current skill on herb and ore tooltips.", rec = true },
-    { "skinningSkillRequirements", N"Skinning skill requirements", N"Shows required and current Skinning skill on beast, dragonkin and skinnable corpse tooltips." },
+    { "playerTooltipTalents", N"Player talent summary", N"Shows the main talent tree and points spent in each tree on player tooltips.", rec = true, ofa = true },
+    { "gatheringSkillRequirements", N"Gathering skill requirements", N"Shows required and current skill on herb and ore tooltips.", rec = true, ofa = true },
+    { "skinningSkillRequirements", N"Skinning skill requirements", N"Shows required and current Skinning skill on beast, dragonkin and skinnable corpse tooltips.", ofa = true },
     { "keepOrTossTooltip", N"Keep or Toss", N"Shows on item tooltips which quests need the item and whether you can toss it. Needs Questie (QuestieDB)." },
     { "chatScrollback", N"Chat history", N"Restores chat after reloading or logging in.", rec = true },
   } },
   { N"Map & Dungeons", {
-    { "mapSpiritHealers", N"Spirit Healers on the world map", N"Shows Spirit Healer locations on supported zone maps.", rec = true },
+    { "mapSpiritHealers", N"Spirit Healers on the world map", N"Shows Spirit Healer locations on supported zone maps.", rec = true, ofa = true },
     { "mapFishingLevels", N"Fishing skill on the world map", N"Shows the minimum fishing skill when hovering over a zone and at the top right of its map.", rec = true },
     { "mapWowheadLinks", N"Wowhead quest links", N"Shows a copyable Wowhead link for the selected quest at the top of the world map." },
-    { "dungeonTimes", N"Dungeon times", N"Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.", rec = true },
+    { "dungeonTimes", N"Dungeon times", N"Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.", rec = true, ofa = true },
     { "groupSearchFilter", N"Group finder filters", N"Adds a menu to filter solo players by role and class in the group browser." },
   } },
   { N"Combat & Sparkles", {
@@ -56,12 +56,14 @@ local PAGES = {
 local Setup = { pages = PAGES }
 enhancer.SetupCore = Setup -- for SetupView.lua, which clears it again
 
--- The rows of a page this character can use: its sub-addon is loaded and the class fits.
+-- The rows of a page this character can use: its sub-addon is loaded, the class fits, and OneForAll is there for the
+-- rows that extend it (ofa).
 function Setup.Rows(page)
   local class = UnitClass and select(2, UnitClass("player"))
   local rows = {}
   for _, row in ipairs(page[2]) do
-    if (not row.module or enhancer[row.module]) and (not row.class or row.class == class) then rows[#rows + 1] = row end
+    if (not row.module or enhancer[row.module]) and (not row.class or row.class == class)
+      and not (row.ofa and enhancer.Standalone) then rows[#rows + 1] = row end
   end
   return rows
 end

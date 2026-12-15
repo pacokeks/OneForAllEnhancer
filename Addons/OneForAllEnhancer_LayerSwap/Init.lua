@@ -1,3 +1,3 @@
 local _, enhancer = ...
-local core = OneForAll and OneForAll.Enhancer
+local core = OneForAllEnhancer
 if core then setmetatable(enhancer, { __index = core, __newindex = core }) end

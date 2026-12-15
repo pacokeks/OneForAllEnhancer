@@ -18,7 +18,7 @@ end
 
 local fallbackChar = {} -- used while OneForAll's per-character table is missing
 local function char()
-  return enhancer.CharData(OneForAllCharDB, "enhancerBars") or fallbackChar
+  return enhancer.CharData(enhancer.Standalone and OneForAllEnhancerCharDB or OneForAllCharDB, "enhancerBars") or fallbackChar
 end
 
 local function stored() return Q.Get("barsProfiles") or {} end

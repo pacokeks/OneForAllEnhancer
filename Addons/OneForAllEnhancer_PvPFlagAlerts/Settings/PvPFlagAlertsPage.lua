@@ -45,28 +45,29 @@ function Settings.pages.pvp(page)
 
   page:heading("PvP warnings")
   page:option("pvpFlagLogin", "Remind me when already flagged", "Shows a reminder when you log in or reload with PvP active.")
-  page:option("pvpFlagTerritory", "Warn about PvP territory")
-  page:option("pvpFlagNearby", "Warn about nearby enemy players", "Requires enemy nameplates to be enabled.")
-  page:option("pvpFlagTargeted", "Warn when an enemy targets you")
-  page:option("pvpFlagEnemyFlagged", "Watch enemies only while flagged")
-  page:option("pvpFlagGuard", "Warn about actions that may flag you")
-  page:option("pvpFlagGroup", "Warn when a group member is flagged")
+  page:option("pvpFlagTerritory", "Warn about PvP territory", "Warns when you enter a zone where you can be attacked while you are not flagged.")
+  page:option("pvpFlagNearby", "Warn about nearby enemy players", "Requires enemy nameplates to be enabled.", nil,
+    "At most once every two minutes for the same player.")
+  page:option("pvpFlagTargeted", "Warn when an enemy targets you", "An urgent alert, at most every 30 seconds for the same player.")
+  page:option("pvpFlagEnemyFlagged", "Watch enemies only while flagged", "No enemy warnings while you are not flagged for PvP.")
+  page:option("pvpFlagGuard", "Warn about actions that may flag you", "While you are not flagged: warns when you target a flagged player you could attack or help.")
+  page:option("pvpFlagGroup", "Warn when a group member is flagged", "Helping a flagged group member may flag you too.")
   page:option("pvpFlagClickTarget", "Click an enemy notice to target", "Enemy click actions are available out of combat.")
-  picker(page, page:row("Enemy notice ping"), "pvpFlagPing", {
+  picker(page, page:row("Enemy notice ping", "Clicking an enemy notice also pings that enemy for your group. Out of combat only."), "pvpFlagPing", {
     {"none", N"No ping"}, {"warning", N"Warning"}, {"attack", N"Attack"},
     {"assist", N"Assist"}, {"onmyway", N"On my way"},
   })
 
   page:heading("PvP display and sound")
-  page:option("pvpFlagBadge", "Show PvP countdown badge")
-  page:option("pvpFlagQuiet", "Stay quiet in battlegrounds and arenas")
-  picker(page, page:row("PvP alert sound"), "pvpFlagSound", {
+  page:option("pvpFlagBadge", "Show PvP countdown badge", "A small badge that shows how long you stay flagged.")
+  page:option("pvpFlagQuiet", "Stay quiet in battlegrounds and arenas", "No alerts there, since everyone is flagged anyway.")
+  picker(page, page:row("PvP alert sound", "Effects follows your sound effects volume; Master also plays when sound effects are off."), "pvpFlagSound", {
     {"off", N"Off"}, {"SFX", N"Effects"}, {"Master", N"Master"},
   })
-  page:option("pvpFlagFlash", "Flash the screen on urgent PvP alerts")
-  page:option("pvpFlagTaskbar", "Flash the taskbar on urgent PvP alerts")
-  page:option("pvpFlagChat", "Show PvP alert messages in chat")
-  local holder = page:row("PvP alert layout")
+  page:option("pvpFlagFlash", "Flash the screen on urgent PvP alerts", "Urgent: you are flagged, free-for-all PvP starts, or an enemy targets you.")
+  page:option("pvpFlagTaskbar", "Flash the taskbar on urgent PvP alerts", "Makes the WoW icon blink in the taskbar while the game is in the background.")
+  page:option("pvpFlagChat", "Show PvP alert messages in chat", "Also prints the important alerts as a chat line.")
+  local holder = page:row("PvP alert layout", "Move the alerts and the badge, or show a preview.")
   local move = UI.GoldButton(holder, L["Move alerts"], 124, 22, nil, 11)
   move:SetPoint("RIGHT", -10, 0)
   local preview = UI.GoldButton(holder, L["Preview"], 76, 22, nil, 11)

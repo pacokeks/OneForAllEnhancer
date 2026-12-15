@@ -15,9 +15,12 @@ function Settings.pages.rares(page)
   page:option("rareAlertSound", "Alert sound", "Plays a sound with each alert.", 16)
   page:option("rareAlertMessages", "Raid warning and chat line", "Shows a raid-warning message and prints a chat line.", 16)
   page:option("rareAlertButton", "Alert button with model", "Shows a button with the rare's model. Click it to target the rare.", 16)
-  page:option("rareAlertLoot", "Loot bar", "Shows the items it can drop below the button.", 16)
-  page:option("rareMapNpcs", "Rare creatures on the world map", "Shows where rare creatures spawn on the world map.", 16)
-  page:option("rareMapContainers", "Treasure chests on the world map", "Shows where treasure chests are on the world map.", 16)
+  page:option("rareAlertLoot", "Loot bar", "Shows the items it can drop below the button.", 16,
+    "Hover an item for its tooltip, Shift-click to link it, Ctrl-click to preview it.")
+  page:option("rareMapNpcs", "Rare creatures on the world map", "Shows where rare creatures spawn on the world map.", 16,
+    "Hover an icon to see when you last saw or killed it. Left-click shows every spawn spot, right-click hides them, Ctrl+Alt+Left-click hides the icon.")
+  page:option("rareMapContainers", "Treasure chests on the world map", "Shows where treasure chests are on the world map.", 16,
+    "Hover a chest to see when you last opened it. Ctrl+Alt+Left-click hides the icon.")
   page:option("rareMapEvents", "Events on the world map", "Shows current event markers on the world map.", 16)
   if enhancer.RareMapPins then
     local hiddenRow = page:row("Hidden map icons", "Icons you hid with Ctrl+Alt+Left-click on the world map.", 16)

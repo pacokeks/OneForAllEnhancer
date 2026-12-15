@@ -1,7 +1,8 @@
--- Startup: checks that OneForAll is usable, shares the private table with the sub-addons, merges
--- Enhancer's defaults into OneForAll's QoL store and registers /ofaenhancer and /ofae.
+-- Startup: checks that OneForAll (or, without it, Core/Standalone.lua's stand-in) is usable, shares the private table
+-- with the sub-addons, merges Enhancer's defaults into the QoL store and registers /ofaenhancer and /ofae.
 local addon, enhancer = ...
-local FLT = OneForAll
+local FLT = OneForAll or enhancer.OneForAllShim
+enhancer.OneForAllShim = nil
 if not (FLT and FLT.QoL and FLT.QoL.DEFAULTS and FLT.UI and FLT.SafeCall) then
   if GetLocale and GetLocale() == "ruRU" then
     print("Не удалось запустить OneForAll Enhancer. Настройки и интерфейс OneForAll недоступны.")
@@ -11,7 +12,9 @@ if not (FLT and FLT.QoL and FLT.QoL.DEFAULTS and FLT.UI and FLT.SafeCall) then
   return
 end
 enhancer.OneForAll = FLT
-FLT.Enhancer = enhancer -- shared with the OneForAllEnhancer_* sub-addons (see their Init.lua)
+FLT.Enhancer = enhancer
+-- the sub-addons find the core here (their Init.lua); WoW shares tables between addons only through globals
+OneForAllEnhancer = enhancer
 
 -- WoW Forever: UnitName gives (first name, surname), there are no realms, and chat or addon senders arrive as
 -- "First Surname". Characters may share a first name, so they also share every per-character saved file.
@@ -77,13 +80,16 @@ local defaults = {
   bagnonSortOrder = {},
   bagnonAltClickLock = false,
   easyItemDestroy = false,
+  hearthstoneCooldown = false,
   bagnonLockIcons = true,
   tipMouseNoUnitFrames = false,
   healBotLowRank = false,
   learnedSpellBar = false,
 
   castTicks = false,
-  craftCastTime = false,
+  craftCastTime = true,
+  hearthstoneCastTime = true,
+  spellCastTime = true,
   castTicksChannel = true,
   castTicksQueue = true,
   hunterRangeBar = false, hunterRangePos = { 0, -180 },
@@ -107,10 +113,11 @@ local defaults = {
   rollWorld = true, rollPvP = false, rollDungeon = true, rollRaid = true,
   rollIgnoreDouble = false, rollRejectBounds = false, rollPromote69 = false, rollMainOff = false, rollShowNotRolled = true,
   rollClearOnClose = true, rollClearOnAnnounce = true, rollCloseOnAnnounce = true, rollCloseOnClear = true,
-  rollClearOnStart = false, rollOpenOnStart = false, rollClassColors = true, rollClassIcons = true, rollGuildRank = true,
+  rollClearOnDungeon = false, rollClearOnStart = false, rollOpenOnStart = false, rollClassColors = true, rollClassIcons = true, rollGuildRank = true,
   rollAutoAnnounce = false, rollAnnounceList = 1, rollAnnounceIgnoreDouble = true, rollAnnounceRejectBounds = false,
   rollAutoCountdown = false, rollCountdown = 5, rollCountdownRefresh = 3,
   rollLoot = false, rollCsvTab = false, rollLootSmallFont = true, rollLootShort = false, rollLootIcons = true,
+  rollLootEuropean = true, rollLootHideYear = false, rollLootHideDate = false, rollLootHideTime = false, rollLootFirstName = false,
   rollLootSolo = true, rollLootParty = true, rollLootSmallRaid = true, rollLootBigRaid = true, rollLootMax = 1000,
   rollLootWhitelist = "", rollLootRarity = { [2] = true, [3] = true, [4] = true, [5] = true, [6] = true }, rollLootTypes = {},
   rollLootCSV = "%yy%-%mm%-%dd%;%HH%:%MM%;%name%;%iid%;%icount%", rollLootRolls = true,
@@ -118,6 +125,7 @@ local defaults = {
   buffMinutes = false,
   enhancerSetupSeen = false,
   enhancedMinimapCollector = true,
+  standaloneMinimapButton = true, standaloneMinimapAngle = 225, -- only without OneForAll
   autoMinimapTracking = false, autoMinimapTrackingSpell = 2383,
   russianContentNames = true,
   uiSkin = "oneforall",
@@ -192,6 +200,12 @@ SlashCmdList.ONEFORALL_ENHANCER = function(message)
   if handler then return handler(rest) end
   if command:lower() == "setup" and enhancer.ShowSetup then return enhancer.ShowSetup() end
   local version = C_AddOns and C_AddOns.GetAddOnMetadata(addon, "Version")
+  if enhancer.Standalone then -- Enhancer's own window (Settings/StandaloneWindow.lua)
+    if enhancer.ToggleSettings and enhancer.ToggleSettings() then
+      print(FLT.L["OneForAll Enhancer %s loaded. Settings opened."]:format(version or ""))
+    end
+    return
+  end
   FLT:OpenPanel("qol")
   if enhancer.settingsAttached then
     FLT.UI.QoLSelect("enhancer")

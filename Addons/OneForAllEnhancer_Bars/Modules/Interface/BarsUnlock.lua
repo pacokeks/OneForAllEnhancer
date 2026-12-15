@@ -64,6 +64,7 @@ local function start(bar)
     local left, top = position(false)
     bar:ClearAllPoints()
     bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / scale, top / scale)
+    if bar.id == "stance" then C.ClampStance(bar) end
   end
   bar.mover:SetScript("OnUpdate", move)
 end

@@ -191,7 +191,7 @@ end
 
 local function oneBag(page)
   page:checkbox("One Bag", nil, nil, function() return P.Bar("bags").oneBag end,
-    function(on) P.SetBar("bags", "oneBag", on) end)
+    function(on) P.SetBar("bags", "oneBag", on) end, "Hides the extra bag buttons; only the backpack stays.")
 end
 
 local function controls(page, kind)
@@ -209,9 +209,9 @@ local function controls(page, kind)
   local holder
   if kind == "bar" or kind == "quick" then
     if kind == "bar" then
-      page:checkbox("Show empty buttons", nil, nil, get("grid"), set("grid"))
-      page:checkbox("Show hotkeys", nil, nil, get("hotkeys"), set("hotkeys"))
-      page:checkbox("Show macro names", nil, nil, get("macros"), set("macros"))
+      page:checkbox("Show empty buttons", nil, nil, get("grid"), set("grid"), "Also shows button slots that have nothing on them.")
+      page:checkbox("Show hotkeys", nil, nil, get("hotkeys"), set("hotkeys"), "Shows the key bound to each button.")
+      page:checkbox("Show macro names", nil, nil, get("macros"), set("macros"), "Shows the name of a macro on its button.")
     end
     holder = page:row("Buttons")
     slider(holder, 1, 12, get("buttons"), set("buttons"))
@@ -225,7 +225,7 @@ local function controls(page, kind)
     holder = page:row("Gap between buttons")
     slider(holder, -5, 20, get("padding"), set("padding"))
   elseif kind == "xp" then
-    holder = page:row("Status bar width")
+    holder = page:row("Status bar width", nil, nil, "Width of the experience and reputation bars.")
     slider(holder, 200, 1600, get("width"), set("width"))
   end
   holder = page:row("Size in percent")
@@ -281,14 +281,14 @@ Bars.BuildSettings = function(page, kind, refresh)
     oneBag(page)
     snap(page)
     page:checkbox("Snap while dragging", nil, nil, function() return P.Option("barsSnapLive") end,
-      function(on) P.SetOption("barsSnapLive", on) end)
-    local distance = page:row("Snap distance (UI units)", nil, -50)
+      function(on) P.SetOption("barsSnapLive", on) end, "Bars jump into place while you drag them, not only when you let go.")
+    local distance = page:row("Snap distance (UI units)", nil, -50, "How close a bar must come to another bar or the screen edge before it snaps.")
     beside(distance, page:slider(distance, 1, 50, function() return P.Option("barsSnapDistance") or 15 end,
       function(value) P.SetOption("barsSnapDistance", value) end))
     page:checkbox("Show gryphons", nil, nil, function() return P.Bar(1).gryphons == true end,
-      function(on) P.SetBar(1, "gryphons", on) end)
+      function(on) P.SetBar(1, "gryphons", on) end, "The gryphons at both ends of the main action bar.")
     local art = page:checkbox("Blizzard artwork", nil, nil, function() return P.Bar("micro").art end,
-      function(on) P.SetBar("micro", "art", on) end)
+      function(on) P.SetBar("micro", "art", on) end, "Blizzard's frame behind the main action bar, the menu buttons and the bags.")
     page:addRefresher(function() art:SetShown(P.Enabled()) end)
   elseif kind == "profiles" then
     profiles(page, refresh, true)

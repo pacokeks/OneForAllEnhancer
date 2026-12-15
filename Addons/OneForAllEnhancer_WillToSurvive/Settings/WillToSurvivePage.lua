@@ -8,8 +8,8 @@ local Q, L, UI = FLT.QoL, FLT.L, FLT.UI
 local function N(text) return text end
 local modifiers = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true }
 
-local function dropdown(page, label, key, values)
-  local holder = page:row(label)
+local function dropdown(page, label, key, values, description)
+  local holder = page:row(label, description)
   local button = UI.GoldButton(holder, "", 148, 22, nil, 11)
   button:SetPoint("RIGHT", -10, 0)
   local arrow = button:CreateTexture(nil, "OVERLAY") -- the dropdown arrow, as on the other pickers
@@ -77,7 +77,7 @@ function Settings.pages.survival(page)
   local place = UI.GoldButton(macro, L["Put macro on cursor"], 158, 22, nil, 11)
   place:SetPoint("RIGHT", -10, 0)
   place:SetScript("OnClick", W.PlaceMacro)
-  local status = page:row("Survival action status")
+  local status = page:row("Survival action status", "Shows a problem with the key or the macro, if there is one.")
   local detail = FLT.NewFS(status, nil, "OVERLAY", "GameFontHighlightSmall")
   detail:SetPoint("RIGHT", -10, 0)
   local function refresh()
@@ -88,12 +88,12 @@ function Settings.pages.survival(page)
   page:addRefresher(refresh)
   dropdown(page, N"Shift action", "willToSurviveShift", {
     {"off", N"Off"}, {"stone", N"Healthstone"}, {"potion", N"Potion"}, {"both", N"Both"},
-  })
+  }, N"While you hold Shift, the key uses only these.")
   dropdown(page, N"Discolored healing potions", "willToSurviveDiscolored", {
     {"off", N"Off"}, {"before", N"Before regular potions"}, {"after", N"After regular potions"},
-  })
-  page:option("willToSurviveBanner", "Show survival activation banner")
-  page:option("willToSurviveNotices", "Show confirmed survival actions")
+  }, N"Whether discolored healing potions are used, and in which order.")
+  page:option("willToSurviveBanner", "Show survival activation banner", "Shows a short banner when you press the key or macro.")
+  page:option("willToSurviveNotices", "Show confirmed survival actions", "Lists what was really used, with the number left or the cooldown.")
   finish()
 end
 

@@ -61,8 +61,8 @@ function Settings.pages.buffer(page)
   if not B then finish(); return end
 
   page:heading("General")
-  page:option("bufferWheelUp", "Mouse wheel up")
-  page:option("bufferWheelDown", "Mouse wheel down")
+  page:option("bufferWheelUp", "Mouse wheel up", "Scrolling up casts the next missing buff.")
+  page:option("bufferWheelDown", "Mouse wheel down", "Scrolling down casts the next missing buff.")
   keyRow(page)
   page:option("bufferSkipCities", "Don't buff in cities", "Also in inns and other rest areas.")
   page:option("bufferTarget", "Buff your target first", "A friendly player you target is buffed before your group.")
@@ -73,7 +73,7 @@ function Settings.pages.buffer(page)
   page:heading("Reminder")
   page:option("bufferReminder", "Reminder in the middle of the screen", "Every 5 seconds shows who needs which buff.")
   page:option("bufferIgnoreMana", "Show buffs even when low on mana", "Shows missing buffs even when you do not have enough mana to cast them.")
-  page:option("bufferReminderSound", "Play a sound with the reminder")
+  page:option("bufferReminderSound", "Play a sound with the reminder", "Plays a sound while someone is missing a buff.")
   local soundEvery = page:row("Sound interval", "Seconds between two sounds.")
   page:slider(soundEvery, 5, 300,
     function() return Q.Get("bufferSoundEvery") end, function(value) Q.Set("bufferSoundEvery", value) end, 5)
@@ -113,7 +113,7 @@ function Settings.pages.buffer(page)
     local open = UI.GoldButton(holder, L["Open"], 90, 22, nil, 11)
     open:SetPoint("RIGHT", -10, 0)
     open:SetScript("OnClick", function() if PA.Toggle then PA.Toggle() end end)
-    page:option("bufferPaladinAutoOpen", "Open when joining a group")
+    page:option("bufferPaladinAutoOpen", "Open when joining a group", "Opens the blessing assignment when you join a group.")
     page:option("bufferPallyPower", "Sync with PallyPower", "Paladins with PallyPower see your blessings and can change them, and you theirs, if they allow it.")
   end
 

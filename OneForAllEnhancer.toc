@@ -1,19 +1,20 @@
 ## Interface: 16001
 ## Title: OneForAll Enhancer
 ## Author: Merdos
-## Notes: Additional settings and features for OneForAll.
-## Notes-ruRU: Дополнительные настройки и функции для OneForAll.
+## Notes: Additional settings and features for OneForAll. Also works without it.
+## Notes-ruRU: Дополнительные настройки и функции для OneForAll. Работает и без него.
 ## Group: OneForAllEnhancer
-## Dependencies: OneForAll
-## OptionalDeps: Auctionator, HealBot, QuestieDB
-## SavedVariablesPerCharacter: OneForAllEnhancerChatHistory
+## OptionalDeps: OneForAll, Auctionator, HealBot, QuestieDB
+## SavedVariablesPerCharacter: OneForAllEnhancerChatHistory, OneForAllEnhancerCharDB
 # OneForAllEnhancerRollTracker belongs to OneForAllEnhancer_RollTracker; it stays here so saved rolls survive the move.
-## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker
+## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker, OneForAllEnhancerDB
 ## DefaultState: enabled
-## Version: 1.2.3
+## Version: 1.2.4
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
+Core\Standalone.lua
+Core\StandaloneWidgets.lua
 Core\Core.lua
 Core\PopupDropdown.lua
 Locales\OneForAll_ruRU.lua
@@ -46,6 +47,7 @@ Modules\Social\ChatHistory.lua
 Modules\Map\MinimapCollectorBar.lua
 Modules\Map\MinimapCollector.lua
 Modules\Map\MinimapTracking.lua
+Modules\Map\StandaloneMinimapButton.lua
 Modules\Map\WorldMap.lua
 Modules\Map\WowheadLinks.lua
 Data\SpiritHealerLocations.lua
@@ -59,6 +61,8 @@ Modules\Map\Dungeon.lua
 Modules\Merchant\Wishlist.lua
 Modules\Merchant\SetArrows.lua
 Modules\Bags\EasyItemDestroy.lua
+Modules\Bags\HearthstoneCooldownView.lua
+Modules\Bags\HearthstoneCooldown.lua
 Modules\Combat\ControlStops.lua
 Modules\Combat\HealBotRanks.lua
 Modules\Combat\LearnedSpellBar.lua
@@ -78,4 +82,6 @@ Settings\Builder.lua
 Settings\Previews.lua
 Settings\SetArrowsPage.lua
 Settings\EnhancerPage.lua
+Settings\Pages.lua
 Settings\Panel.lua
+Settings\StandaloneWindow.lua

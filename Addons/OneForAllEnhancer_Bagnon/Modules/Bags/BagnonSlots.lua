@@ -34,7 +34,18 @@ local function altClickLock(button, mouseButton, down)
   updateLockIcon(button)
 end
 
+function enhancer.VisitBagnonInventory(visit)
+  local addon = _G.Bagnon
+  local frame = addon and addon.Frames and addon.Frames:Get("inventory")
+  local group = frame and rawget(frame, "ItemGroup")
+  if not group or not frame:IsVisible() or frame:GetOwner() ~= addon.player then return end
+  for _, button in ipairs(group.buttons) do
+    if button.GetBag and not button:IsCached() then visit(button, button:GetBag()) end
+  end
+end
+
 local function installLockIcons(group)
+  if enhancer.RefreshHearthstone then enhancer.RefreshHearthstone() end
   if InCombatLockdown() then return end
   for _, button in ipairs(group.buttons) do
     if not lockIcons[button] and type(button.GetBagInfo) == "function" then

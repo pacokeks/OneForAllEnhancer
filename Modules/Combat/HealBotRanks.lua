@@ -4,6 +4,7 @@ local FLT = enhancer.OneForAll
 if not FLT then return end
 
 local Q, L = FLT.QoL, FLT.L
+local function charDB() return enhancer.Standalone and OneForAllEnhancerCharDB or OneForAllCharDB end
 local setting, dialog = "healBotLowRank", "OFA_ENHANCER_HEALBOT_RANK"
 local combos = { {"ENABLED", "EnabledKeyCombo"}, {"ENEMY", "EnemyKeyCombo"}, {"EMERG", "EmergKeyCombo"} }
 local active, trainerOpen, pending, later
@@ -53,7 +54,7 @@ local function scan(id, config)
       best[name] = {label = label, rank = number, spellID = spellID}
     end
   end
-  local kept = OneForAllCharDB and OneForAllCharDB.healBotKeptRanks
+  local kept = charDB() and charDB().healBotKeptRanks
   kept = kept and kept[id] or {}
   local offers = {}
   for _, combo in ipairs(combos) do
@@ -120,8 +121,9 @@ local function confirm(offer, keep)
         local bindings = config[binding.combo[2]]
         if type(bindings) == "table" and bindings[binding.key] == binding.value then
           if keep then
-            OneForAllCharDB.healBotKeptRanks = OneForAllCharDB.healBotKeptRanks or {}
-            local kept = OneForAllCharDB.healBotKeptRanks
+            local db = charDB()
+            db.healBotKeptRanks = db.healBotKeptRanks or {}
+            local kept = db.healBotKeptRanks
             kept[id] = kept[id] or {}
             kept[id][offer.key] = true
             break

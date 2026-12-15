@@ -1,7 +1,7 @@
 -- Loot Feed text styles: restyles the rows of OneForAll's Loot Feed after each loot.
 local addon, enhancer = ...
 local FLT = enhancer.OneForAll
-if not FLT then return end
+if not (FLT and FLT.QoL.TestLootFeed) then return end -- styles OneForAll's Loot Feed
 
 local Q = FLT.QoL
 local key = "lootFeedTextStyle"

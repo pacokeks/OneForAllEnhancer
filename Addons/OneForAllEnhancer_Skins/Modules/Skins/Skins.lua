@@ -1,6 +1,7 @@
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
-if not (FLT and FLT.QoL and FLT.QoL.Get) then return end
+-- restyles OneForAll's windows, so it has nothing to do without OneForAll
+if not (FLT and FLT.QoL and FLT.QoL.Get) or enhancer.Standalone then return end
 local function N(s) return s end -- marks a text that is translated where it is shown
 
 -- The look of OneForAll's windows (QoL "uiSkin"). OneForAll's own look is the default and leaves OneForAll as it is.

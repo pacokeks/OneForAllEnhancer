@@ -5,7 +5,7 @@ local view = enhancer.CraftCastTimeView
 enhancer.CraftCastTimeView = nil
 if not (Q and Q.Get and Q.On and view and UnitCastingInfo and GetTime and CreateFrame and C_Timer and C_Timer.After) then return end
 
-local key = "craftCastTime"
+local keys = { "craftCastTime", "hearthstoneCastTime", "spellCastTime" }
 local bar, events, finish, extra, spell, elapsed
 local function secret(v)
   return issecretvalue and issecretvalue(v)
@@ -41,23 +41,31 @@ local function tick(_, dt)
   update()
 end
 
-local function refresh()
+local function refresh(eventID)
   local _, _, _, startMS, endMS, trade, _, _, id = UnitCastingInfo("player")
-  if secret(trade) or not trade or secret(startMS) or secret(endMS)
+  if not secret(startMS) and not startMS and UnitChannelInfo then
+    _, _, _, startMS, endMS, trade, _, id = UnitChannelInfo("player")
+  end
+  if secret(trade) or secret(startMS) or secret(endMS)
       or type(startMS) ~= "number" or type(endMS) ~= "number" or endMS <= startMS then
     return stop()
   end
+  if secret(id) then id = nil end
+  if not id and not secret(eventID) then id = eventID end
+  if not trade and not id and Q.Get("hearthstoneCastTime") ~= Q.Get("spellCastTime") then return stop() end
+  local key = trade and "craftCastTime" or id == 8690 and "hearthstoneCastTime" or "spellCastTime"
+  if not Q.Get(key) then return stop() end
   local X = FLT.QoLExtras
-  local count = X and X.CraftCount and X.CraftCount() or 0
+  local count = trade and X and X.CraftCount and X.CraftCount() or 0
   extra = math.max(0, count - 1) * (endMS - startMS) / 1000
-  spell = not secret(id) and id or nil
+  spell = id
   finish, elapsed = endMS / 1000, 0
   events:SetScript("OnUpdate", tick)
   update()
 end
 
 local function apply()
-  if not Q.Get(key) then
+  if not (Q.Get("craftCastTime") or Q.Get("hearthstoneCastTime") or Q.Get("spellCastTime")) then
     if events then events:UnregisterAllEvents() end
     return stop()
   end
@@ -66,19 +74,20 @@ local function apply()
     if not (bar and bar.CreateFontString and bar.HookScript) then return end
     bar:HookScript("OnHide", stop)
     events = CreateFrame("Frame")
-    events:SetScript("OnEvent", function(_, event)
-      if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_DELAYED" then
-        refresh()
+    events:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
+      if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_DELAYED"
+        or event == "UNIT_SPELLCAST_CHANNEL_START" or event == "UNIT_SPELLCAST_CHANNEL_UPDATE" then
+        refresh(spellID)
       else
         stop()
       end
     end)
   end
-  for _, suffix in ipairs({"START", "DELAYED", "STOP", "FAILED", "INTERRUPTED"}) do
+  for _, suffix in ipairs({"START", "DELAYED", "STOP", "FAILED", "INTERRUPTED", "CHANNEL_START", "CHANNEL_UPDATE", "CHANNEL_STOP"}) do
     events:RegisterUnitEvent("UNIT_SPELLCAST_" .. suffix, "player")
   end
   refresh()
 end
 
-Q.On(key, apply)
+for _, key in ipairs(keys) do Q.On(key, apply) end
 C_Timer.After(0, apply)

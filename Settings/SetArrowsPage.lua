@@ -14,12 +14,13 @@ function Settings.SetArrowsSection(page)
     function() return Q.Get("setArrows") end, function(value)
       Q.Set("setArrows", value)
       page.refreshLayout()
-    end)
+    end, "Uses OneForAll's Gear Value to compare. Set up to three arrows below.")
   local finish = page:collapsible(function() return Q.Get("setArrows") end)
   for i, label in ipairs({ N"First arrow", N"Second arrow", N"Third arrow" }) do
     local colorKey = "setArrowColor" .. i
     local function slot() return SA.Slots()[i] or {} end
-    local holder = page:row(label)
+    local holder = page:row(label, nil, nil,
+      "Choose the equipment set this arrow compares with, the specialization whose stat weights decide what is an upgrade, and the arrow's colour.")
     local button = UI.GoldButton(holder, "", 50, 22, nil, 11)
     button:SetPoint("RIGHT", -10, 0)
     local swatch = button:CreateTexture(nil, "OVERLAY")

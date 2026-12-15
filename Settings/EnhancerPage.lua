@@ -4,6 +4,8 @@ local Settings = enhancer.Settings
 if not (FLT and Settings) then return end
 local function N(s) return s end -- marks a text that is translated where it is shown
 local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
+-- rows of features that extend OneForAll's own windows or data: left out when Enhancer runs without OneForAll
+local withOneForAll = not enhancer.Standalone
 
 -- Main Enhancer page. Sections follow the folder layout under Modules\.
 function Settings.pages.enhancer(page)
@@ -13,50 +15,71 @@ function Settings.pages.enhancer(page)
   local setupButton = UI.GoldButton(setupRow, L["Open setup"], 150, 22, nil, 11)
   setupButton:SetPoint("RIGHT", -10, 0)
   setupButton:SetScript("OnClick", function() if enhancer.ShowSetup then enhancer.ShowSetup() end end)
-  page:option("infoBarRates", "Info Bar rate counters", "Extends XP per hour and adds time to level and gold per hour. Requires a UI reload.")
-  page:option("buffMinutes", "Show buff duration in minutes", "Shows minutes under your buff icons and adds them to tooltips for buffs lasting at least an hour. Enable buff durations in WoW to see the icon text.")
-  page:option("russianContentNames", "Russian game content names", "Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload.")
+  if withOneForAll then
+    page:option("infoBarRates", "Info Bar rate counters", "Extends XP per hour and adds time to level and gold per hour. Requires a UI reload.", nil,
+    "Click a rate on the Info Bar to pause, resume or reset it. A /reload keeps the running session.")
+  end
+  if enhancer.Standalone then
+    page:option("standaloneMinimapButton", "Minimap button", "A button at the minimap that opens these settings. Drag it to move it.")
+  end
+  page:option("buffMinutes", "Show buff duration in minutes", "Shows minutes under your buff icons and adds them to tooltips for buffs lasting at least an hour. Enable buff durations in WoW to see the icon text.", nil,
+    "Instead of rounded hours such as \"2 h\" you see the exact minutes. Shorter buffs keep the game's own display.")
+  if withOneForAll then
+    page:option("russianContentNames", "Russian game content names", "Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload.")
+  end
 
   page:heading("Bags & Loot")
-  page:option("easyItemDestroy", "Easy item destroy", "Skip typing the confirmation text when destroying items. You still confirm with a click.")
-  page:option("lootFeedStyling", "Customize Loot Feed text", "Use the selected text style for the Loot Feed.")
-  page:preview(page.rows[#page.rows].holder, function() Q.TestLootFeed() end, N"Shows a few sample entries in the Loot Feed.")
-  local holder = page:row("Text style", "Choose how Loot Feed text stands out.", 16)
-  local picker = UI.GoldButton(holder, "", 128, 22, nil, 11)
-  picker:SetPoint("RIGHT", -10, 0)
-  local arrow = picker:CreateTexture(nil, "OVERLAY")
-  arrow:SetSize(14, 14)
-  arrow:SetPoint("RIGHT", -8, 0)
-  FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
-  arrow:SetTexCoord(0, 0.5, 0, 1)
-  local choices, labels = {}, {}
-  for _, style in ipairs(enhancer.LootFeedStyles) do
-    labels[style.key] = L[style.label]
-    choices[#choices + 1] = { key = style.key, label = labels[style.key] }
-  end
-  local function refreshStyle()
-    picker:SetLabel(labels[Q.Get("lootFeedTextStyle")] or labels.standard)
-  end
-  picker:SetScript("OnClick", function(self)
-    UI.OpenDropDown(self, choices, Q.Get("lootFeedTextStyle"), function(key)
-      Q.Set("lootFeedTextStyle", key)
-      refreshStyle()
+  page:option("hearthstoneCooldown", "Hearthstone cooldown", "Show the remaining cooldown on the Hearthstone icon in Blizzard bags and Bagnon.")
+  page:option("easyItemDestroy", "Easy item destroy", "Skip typing the confirmation text when destroying items. You still confirm with a click.", nil,
+    "For valuable items the game asks you to type a word; the Enhancer fills it in. The confirmation window still appears, so one slip destroys nothing.")
+  if withOneForAll then
+    page:option("lootFeedStyling", "Customize Loot Feed text", "Use the selected text style for the Loot Feed.", nil,
+    "Changes only how the text looks, not what the Loot Feed shows. The spyglass shows a few sample entries.")
+    page:preview(page.rows[#page.rows].holder, function() Q.TestLootFeed() end, N"Shows a few sample entries in the Loot Feed.")
+    local holder = page:row("Text style", "Choose how Loot Feed text stands out.", 16)
+    local picker = UI.GoldButton(holder, "", 128, 22, nil, 11)
+    picker:SetPoint("RIGHT", -10, 0)
+    local arrow = picker:CreateTexture(nil, "OVERLAY")
+    arrow:SetSize(14, 14)
+    arrow:SetPoint("RIGHT", -8, 0)
+    FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
+    arrow:SetTexCoord(0, 0.5, 0, 1)
+    local choices, labels = {}, {}
+    for _, style in ipairs(enhancer.LootFeedStyles) do
+      labels[style.key] = L[style.label]
+      choices[#choices + 1] = { key = style.key, label = labels[style.key] }
+    end
+    local function refreshStyle()
+      picker:SetLabel(labels[Q.Get("lootFeedTextStyle")] or labels.standard)
+    end
+    picker:SetScript("OnClick", function(self)
+      UI.OpenDropDown(self, choices, Q.Get("lootFeedTextStyle"), function(key)
+        Q.Set("lootFeedTextStyle", key)
+        refreshStyle()
+      end)
     end)
-  end)
-  page:addRefresher(refreshStyle)
+    page:addRefresher(refreshStyle)
+  end
 
   page:heading("NPCs & Vendors")
-  page:option("merchantKnownRecipes", "Highlight learned recipes", "Marks recipes you already know in green at merchants.")
-  page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
-  page:option("trainerTrainAll", "Train All button", "Adds a button to learn all available skills at a class trainer.")
-  page:option("questRewardVendorPrices", "Quest reward vendor prices", "Shows the vendor price per item on quest rewards.")
+  page:option("merchantKnownRecipes", "Highlight learned recipes", "Marks recipes you already know in green at merchants.", nil,
+    "A green recipe is already in your profession book, so you don't buy it twice.")
+  if withOneForAll then
+    page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
+  end
+  page:option("trainerTrainAll", "Train All button", "Adds a button to learn all available skills at a class trainer.", nil,
+    "Hover the button to see how many skills it learns and what they cost in total.")
+  page:option("questRewardVendorPrices", "Quest reward vendor prices", "Shows the vendor price per item on quest rewards.", nil,
+    "Helps when no reward is an upgrade: take the one that sells for the most.")
 
   page:heading("Sparkles")
   page:checkbox("Sparkles on lootable corpses", "Highlights your nearby lootable interaction target. Enables the interact key.", nil,
     function() return Q.Get("corpseGlow") end,
-    function(value) Q.Set("corpseGlow", value); page.refreshLayout() end)
+    function(value) Q.Set("corpseGlow", value); page.refreshLayout() end,
+    "Press the interact key to loot the highlighted corpse. Interact settings the Enhancer changed are restored when you turn this off.")
   local finishCorpses = page:collapsible(function() return Q.Get("corpseGlow") end)
-  page:option("corpseGlowAll", "All lootable corpses", "Also highlights every corpse you can loot that still has a nameplate.", 16)
+  page:option("corpseGlowAll", "All lootable corpses", "Also highlights every corpse you can loot that still has a nameplate.", 16,
+    "Without this, only the corpse you would loot with the interact key sparkles.")
   finishCorpses()
   page:checkbox("Sparkles on skinnable corpses", "Highlights corpses that can still be skinned, even after looting.", nil,
     function() return Q.Get("skinGlow") end,
@@ -64,32 +87,42 @@ function Settings.pages.enhancer(page)
   local finishSkins = page:collapsible(function() return Q.Get("skinGlow") end)
   page:option("skinGlowKnownOnly", "Only if you know Skinning", "Only highlights them on characters that have learned Skinning.", 16)
   finishSkins()
-  local dropRow = page:row("Lower corpse sparkles", "Moves the sparkle on lootable and skinnable corpses down by this many pixels.")
+  local dropRow = page:row("Lower corpse sparkles", "Moves the sparkle on lootable and skinnable corpses down by this many pixels.", nil,
+    "Raise it if the sparkle floats too high above the corpse.")
   page:slider(dropRow, 0, 100, function() return Q.Get("corpseGlowDrop") end,
     function(value) Q.Set("corpseGlowDrop", value) end)
   page:checkbox("Sparkles on living enemies", "Highlights attackable enemies with visible nameplates.", nil,
     function() return Q.Get("enemyGlow") end,
-    function(value) Q.Set("enemyGlow", value); page.refreshLayout() end)
+    function(value) Q.Set("enemyGlow", value); page.refreshLayout() end,
+    "Only enemies with a visible nameplate can sparkle, so keep enemy nameplates turned on (V key).")
   local finishEnemies = page:collapsible(function() return Q.Get("enemyGlow") end)
   page:option("enemyGlowQuestOnly", "Quest enemies only", "Only highlights enemies you still need to kill or loot for a quest.", 16)
   finishEnemies()
-  page:option("questObjectGlow", "Sparkles on quest objects", "Highlights one nearby quest object at a time. Enables the interact key and object icons.")
+  page:option("questObjectGlow", "Sparkles on quest objects", "Highlights one nearby quest object at a time. Enables the interact key and object icons.", nil,
+    "Shows which plant, crate or other object belongs to one of your quests. Interact settings the Enhancer changed are restored when you turn this off.")
 
   page:heading("Group & Chat")
-  page:option("shareGroupLanguage", "Share game language", "Share your WoW client language with your current party or raid, including matched groups.")
-  page:option("showGroupLanguage", "Show game language in tooltips", "Show the WoW client language shared by group members in their tooltips.")
-  page:option("chatScrollback", "Chat history", "Restores chat after reloading or logging in.")
+  page:option("shareGroupLanguage", "Share game language", "Share your WoW client language with your current party or raid, including matched groups.", nil,
+    "Only other Enhancer users see it. Handy for knowing which language to write in.")
+  page:option("showGroupLanguage", "Show game language in tooltips", "Show the WoW client language shared by group members in their tooltips.", nil,
+    "Only shown for members who use the Enhancer and share their language.")
+  page:option("chatScrollback", "Chat history", "Restores chat after reloading or logging in.", nil,
+    "Saves the last lines of each chat tab when you log out or reload and shows them again afterwards.")
   local historyRow = page:row("Lines to keep per chat tab", nil, 16,
     "Prat or ForeverPlus controls restoration while its chat history is enabled.")
   page:slider(historyRow, 1, 1000, function() return enhancer.ChatHistoryLimit() end,
     function(value) Q.Set("chatScrollbackLines", value) end)
-  page:option("hideCombatLog", "Hide combat log", "Hides the docked combat log tab. Requires a UI reload.")
+  page:option("hideCombatLog", "Hide combat log", "Hides the docked combat log tab. Requires a UI reload.", nil,
+    "The combat log keeps working; only its tab is hidden. It must be docked to the main chat window.")
 
-  page:heading("Wishlist")
-  page:option("wishlistOverview", "Wishlist overview", "Adds an Overview button to the Wishlist tab. Requires a UI reload.")
-  page:option("wishlistGroupSources", "Group wishlist by source", "Group the overview by dungeon or profession, with the most wished items first.", 16)
-  page:option("wishlistPopout", "Open wishlist in a separate window", "Opens the Wishlist overview in a movable window.", 16)
-  page:option("wishlistAuctionatorSync", "Sync wishlist with Auctionator", "Keeps a separate Auctionator shopping list of this character's tradeable wishlist items.")
+  if withOneForAll then
+    page:heading("Wishlist")
+    page:option("wishlistOverview", "Wishlist overview", "Adds an Overview button to the Wishlist tab. Requires a UI reload.")
+    page:option("wishlistGroupSources", "Group wishlist by source", "Group the overview by dungeon or profession, with the most wished items first.", 16)
+    page:option("wishlistPopout", "Open wishlist in a separate window", "Opens the Wishlist overview in a movable window.", 16)
+    page:option("wishlistAuctionatorSync", "Sync wishlist with Auctionator", "Keeps a separate Auctionator shopping list of this character's tradeable wishlist items.", nil,
+    "In Auctionator's Shopping tab the list is called \"OFA Wishlist\" with your character's name, and it is kept up to date for you.")
+  end
   Settings.SetArrowsSection(page)
 
   page:heading("Dungeons")
@@ -102,7 +135,8 @@ function Settings.pages.enhancer(page)
   local roleRow = page:checkbox("Default dungeon finder role",
     "Saves the role per character and uses it for all specializations.", nil,
     function() return Q.Get("defaultDungeonRoleEnabled") end,
-    function(value) Q.Set("defaultDungeonRoleEnabled", value); refreshRole(); page.refreshLayout() end)
+    function(value) Q.Set("defaultDungeonRoleEnabled", value); refreshRole(); page.refreshLayout() end,
+    "Choose the role in the menu on the right; the options below decide when it is set.")
   local rolePicker = FLT.SkinBlizz(CreateFrame("DropdownButton", nil, roleRow, "WowStyle1DropdownTemplate"))
   rolePicker:SetSize(140, 22)
   rolePicker:SetPoint("RIGHT", -10, 0)
@@ -128,15 +162,25 @@ function Settings.pages.enhancer(page)
   page:option("defaultDungeonRoleReload", "Apply role on UI reload",
     "Leave this off to keep your manual choice after /reload.")
   finishRoles()
-  page:option("groupSearchFilter", "Group finder filters", "Adds a menu to filter solo players by role and class in the group browser.")
-  page:option("dungeonTimes", "Dungeon times", "Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.")
-  page:option("dungeonQuestLinks", "Dungeon boss quest links", "Adds boss quest markers and links to the dungeon quest list. Requires a UI reload.")
+  page:option("groupSearchFilter", "Group finder filters", "Adds a menu to filter solo players by role and class in the group browser.", nil,
+    "Look for the Filter button in the group browser. Only solo players are filtered; groups are always shown.")
+  if withOneForAll then
+    page:option("dungeonTimes", "Dungeon times", "Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.", nil,
+    "In OneForAll's run history, the Times archive button shows the recorded times for this character or all characters.")
+    page:option("dungeonQuestLinks", "Dungeon boss quest links", "Adds boss quest markers and links to the dungeon quest list. Requires a UI reload.", nil,
+    "Bosses that drop or finish one of your quests get a mark in OneForAll's dungeon view. The dungeon tracker settings get a switch to hide them.")
+  end
 
   page:heading("Map & Travel")
-  page:option("mapQuestPinPriority", "Quest icons in front", "Draws overlapping OneForAll and Enhancer markers behind quest icons.")
-  page:option("mapSpiritHealers", "Spirit Healers on the world map", "Shows Spirit Healer locations on supported zone maps.")
+  if withOneForAll then
+    page:option("mapQuestPinPriority", "Quest icons in front", "Draws overlapping OneForAll and Enhancer markers behind quest icons.", nil,
+    "Quest givers and turn-ins stay clickable when another marker sits on the same spot.")
+    page:option("mapSpiritHealers", "Spirit Healers on the world map", "Shows Spirit Healer locations on supported zone maps.", nil,
+    "Helps you find the nearest Spirit Healer when you run back as a ghost.")
+  end
   page:option("mapFishingLevels", "Fishing skill on the world map", "Shows the minimum fishing skill when hovering over a zone and at the top right of its map.")
-  page:option("mapWowheadLinks", "Wowhead quest links", "Shows a copyable Wowhead link for the selected quest at the top of the world map.")
+  page:option("mapWowheadLinks", "Wowhead quest links", "Shows a copyable Wowhead link for the selected quest at the top of the world map.", nil,
+    "Click the link, press Ctrl+C and paste it into your browser.")
   local getTrackingOptions = enhancer.GetTrackingOptions
   if getTrackingOptions then
     local refreshTracking
@@ -173,123 +217,140 @@ function Settings.pages.enhancer(page)
       function(value) Q.Set("mapFadeWhileMoving", value) end)
   end
 
-  page:heading("Flight Masters")
-  page:option("lmFlightStatus", "Show collection status", "Colours flight master pins and shows collection status in tooltips.")
-  page:option("lmFlightTooltipColor", "Colour tooltip text", "Uses collection colours for the status text.", 16)
-  for _, entry in ipairs({
-    {N"Collected: Yes", "lmFlightKnownColor"},
-    {N"Collected: No", "lmFlightLockedColor"},
-    {N"Collected: Unknown", "lmFlightUnknownColor"},
-  }) do
-    local key = entry[2]
-    local holder = page:row(entry[1], nil, nil, "Click to choose a colour.")
-    local button = UI.GoldButton(holder, "", 50, 22, nil, 11)
-    button:SetPoint("RIGHT", -10, 0)
-    local swatch = button:CreateTexture(nil, "OVERLAY")
-    swatch:SetSize(30, 12)
-    swatch:SetPoint("CENTER")
-    local function show() swatch:SetColorTexture(unpack(Q.Get(key))) end
-    button:SetScript("OnClick", function()
-      UI.PickColor(Q.Get(key), function(r, g, b)
-        Q.Set(key, {r, g, b})
-        show()
-      end)
-    end)
-    page:addRefresher(show)
-  end
-
-  page:heading("Minimap Buttons")
-  page:option("enhancedMinimapCollector", "Enhanced minimap collector", "Use the Enhancer's collector with button sizing, exclusions, and drag ordering. Requires a UI reload.")
-  if enhancer.CollectorButtonSize then
-    local sizeRow = page:row("Collector button size", "Changes the floating collector button (25–300%).")
-    page:slider(sizeRow, 25, 300, function() return enhancer.CollectorButtonSize(Q.Get("mmCollectButtonSize")) end,
-      function(value) Q.Set("mmCollectButtonSize", value) end)
-    -- the bar's border and background: a checkbox that shows or hides each, and a swatch for its colour and opacity
+  if withOneForAll then
+    page:heading("Flight Masters")
+    page:option("lmFlightStatus", "Show collection status", "Colours flight master pins and shows collection status in tooltips.", nil,
+    "Unknown: OneForAll only knows a continent's flight paths after you have opened its flight map once.")
+    page:option("lmFlightTooltipColor", "Colour tooltip text", "Uses collection colours for the status text.", 16)
     for _, entry in ipairs({
-      { N"Border colour", N"Colour of the line around the button bar.", "mmCollectBorderColor", { 0.95, 0.76, 0.32, 1 }, "mmCollectBorder" },
-      { N"Background colour", N"Colour of the inside of the button bar.", "mmCollectBackColor", { 0.06, 0.05, 0.04, 0.97 }, "mmCollectBack" },
+      {N"Collected: Yes", "lmFlightKnownColor"},
+      {N"Collected: No", "lmFlightLockedColor"},
+      {N"Collected: Unknown", "lmFlightUnknownColor"},
     }) do
-      local key, default, shownKey = entry[3], entry[4], entry[5]
-      local colourRow = page:checkbox(entry[1], entry[2], nil,
-        function() return Q.Get(shownKey) ~= false end, function(value) Q.Set(shownKey, value) end)
-      local button = UI.GoldButton(colourRow, "", 50, 22, nil, 11)
+      local key = entry[2]
+      local holder = page:row(entry[1], nil, nil, "Click to choose a colour.")
+      local button = UI.GoldButton(holder, "", 50, 22, nil, 11)
       button:SetPoint("RIGHT", -10, 0)
       local swatch = button:CreateTexture(nil, "OVERLAY")
       swatch:SetSize(30, 12)
       swatch:SetPoint("CENTER")
-      local function saved()
-        local c = Q.Get(key)
-        return type(c) == "table" and c or default
-      end
-      local function showColour() local c = saved(); swatch:SetColorTexture(c[1], c[2], c[3], c[4] or default[4]) end
+      local function show() swatch:SetColorTexture(unpack(Q.Get(key))) end
       button:SetScript("OnClick", function()
-        local old = saved()
-        local oldAlpha = old[4] or default[4]
-        local function set(r, g, b, a)
-          Q.Set(key, { r, g, b, a })
-          showColour()
-        end
-        local picker = ColorPickerFrame
-        -- UI.PickColor has no opacity; the game's picker is opened with its opacity slider where the client has it
-        if type(picker) ~= "table" or not picker.SetupColorPickerAndShow or not picker.GetColorAlpha then
-          UI.PickColor(old, function(r, g, b) set(r, g, b, oldAlpha) end)
-          return
-        end
-        local function picked()
-          local r, g, b = picker:GetColorRGB()
-          set(r, g, b, picker:GetColorAlpha())
-        end
-        picker:SetupColorPickerAndShow({
-          r = old[1], g = old[2], b = old[3], opacity = oldAlpha, hasOpacity = true,
-          swatchFunc = picked, opacityFunc = picked,
-          cancelFunc = function() set(old[1], old[2], old[3], oldAlpha) end,
-        })
+        UI.PickColor(Q.Get(key), function(r, g, b)
+          Q.Set(key, {r, g, b})
+          show()
+        end)
       end)
-      page:addRefresher(showColour)
+      page:addRefresher(show)
     end
-    local exclusions = page:row("Minimap button exclusions", "Checked buttons stay on the minimap.")
-    local picker = UI.GoldButton(exclusions, "", 150, 22, nil, 11)
-    picker:SetPoint("RIGHT", -10, 0)
-    local arrow = picker:CreateTexture(nil, "OVERLAY")
-    arrow:SetSize(12, 12)
-    arrow:SetPoint("RIGHT", -8, 0)
-    FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
-    arrow:SetRotation(-math.pi / 2)
-    local function show()
-      local count = 0
-      for _, excluded in pairs(Q.Get("mmExcludedButtons")) do if excluded then count = count + 1 end end
-      picker:SetLabel(count == 0 and L["None"] or L["%d excluded"]:format(count))
+
+    page:heading("Minimap Buttons")
+    page:option("enhancedMinimapCollector", "Enhanced minimap collector", "Use the Enhancer's collector with button sizing, exclusions, and drag ordering. Requires a UI reload.", nil,
+    "Drag icons in the collector to reorder them. Buttons you exclude below stay on the minimap.")
+    if enhancer.CollectorButtonSize then
+      local sizeRow = page:row("Collector button size", "Changes the floating collector button (25–300%).")
+      page:slider(sizeRow, 25, 300, function() return enhancer.CollectorButtonSize(Q.Get("mmCollectButtonSize")) end,
+        function(value) Q.Set("mmCollectButtonSize", value) end)
+      -- the bar's border and background: a checkbox that shows or hides each, and a swatch for its colour and opacity
+      for _, entry in ipairs({
+        { N"Border colour", N"Colour of the line around the button bar.", "mmCollectBorderColor", { 0.95, 0.76, 0.32, 1 }, "mmCollectBorder" },
+        { N"Background colour", N"Colour of the inside of the button bar.", "mmCollectBackColor", { 0.06, 0.05, 0.04, 0.97 }, "mmCollectBack" },
+      }) do
+        local key, default, shownKey = entry[3], entry[4], entry[5]
+        local colourRow = page:checkbox(entry[1], entry[2], nil,
+          function() return Q.Get(shownKey) ~= false end, function(value) Q.Set(shownKey, value) end,
+          N"Untick to hide it. Click the swatch to choose the colour and its opacity.")
+        local button = UI.GoldButton(colourRow, "", 50, 22, nil, 11)
+        button:SetPoint("RIGHT", -10, 0)
+        local swatch = button:CreateTexture(nil, "OVERLAY")
+        swatch:SetSize(30, 12)
+        swatch:SetPoint("CENTER")
+        local function saved()
+          local c = Q.Get(key)
+          return type(c) == "table" and c or default
+        end
+        local function showColour() local c = saved(); swatch:SetColorTexture(c[1], c[2], c[3], c[4] or default[4]) end
+        button:SetScript("OnClick", function()
+          local old = saved()
+          local oldAlpha = old[4] or default[4]
+          local function set(r, g, b, a)
+            Q.Set(key, { r, g, b, a })
+            showColour()
+          end
+          local picker = ColorPickerFrame
+          -- UI.PickColor has no opacity; the game's picker is opened with its opacity slider where the client has it
+          if type(picker) ~= "table" or not picker.SetupColorPickerAndShow or not picker.GetColorAlpha then
+            UI.PickColor(old, function(r, g, b) set(r, g, b, oldAlpha) end)
+            return
+          end
+          local function picked()
+            local r, g, b = picker:GetColorRGB()
+            set(r, g, b, picker:GetColorAlpha())
+          end
+          picker:SetupColorPickerAndShow({
+            r = old[1], g = old[2], b = old[3], opacity = oldAlpha, hasOpacity = true,
+            swatchFunc = picked, opacityFunc = picked,
+            cancelFunc = function() set(old[1], old[2], old[3], oldAlpha) end,
+          })
+        end)
+        page:addRefresher(showColour)
+      end
+      local exclusions = page:row("Minimap button exclusions", "Checked buttons stay on the minimap.", nil,
+        "Click to open the list, then tick each button that should stay on the minimap.")
+      local picker = UI.GoldButton(exclusions, "", 150, 22, nil, 11)
+      picker:SetPoint("RIGHT", -10, 0)
+      local arrow = picker:CreateTexture(nil, "OVERLAY")
+      arrow:SetSize(12, 12)
+      arrow:SetPoint("RIGHT", -8, 0)
+      FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
+      arrow:SetRotation(-math.pi / 2)
+      local function show()
+        local count = 0
+        for _, excluded in pairs(Q.Get("mmExcludedButtons")) do if excluded then count = count + 1 end end
+        picker:SetLabel(count == 0 and L["None"] or L["%d excluded"]:format(count))
+      end
+      local function open(self)
+        local options = FLT.MinimapCollectorOptions()
+        if #options == 0 then options[1] = {label = L["No minimap buttons found"], header = true} end
+        UI.OpenDropDown(self, options, nil, function(name)
+          local copy = {}
+          for key, value in pairs(Q.Get("mmExcludedButtons")) do copy[key] = value end
+          copy[name] = not copy[name] or nil
+          Q.Set("mmExcludedButtons", copy)
+          show()
+          open(self)
+        end, 220)
+      end
+      picker:SetScript("OnClick", open)
+      page:addRefresher(show)
     end
-    local function open(self)
-      local options = FLT.MinimapCollectorOptions()
-      if #options == 0 then options[1] = {label = L["No minimap buttons found"], header = true} end
-      UI.OpenDropDown(self, options, nil, function(name)
-        local copy = {}
-        for key, value in pairs(Q.Get("mmExcludedButtons")) do copy[key] = value end
-        copy[name] = not copy[name] or nil
-        Q.Set("mmExcludedButtons", copy)
-        show()
-        open(self)
-      end, 220)
-    end
-    picker:SetScript("OnClick", open)
-    page:addRefresher(show)
   end
 
   page:heading("Tooltips")
-  page:option("tipMouseNoUnitFrames", "Keep unit frame tooltips in their usual position", "Keeps party, raid, and other unit frame tooltips away from the mouse.")
-  page:option("playerTooltipTalents", "Player talent summary", "Shows the main talent tree and points spent in each tree on player tooltips.")
-  page:option("gatheringSkillRequirements", "Gathering skill requirements", "Shows required and current skill on herb and ore tooltips.")
-  page:option("skinningSkillRequirements", "Skinning skill requirements", "Shows required and current Skinning skill on beast, dragonkin and skinnable corpse tooltips.")
-  page:option("keepOrTossTooltip", "Keep or Toss", "Shows on item tooltips which quests need the item and whether you can toss it. Needs Questie (QuestieDB).")
+  if withOneForAll then
+    page:option("tipMouseNoUnitFrames", "Keep unit frame tooltips in their usual position", "Keeps party, raid, and other unit frame tooltips away from the mouse.", nil,
+    "Only matters while OneForAll shows tooltips at the mouse.")
+    page:option("playerTooltipTalents", "Player talent summary", "Shows the main talent tree and points spent in each tree on player tooltips.", nil,
+    "Talents are read by inspecting, so the player must be close enough to inspect.")
+    page:option("gatheringSkillRequirements", "Gathering skill requirements", "Shows required and current skill on herb and ore tooltips.", nil,
+    "If your skill is too low, it also shows how many points you are missing.")
+    page:option("skinningSkillRequirements", "Skinning skill requirements", "Shows required and current Skinning skill on beast, dragonkin and skinnable corpse tooltips.")
+  end
+  page:option("keepOrTossTooltip", "Keep or Toss", "Shows on item tooltips which quests need the item and whether you can toss it. Needs Questie (QuestieDB).", nil,
+    "Without Questie this option does nothing.")
   page:option("keepOrTossQuestItemsOnly", "Only quest items", "Only shows it on quest items, not on trade goods or other items a quest asks for.", 16)
   page:option("keepOrTossActiveOnly", "Only active quests", "Only lists quests in your quest log, and shows nothing when none of them need the item.", 16)
 
   page:heading("Combat & Healing")
-  page:option("healBotLowRank", "Check HealBot spell ranks", "Offers the highest known rank for HealBot click bindings.")
-  page:option("learnedSpellBar", "Offer new spells for the action bar", "Asks to add newly learned abilities to the action bar.")
+  page:option("healBotLowRank", "Check HealBot spell ranks", "Offers the highest known rank for HealBot click bindings.", nil,
+    "After you learn a new rank, you are asked whether to raise your HealBot bindings to it. Nothing changes without your confirmation.")
+  page:option("learnedSpellBar", "Offer new spells for the action bar", "Asks to add newly learned abilities to the action bar.", nil,
+    "For each new ability a window asks whether to put it in a free slot of your main action bar. Not in combat or while a trainer window is open.")
   page:option("castTicks", "CastTicks", "Adds channel ticks and a spell queue zone to the default player cast bar.")
   page:option("castTicksChannel", "Channel ticks", "Marks recurring channel ticks and flashes as each tick is reached.", 16)
-  page:option("castTicksQueue", "Spell queue zone", "Shows the spell queue window at the end of normal casts.", 16)
+  page:option("castTicksQueue", "Spell queue zone", "Shows the spell queue window at the end of normal casts.", 16,
+    "During this last part of a cast you can already press your next spell; it starts right after the current one.")
   page:option("craftCastTime", "Show crafting time", "Shows the time left for the current item on the cast bar. For batches, also shows the estimated total unless OneForAll already displays it above the bar.")
+  page:option("hearthstoneCastTime", "Show Hearthstone cast time", "Shows the time left on the player cast bar while using your Hearthstone.")
+  page:option("spellCastTime", "Show spell cast time", "Shows the time left for spells and channels on the player cast bar. Crafting and Hearthstone have separate switches.")
 end

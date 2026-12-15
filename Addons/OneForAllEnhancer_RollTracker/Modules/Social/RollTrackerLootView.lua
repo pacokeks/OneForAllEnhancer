@@ -27,21 +27,38 @@ end
 
 -- Loot ----------------------------------------------------------------------------------------------------------------------
 local loot = {}
-local function lootLine(entry)
+local function timestampFormat()
+  local format = ""
+  if not Q.Get("rollLootHideDate") then
+    local year = not Q.Get("rollLootHideYear")
+    if Q.Get("rollLootEuropean") then
+      format = year and "%d.%m.%y" or "%d.%m."
+    else
+      format = year and "%y-%m-%d" or "%m-%d"
+    end
+  end
+  if Q.Get("rollLootHideTime") then return format end
+  return format == "" and "%H:%M" or format .. " %H:%M"
+end
+local function lootLine(entry, format)
   local color = Q.Get("rollClassColors") and V.ClassColor(entry.class) or ""
-  local name = "|Hplayer:" .. entry.name .. "|h" .. (Q.Get("rollClassIcons") and V.ClassIcon(entry.class) or "") .. color .. entry.name
+  local label = Q.Get("rollLootFirstName") and entry.name:match("^%S+") or entry.name
+  local name = "|Hplayer:" .. entry.name .. "|h" .. (Q.Get("rollClassIcons") and V.ClassIcon(entry.class) or "") .. color .. label
     .. (color ~= "" and "|r" or "") .. "|h"
   local icon = Q.Get("rollLootIcons") and entry.icon and "|T" .. entry.icon .. ":0:0:0:0:64:64:4:60:4:60|t" or ""
   local item = icon .. entry.link .. (entry.count and entry.count > 1 and "x" .. entry.count or "")
   if Q.Get("rollLootShort") then return name .. " " .. item end
-  return L["%s: %s receives loot: %s"]:format(date("%y-%m-%d %H:%M", entry.time), name, item)
+  local stamp = format ~= "" and ("|cffa6a6a6" .. date(format, entry.time) .. "|r  ") or ""
+  return stamp .. L["%s looted: %s"]:format(name, item)
 end
 local function refreshLoot()
   local messages = loot.messages
   messages:SetFontObject(Q.Get("rollLootSmallFont") and GameFontNormalSmall or GameFontNormal)
+  messages:SetJustifyH("LEFT")
   messages:SetMaxLines(math.max(10, Q.Get("rollLootMax") or 1000))
   messages:Clear()
-  for _, entry in ipairs(LT.List()) do messages:AddMessage(lootLine(entry), 0.8, 0.8, 0.8) end
+  local format = timestampFormat()
+  for _, entry in ipairs(LT.List()) do messages:AddMessage(lootLine(entry, format), 0.8, 0.8, 0.8) end
   loot.status:SetText(L["%d stored loot(s)."]:format(#LT.List()))
   loot.clear:SetLabel(LT.CanUndo() and L["Undo"] or L["Clear"])
 end
@@ -51,7 +68,6 @@ local function buildLoot(pane)
   messages:SetPoint("TOPLEFT", 0, 0)
   messages:SetPoint("BOTTOMRIGHT", loot.clear, "TOPRIGHT", 0, 4)
   messages:SetFading(false)
-  messages:SetJustifyH("LEFT")
   messages:SetHyperlinksEnabled(true)
   messages:EnableMouseWheel(true)
   messages:SetScript("OnMouseWheel", function(self, delta) if delta > 0 then self:ScrollUp() else self:ScrollDown() end end)

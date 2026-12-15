@@ -1,7 +1,7 @@
 -- Wishlist helpers for OneForAll's gear planner, including the optional Auctionator shopping list sync.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
-if not FLT then return end
+if not (FLT and FLT.ToggleWishlist) then return end -- extends OneForAll's wishlist
 local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
 
 function UI.EnchantWishKey(enchant)

@@ -29,6 +29,10 @@ local function watch(frame, id)
     end)
   end
   hooksecurefunc(frame, "SetPoint", queue)
+  if id == "stance" then
+    hooksecurefunc(frame, "SetParent", queue)
+    UIParent:HookScript("OnSizeChanged", queue)
+  end
   -- Stance and pet bars get their size only after login; the holder and its mover follow.
   if frame.HookScript then frame:HookScript("OnSizeChanged", queue) end
 end
@@ -37,6 +41,14 @@ local function anchor(frame, holder, id, x, point)
   watch(frame, id)
   point = point or "TOPLEFT"
   if frame:GetParent() ~= holder then
+    -- Opt out before combat, when we can no longer repair Blizzard's layout changes.
+    if id == "stance" then
+      if frame.SetIgnoreFramePositionManager then
+        frame:SetIgnoreFramePositionManager(true)
+      else
+        frame.ignoreFramePositionManager = true
+      end
+    end
     frame:SetParent(holder)
   elseif frame:GetNumPoints() == 1 then
     local a, parent, b, dx, dy = frame:GetPoint()
@@ -57,6 +69,18 @@ end
 local function hideContainer(name)
   local frame = rawget(_G, name)
   if frame and frame:GetParent() ~= C.hidden then frame:SetParent(C.hidden) end
+end
+
+-- Expand the native clamp rectangle to the screen edges at the saved position.
+-- Blizzard can change the anchor in combat, when our SetPoint hook cannot repair it.
+function C.ClampStance(holder)
+  local frame = rawget(_G, "StanceBar")
+  local left, top = holder:GetLeft(), holder:GetTop()
+  if not (frame and left and top and frame.SetClampRectInsets and frame.SetClampedToScreen) then return end
+  local scale = holder:GetScale()
+  frame:SetClampRectInsets(-left, UIParent:GetWidth() / scale - left - frame:GetWidth(),
+    UIParent:GetHeight() / scale - top, frame:GetHeight() - top)
+  frame:SetClampedToScreen(true)
 end
 
 local function arrange(id)
@@ -138,6 +162,7 @@ local function arrange(id)
   end
   local left = s.rightInset and (-s.rightInset / s.scale - holder:GetWidth()) or s.x / s.scale
   holder:SetPoint("TOPLEFT", UIParent, s.point, left, s.y / s.scale)
+  if id == "stance" then C.ClampStance(holder) end
   if s.enabled then holder:Show() else holder:Hide() end
 end
 

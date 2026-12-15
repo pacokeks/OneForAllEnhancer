@@ -39,7 +39,7 @@ local function playerClass() return select(2, UnitClass("player")) end
 -- Saved per character, like OneForAll's own buff list: templates[name][key] = { on, selfOnly, mh, oh, classes, roleOnly, roles }.
 -- Kept by GUID: on WoW Forever characters with the same first name share OneForAllCharDB.
 function B.Settings()
-  local settings = enhancer.CharData(OneForAllCharDB, "enhancerBuffer")
+  local settings = enhancer.CharData(enhancer.Standalone and OneForAllEnhancerCharDB or OneForAllCharDB, "enhancerBuffer")
   if not settings then
     B.scratch = B.scratch or { templates = {}, paladin = { blessings = {} } }
     return B.scratch

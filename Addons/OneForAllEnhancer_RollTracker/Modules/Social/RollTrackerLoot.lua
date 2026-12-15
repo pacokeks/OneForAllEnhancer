@@ -179,7 +179,24 @@ end
 
 -- Events --------------------------------------------------------------------------------------------------------------------
 local function plain(text) if FLT.Str then return FLT.Str(text) end return type(text) == "string" and text or nil end
-function LT.OnEvent(_, event, text)
+local dungeon
+function LT.OnEvent(_, event, text, isReload)
+  if event == "PLAYER_ENTERING_WORLD" then
+    local _, kind, _, _, _, _, _, id = GetInstanceInfo()
+    if kind ~= "party" then
+      if not UnitIsDeadOrGhost("player") then dungeon = nil end
+      return
+    end
+    local previous = dungeon
+    dungeon = id
+    if text or isReload or not id or previous == id or not Q.Get("rollClearOnDungeon") then return end
+    RT.StopCountdown()
+    RT.lastItem = nil
+    LT.RollContainer().rolls = {}
+    LT.Clear()
+    RT.Clear()
+    return
+  end
   if event == "PLAYER_LOGIN" then data(); LT.Apply(); return end
   local LR = FLT.LootRolls
   if event == "START_LOOT_ROLL" then
@@ -197,6 +214,7 @@ events:SetScript("OnEvent", LT.OnEvent)
 events:RegisterEvent("PLAYER_LOGIN")
 function LT.Apply()
   if not store then return end
+  if RT.Enabled() then events:RegisterEvent("PLAYER_ENTERING_WORLD") else events:UnregisterEvent("PLAYER_ENTERING_WORLD") end
   if LT.Enabled() or LT.RollsEnabled() then events:RegisterEvent("CHAT_MSG_LOOT") else events:UnregisterEvent("CHAT_MSG_LOOT") end
   if LT.RollsEnabled() then events:RegisterEvent("START_LOOT_ROLL") else events:UnregisterEvent("START_LOOT_ROLL") end
   changed()
