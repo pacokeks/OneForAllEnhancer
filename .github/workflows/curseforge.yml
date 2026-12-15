@@ -1,0 +1,60 @@
+name: CurseForge
+on:
+  release:
+    types: [published]
+  workflow_dispatch: {} # Validate the latest release without uploading.
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify release ZIP and prepare Markdown notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          tag=${TAG:-$(gh release view --json tagName -q .tagName)}
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          zip="OneForAllEnhancer-${tag#v}.zip"
+          gh release view "$tag" --json name,body,assets > release.json
+          gh release download "$tag" --pattern "$zip"
+          digest=$(jq -er --arg zip "$zip" '.assets[] | select(.name==$zip) | .digest' release.json)
+          echo "${digest#sha256:}  $zip" | sha256sum -c -
+          unzip -tq "$zip"
+          unzip -p "$zip" OneForAllEnhancer/OneForAllEnhancer.toc | tr -d '\r' > addon.toc
+          grep -Fx "## Version: ${tag#v}" addon.toc
+          awk '/^## Interface: [0-9]+$/ {print int($3/10000) "." int($3/100)%100 "." $3%100}' addon.toc > version
+          echo "ZIP=$zip" >> "$GITHUB_ENV"
+
+      - name: Validate CurseForge token and WoW Forever version
+        env:
+          CF_TOKEN: ${{ secrets.CURSEFORGEUPLOAD }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN"
+          curl -fsS -H "X-Api-Token: $CF_TOKEN" https://wow.curseforge.com/api/game/wow/versions |
+            jq -e --arg v "$(cat version)" '[.[] | select(.gameVersionTypeID == 88568 and .name == $v) | .id] |
+              if length == 1 then . else error("Unknown Forever version " + $v) end' > versions.json
+          jq -e --slurpfile ids versions.json '
+            select(.body | length > 0) |
+            {displayName: .name, changelog: .body, changelogType: "markdown",
+             releaseType: "release", gameVersions: $ids[0]}' release.json > metadata.json
+          echo "Verified $ZIP for WoW Forever $(cat version)"
+
+      - name: Upload to CurseForge
+        if: github.event_name == 'release'
+        env:
+          CF_TOKEN: ${{ secrets.CURSEFORGEUPLOAD }}
+          PROJECT: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          [[ $PROJECT =~ ^[0-9]+$ ]]
+          curl -fsS -H "X-Api-Token: $CF_TOKEN" -F 'metadata=<metadata.json' -F "file=@$ZIP" \
+            "https://wow.curseforge.com/api/projects/$PROJECT/upload-file" | jq -e '.id'
