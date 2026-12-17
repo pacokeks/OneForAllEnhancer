@@ -62,6 +62,8 @@ function Settings.PageSet(panel, body, content, search)
         description = N"Show absorb shields and class timers near the center of the screen." },
       { key = "pvp", label = N"PvP (Enh.)", icon = "Interface\\Icons\\INV_BannerPVP_02",
         description = N"Warns when your PvP flag changes and shows when it will expire." },
+      { key = "gearscore", label = N"GearScore (Enh.)", icon = "Interface\\Icons\\INV_Helmet_03",
+        description = N"Item level and GearScore in item tooltips and the character window." },
       { key = "meter", label = N"DamageMeter (Enh.)", icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
         description = N"A small damage and healing meter." },
       { key = "survival", label = N"Will to Survive (Enh.)", icon = "Interface\\Icons\\INV_Potion_54",

@@ -9,7 +9,7 @@
 # OneForAllEnhancerRollTracker belongs to OneForAllEnhancer_RollTracker; it stays here so saved rolls survive the move.
 ## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker, OneForAllEnhancerDB
 ## DefaultState: enabled
-## Version: 1.2.4
+## Version: 1.2.5
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -74,6 +74,7 @@ Modules\Interface\InfoBarRates.lua
 Modules\Interface\BuffMinutes.lua
 Modules\Interface\Macros.lua
 Modules\Interface\WindowOpacity.lua
+Modules\Interface\ActionButtonTint.lua
 Modules\Map\DungeonTimes.lua
 Modules\Map\DungeonTimesView.lua
 Modules\Interface\Setup.lua

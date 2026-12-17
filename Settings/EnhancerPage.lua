@@ -24,6 +24,7 @@ function Settings.pages.enhancer(page)
   end
   page:option("buffMinutes", "Show buff duration in minutes", "Shows minutes under your buff icons and adds them to tooltips for buffs lasting at least an hour. Enable buff durations in WoW to see the icon text.", nil,
     "Instead of rounded hours such as \"2 h\" you see the exact minutes. Shorter buffs keep the game's own display.")
+  page:option("actionButtonTint", "Colour action buttons by range and mana", "Tints action bar icons red while your target is out of range and blue while you lack the mana.")
   if withOneForAll then
     page:option("russianContentNames", "Russian game content names", "Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload.")
   end
@@ -67,7 +68,7 @@ function Settings.pages.enhancer(page)
   if withOneForAll then
     page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
   end
-  page:option("trainerTrainAll", "Train All button", "Adds a button to learn all available skills at a class trainer.", nil,
+  page:option("trainerTrainAll", "Train All button", "Adds a button to learn all available skills at class and profession trainers.", nil,
     "Hover the button to see how many skills it learns and what they cost in total.")
   page:option("questRewardVendorPrices", "Quest reward vendor prices", "Shows the vendor price per item on quest rewards.", nil,
     "Helps when no reward is an upgrade: take the one that sells for the most.")
@@ -243,6 +244,9 @@ function Settings.pages.enhancer(page)
       end)
       page:addRefresher(show)
     end
+    page:option("flightRemindToast", "Flight master reminder on screen", "Also shows OneForAll's flight master reminder as a short warning in the middle of the screen, with a sound.", nil,
+    "Needs OneForAll's \"Flight master reminder\" (Quality of Life page).")
+    page:option("announceFlights", "Announce flights in party chat", "Posts your destination, flight time and arrival time in party chat when you take a flight.")
 
     page:heading("Minimap Buttons")
     page:option("enhancedMinimapCollector", "Enhanced minimap collector", "Use the Enhancer's collector with button sizing, exclusions, and drag ordering. Requires a UI reload.", nil,

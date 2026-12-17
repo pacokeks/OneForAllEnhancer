@@ -328,12 +328,23 @@ local function enterWorld(isLogin)
   if reset then KT.Reset() end
 end
 
+-- Details reads the meter the moment the fight turns readable and then clears it (it checks every 0.3 s), so the
+-- 0.5 s ticker can miss a whole fight. From the end of combat until the values are readable, look every frame.
+local function catchUp(frame)
+  KT.Poll()
+  if not secretNow then frame:SetScript("OnUpdate", nil) end
+end
+
 local events = CreateFrame("Frame")
-events:SetScript("OnEvent", function(_, event, isLogin, ...)
+events:SetScript("OnEvent", function(frame, event, isLogin, ...)
   if event == "UNIT_SPELLCAST_INTERRUPTED" then KT.OnInterrupted(isLogin, ...)
   elseif event == "PLAYER_ENTERING_WORLD" then enterWorld(isLogin)
-  elseif event == "PLAYER_REGEN_DISABLED" then startFight()
-  elseif event == "PLAYER_REGEN_ENABLED" then KT.Poll()
+  elseif event == "PLAYER_REGEN_DISABLED" then
+    frame:SetScript("OnUpdate", nil)
+    startFight()
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    KT.Poll()
+    if secretNow and KT.Enabled() then frame:SetScript("OnUpdate", catchUp) end
   else KT.UpdateRoster() end
 end)
 -- Resets and the roster run while the tracker is off too, so turning it on shows fresh numbers.

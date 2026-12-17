@@ -17,6 +17,8 @@ function Settings.pages.kicks(page)
   page:macro("KickTracker", "/kt", "Ability_Kick")
   page:checkbox("Detailed tooltip", "Hovering a name also shows which mobs or players each spell hit, which casts were interrupted and how often. Interrupted casts are seen only on units you can see (target, focus, nameplates).",
     nil, function() return Q.Get("kickTrackerDetailed") end, function(value) Q.Set("kickTrackerDetailed", value) end)
+  page:checkbox("Show first names only", "Shows \"Anna\" instead of \"Anna Smith\".",
+    nil, function() return Q.Get("kickTrackerFirstName") end, function(value) Q.Set("kickTrackerFirstName", value); KT.Refresh() end)
   local window = page:row("KickTracker window", "Counts are cleared at login and in a new dungeon; a /reload keeps them. Type /kt help for all commands.")
   local reset = UI.GoldButton(window, L["Clear all counts"], 140, 22, nil, 11)
   reset:SetPoint("RIGHT", -10, 0)

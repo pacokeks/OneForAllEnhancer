@@ -59,9 +59,18 @@ end
 -- Called by B.Refresh with the buff that is due (nil when none).
 -- The sound has its own interval and a limit per streak, so a buff you don't want to cast stops nagging.
 local lastSound, streak = -math.huge, 0
+-- Everyone really buffed: not just paused (combat, food, a city...) and not just out of range, as the group is
+-- spread out after every pull in a dungeon.
+local function allBuffed()
+  if B.Paused and B.Paused() then return false end
+  if not B.Next then return true end
+  local due, manaOnly = B.Next(false, true)
+  return not (due or manaOnly)
+end
+
 function B.Remind(cast)
-  -- everyone buffed (not just paused by combat, food, a city...): the next missing buff may sound again
-  if not cast and not (B.Paused and B.Paused()) then streak = 0 end
+  -- the next missing buff may sound again
+  if not cast and allBuffed() then streak = 0 end
   if moving or not (cast and Q.Get("bufferReminder")) then return end
   local now = GetTime()
   if now - last < EVERY then return end

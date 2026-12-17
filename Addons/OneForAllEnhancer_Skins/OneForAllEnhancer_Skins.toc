@@ -7,7 +7,7 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.2.4
+## Version: 1.2.5
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -30,4 +30,5 @@ Modules\Skins\Native\SettingsPage.lua
 Modules\Skins\Native\TalentTreeArt.lua
 Modules\Skins\Native\TalentBar.lua
 Modules\Skins\Native\TalentTrees.lua
+Modules\Skins\Native\EnhancerWindows.lua
 Settings\SkinsPage.lua

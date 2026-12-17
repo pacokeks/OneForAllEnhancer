@@ -54,8 +54,8 @@ function Settings.pages.meter(page)
   page:heading("Meter windows")
   page:checkbox("Lock all meter windows", "Hover a window for its own lock button, the resize grips and Ungroup.", nil,
     Meter.AllLocked, Meter.SetAllLocked)
-  page:checkbox("Hide realm names", "Shows \"Name\" instead of \"Name-Realm\".", nil,
-    function() return Q.Get("meterHideRealm") end, function(value) Q.Set("meterHideRealm", value); Meter.Refresh() end)
+  page:checkbox("Show first names only", "Shows \"Anna\" instead of \"Anna Smith\".", nil,
+    function() return Q.Get("meterFirstName") end, function(value) Q.Set("meterFirstName", value); Meter.Refresh() end)
   page:checkbox("Keep meter windows on screen", "Windows and their groups stop at the edge of the game window.", nil,
     function() return Q.Get("meterClampToScreen") end, function(value) Q.Set("meterClampToScreen", value); Meter.ApplyLook() end)
   local opacity = page:row("Background opacity", "0 is see-through; higher values give a grey background.")

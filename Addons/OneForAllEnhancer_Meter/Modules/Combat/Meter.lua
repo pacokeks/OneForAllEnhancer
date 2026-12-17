@@ -104,19 +104,11 @@ function Meter.PerSecond(total, apiPerSecond, duration)
   return total / duration
 end
 
--- "Name-Realm" becomes "Name" while the option is on. A secret name can't be cut in Lua; Blizzard's Ambiguate may
--- still do it, otherwise it stays whole until the fight is over.
+-- "Firstname Lastname" becomes "Firstname" while the option is on. A secret name can't be cut in Lua; it stays
+-- whole until the fight is over.
 function Meter.DisplayName(name)
-  if not Q.Get("meterHideRealm") then return name end
-  if secret(name) then
-    if Ambiguate then
-      local ok, short = pcall(Ambiguate, name, "short")
-      if ok then return short end
-    end
-    return name
-  end
-  if type(name) ~= "string" then return name end
-  return name:match("^([^%-]+)%-.") or name
+  if not Q.Get("meterFirstName") or secret(name) or type(name) ~= "string" then return name end
+  return name:match("^%S+") or name
 end
 
 function Meter.Clock(seconds)

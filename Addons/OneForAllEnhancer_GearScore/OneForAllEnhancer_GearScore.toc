@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: OneForAll Enhancer - GearScore
+## Title-deDE: OneForAll Enhancer - GearScore
+## Title-ruRU: OneForAll Enhancer - GearScore
+## Author: Merdos
+## Notes: Item level and GearScore in item tooltips and the character window.
+## Group: OneForAllEnhancer
+## Dependencies: OneForAllEnhancer
+## DefaultState: enabled
+## Version: 1.2.5
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
+
+Init.lua
+Modules\Tooltips\GearScore.lua
+Modules\Tooltips\GearScoreTooltip.lua
+Modules\Interface\GearScoreCharacter.lua
+Settings\GearScorePage.lua

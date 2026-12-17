@@ -46,7 +46,7 @@ With OneForAll, options are under **Quality of Life → Enhancer** (`/ofae`). La
 - **Automatic restocking** tops up food, drinks, ammo, bandages, poisons and spell reagents to your per-character targets. Hold **Shift** when opening a merchant to skip that visit.
 - **Restocking priorities** skip purchases you cannot afford in full and avoid buying lower-tier food or drinks when you already carry a better tier.
 - **Merchant recipes** you already know can be highlighted in green.
-- **Class trainer costs** show spell prices and level subtotals before your first trainer visit, including higher ranks of learned talents. **Train All** learns available skills when you can afford the full cost.
+- **Class trainer costs** show spell prices and level subtotals before your first trainer visit, including higher ranks of learned talents. **Train All** learns available skills at class and profession trainers when you can afford the full cost.
 - **Bagnon sorting** reorders item groups and free slots. Lock slots to keep items in place and see their stack counts from the first opening. An optional Alt-left-click shortcut toggles the lock.
 - **Easy item destruction** skips the typing step while keeping the confirmation click.
 - **Wishlist tools** group items by source, offer a movable pop-out and sync tradeable wishlist items to Auctionator.

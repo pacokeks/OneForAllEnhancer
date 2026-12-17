@@ -14,7 +14,7 @@ local PAGES = {
     { "easyItemDestroy", N"Easy item destroy", N"Skip typing the confirmation text when destroying items. You still confirm with a click." },
     { "merchantKnownRecipes", N"Highlight learned recipes", N"Marks recipes you already know in green at merchants.", rec = true },
     { "questRewardVendorPrices", N"Quest reward vendor prices", N"Shows the vendor price per item on quest rewards.", rec = true },
-    { "trainerTrainAll", N"Train All button", N"Adds a button to learn all available skills at a class trainer.", rec = true },
+    { "trainerTrainAll", N"Train All button", N"Adds a button to learn all available skills at class and profession trainers.", rec = true },
     { "lootFeedStyling", N"Customize Loot Feed text", N"Use the selected text style for the Loot Feed.", ofa = true },
   } },
   { N"Tooltips & Chat", {

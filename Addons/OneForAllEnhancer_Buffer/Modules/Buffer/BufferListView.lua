@@ -133,6 +133,9 @@ local function makeDetail()
   end
   add("mh", L[N"Main hand"], 10, -66, function(o) return o.mh end, function(o, v) o.mh = v end)
   add("oh", L[N"Off hand"], 10, -88, function(o) return o.oh end, function(o, v) o.oh = v end)
+  -- for every buff; placed below whatever else the buff shows (refreshDetail)
+  add("combat", L[N"Buff only in fight"], 10, -92, function(o) return o.combatOnly end, function(o, v) o.combatOnly = v end)
+  detail.combatTop = { group = roleTop - 48, items = -114, other = -92 }
 end
 
 local function refreshDetail()
@@ -154,15 +157,18 @@ local function refreshDetail()
   local items, group = selected.items ~= nil, not assigned and kind == "group"
   detail.head:SetShown(items or group)
   detail.hint:SetShown(not (assigned or items or group))
+  local combatBox = detail.boxes.combat
+  combatBox:ClearAllPoints()
+  combatBox:SetPoint("TOPLEFT", 10, detail.combatTop[group and "group" or items and "items" or "other"])
   for key, box in pairs(detail.boxes) do
     local hand = key == "mh" or key == "oh"
-    local show = (items and hand) or (group and not hand)
+    local show = (items and hand) or (group and not hand and key ~= "combat") or (key == "combat" and o and true)
     box:SetShown(show)
     if show then
       box:SetChecked(box.read(o) and true or false)
       -- classes and roles don't matter while "Only me" is on, roles not while "By role" is off
       local isRole = key == "TANK" or key == "HEALER" or key == "DAMAGER"
-      local idle = group and key ~= "self" and (o.selfOnly or (isRole and not o.roleOnly))
+      local idle = group and key ~= "self" and key ~= "combat" and (o.selfOnly or (isRole and not o.roleOnly))
       box:SetAlpha(idle and 0.4 or 1)
     end
   end

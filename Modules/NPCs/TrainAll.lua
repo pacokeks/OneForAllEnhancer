@@ -1,10 +1,10 @@
--- Train All: a class trainer button that learns every available skill in a row.
+-- Train All: a class or profession trainer button that learns every available skill in a row.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
 if not (FLT and FLT.QoL and FLT.QoL.Get and FLT.QoL.On and FLT.L and CreateFrame and UIParent and GameTooltip
     and EventUtil and EventUtil.ContinueOnAddOnLoaded and C_Trainer and C_Trainer.GetTrainerType
     and Enum and Enum.TrainerType and Enum.TooltipDataType and C_TooltipInfo and C_TooltipInfo.GetTrainerService
-    and IsTradeskillTrainer and InCombatLockdown and GetNumTrainerServices and GetTrainerServiceInfo
+    and InCombatLockdown and GetNumTrainerServices and GetTrainerServiceInfo
     and GetTrainerServiceCost and GetTrainerServiceStepIndex and GetTrainerServiceTypeFilter
     and SetTrainerServiceTypeFilter and BuyTrainerService and GetMoney and GetMoneyString and C_Timer and C_Timer.After)
 then return end
@@ -23,6 +23,7 @@ local function service(index, step)
   local name, status = GetTrainerServiceInfo(index)
   if not name or status ~= "available" or index == step then return end
   local cost, profession = GetTrainerServiceCost(index)
+  -- learning the profession itself takes one of the two slots: never buy that unasked
   if profession or type(cost) ~= "number" then return end
   local data = C_TooltipInfo.GetTrainerService(index)
   if data and data.type == Enum.TooltipDataType.Spell and data.id then
@@ -58,8 +59,8 @@ local function attach()
   local pending, buying
 
   local function atTrainer()
-    return Q.Get(setting) and frame:IsVisible() and train:IsVisible() and not IsTradeskillTrainer()
-      and C_Trainer.GetTrainerType() == Enum.TrainerType.General
+    return Q.Get(setting) and frame:IsVisible() and train:IsVisible()
+      and C_Trainer.GetTrainerType() ~= Enum.TrainerType.Pet
       and not (frame.trainingPoints and frame.trainingPoints:IsShown())
   end
 

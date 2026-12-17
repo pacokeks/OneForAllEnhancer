@@ -61,3 +61,45 @@ ev:SetScript("OnEvent", function(_, event)
     end
   end)
 end)
+
+-- Flight announcement: destination, flight time (OneForAll's estimate) and arrival time in party chat.
+local function fmtTime(s) s = math.floor(s + 0.5); return string.format("%d:%02d", math.floor(s / 60), s % 60) end
+local function announceFlight(i)
+  if not (FLT.QoL and FLT.QoL.Get("announceFlights") and IsInGroup and IsInGroup()) then return end
+  local dest = nodeName(i)
+  if not dest then return end
+  local L = FLT.L
+  local est, about
+  if FLT.FlightTimeTo then est, about = FLT.FlightTimeTo(i) end
+  local msg
+  if est then
+    msg = L["Flying to %s - flight time %s, arrival at %s."]:format(dest, (about and "~" or "") .. fmtTime(est),
+      date("%H:%M", time() + est))
+  else
+    msg = L["Flying to %s."]:format(dest)
+  end
+  SendChatMessage(msg, "PARTY")
+end
+-- shortcut: announces on TakeTaxiNode even if the server refuses the flight; wait for UnitOnTaxi if that ever matters.
+if hooksecurefunc and TakeTaxiNode then
+  hooksecurefunc("TakeTaxiNode", function(i) FLT.SafeCall("OneForAllEnhancer.Flights", announceFlight, i) end)
+end
+
+-- Flight master reminder on screen: OneForAll only prints its reminder in chat, so repeat that line like a raid warning.
+local REMIND = "You have not learned the flight path of this zone yet: %s (see the world map)." -- OneForAll's own text
+local toast
+local function remindToast(text)
+  if not (FLT.QoL and FLT.QoL.Get("flightRemindToast") and type(text) == "string") then return end
+  local pattern = "^" .. FLT.L[REMIND]:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", ".+") .. "$"
+  if not text:find(pattern) then return end
+  if not toast then
+    toast = CreateFrame("Frame", nil, UIParent, "RaidWarningFrameTemplate")
+    toast:UnregisterAllEvents()
+    toast:SetPoint("TOP", RaidWarningFrame, "TOP")
+  end
+  toast:AddMessage(text, ChatTypeInfo.RAID_WARNING, 5)
+  PlaySound(SOUNDKIT.RAID_WARNING, "Master")
+end
+if hooksecurefunc and FLT.Msg and RaidWarningFrame then
+  hooksecurefunc(FLT, "Msg", function(text) FLT.SafeCall("OneForAllEnhancer.Flights", remindToast, text) end)
+end

@@ -103,7 +103,7 @@ function KT.Refresh()
     if data and index <= fit then
       local button = row(index)
       button.guid, button.name, button.class = data.guid, data.name, data.class
-      button.label:SetText(data.name)
+      button.label:SetText(Q.Get("kickTrackerFirstName") and data.name:match("^%S+") or data.name)
       button.label:SetTextColor(classColor(data.class))
       KT.SetCounts(button.counts, data)
       button:Show()
