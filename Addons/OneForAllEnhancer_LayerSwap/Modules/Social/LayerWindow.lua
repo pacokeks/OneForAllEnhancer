@@ -6,7 +6,8 @@ local L, Q = FLT.L, FLT.QoL
 
 local UI = FLT.UI
 if not (S.BuildList and UI and UI.FramedPanel and UI.CloseButton and FLT.NewFS) then return end
-local frame, current, area, selectLayer, swap, guild, host, status, list
+local frame, current, area, selectLayer, swap, guild, host, status, list, count
+local population, totals
 local WIDTH, INNER = 260, 228
 
 local function position()
@@ -20,7 +21,39 @@ local function layout()
   local top = list:IsShown() and 339 or 214
   status:SetPoint("TOPLEFT", 16, -top)
   local h = status.GetStringHeight and status:GetStringHeight() or 14
-  frame:SetHeight(top + math.max(14, h or 14) + 14)
+  frame:SetHeight(top + math.max(14, h or 14) + 30)
+end
+
+local function number(row, side)
+  return row[side] and (row[side] .. (row.limited and "+" or "")) or "?"
+end
+
+local function line(row, label)
+  local blue, red = number(row, "Alliance"), number(row, "Horde")
+  if label then
+    return label .. "  |cff529aff" .. blue .. "|r  ||  |cffff5050" .. red .. "|r"
+  end
+  return "|cff529aff" .. L["Alliance"] .. " " .. blue .. "|r  ||  |cffff5050" .. red .. " " .. L["Horde"] .. "|r"
+end
+
+function S.PaintPopulation()
+  if not population then return end
+  local near, zone = S.nearby, S.zoneCounts
+  population:SetShown(near ~= nil or zone ~= nil)
+  local zoneText
+  if zone and zone.total ~= nil and not zone.Alliance and not zone.Horde then
+    zoneText = L["Zone"] .. "  " .. zone.total .. (zone.truncated and "+" or "")
+  elseif zone and not zone.ready then
+    zoneText = L["Zone"] .. (zone.failed and "  —" or "  …")
+  end
+  if near and zone then
+    totals:SetText(line(near, L["Nearby"]) .. "\n" .. (zoneText or line(zone, L["Zone"])))
+    population:SetHeight(28)
+  elseif near or zone then
+    totals:SetText(zoneText or line(near or zone))
+    population:SetHeight(22)
+  end
+  layout()
 end
 
 function S.Refresh()
@@ -29,6 +62,7 @@ function S.Refresh()
   if not enabled or busy then list:Hide() end
   current:SetText(S.Label())
   area:SetText(S.zoneName or "—")
+  count:SetText((S.swaps or 0) .. " / 10")
   selectLayer:SetLabel((S.target and S.target.label or L["Any other layer"]) .. "  |TInterface\\Buttons\\Arrow-Down-Up:14|t")
   selectLayer:SetEnabled(enabled and not busy)
   if list:IsShown() then list:Update() end
@@ -76,6 +110,50 @@ local function build()
   label(100, "GameFontDisableSmall"):SetText(L["Target layer"])
   status = label(214, "GameFontHighlightSmall")
   status:SetJustifyH("CENTER")
+
+  local counter = CreateFrame("Button", nil, frame)
+  counter:SetSize(64, 22)
+  counter:SetPoint("BOTTOMLEFT", 12, 6)
+  counter:SetFrameLevel(frame:GetFrameLevel() + 5)
+  counter:EnableMouse(true)
+  count = FLT.NewFS(counter, nil, "OVERLAY", "GameFontHighlightSmall")
+  count:SetPoint("LEFT", 4, 0)
+  counter:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(L["Layer Swap"] .. "  " .. count:GetText(), 1, 0.82, 0)
+    GameTooltip:AddLine(L["Blizzard may temporarily block further layer swaps after about 10 in one zone. This counter resets when you change zones."], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  local function hideTip(self)
+    if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+  end
+  counter:SetScript("OnLeave", hideTip)
+  counter:SetScript("OnHide", hideTip)
+  population = CreateFrame("Frame", nil, frame)
+  population:SetPoint("BOTTOMRIGHT", -16, 3)
+  population:SetSize(168, 22)
+  population:SetFrameLevel(frame:GetFrameLevel() + 5)
+  population:EnableMouse(true)
+  totals = FLT.NewFS(population, nil, "OVERLAY", "GameFontHighlightSmall")
+  totals:SetPoint("RIGHT", 0, 0)
+  totals:SetJustifyH("RIGHT")
+  population:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("|cff529aff" .. L["Alliance"] .. "|r  ||  |cffff5050" .. L["Horde"] .. "|r")
+    if S.nearby then
+      GameTooltip:AddLine(L["Counts visible players only. Hidden nameplates can reduce the count."], 1, 1, 1, true)
+    end
+    if S.zoneCounts then
+      GameTooltip:AddLine(L["Zone players across layers"], 1, 0.82, 0)
+      if S.zoneCounts.failed then
+        GameTooltip:AddLine(L["No usable /who reply. Type /layer debug for details."], 1, 0.65, 0.3, true)
+      end
+      GameTooltip:AddLine(L["Shows /who matches. A single number is the total without faction data. ? means unknown, + a minimum, and — no response."], 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+  end)
+  population:SetScript("OnLeave", hideTip)
+  population:SetScript("OnHide", hideTip)
   local function button(x, y, width, click)
     local b = UI.GoldButton(frame, "", width, 25)
     b:SetPoint("TOPLEFT", x, -y)
@@ -97,8 +175,8 @@ local function build()
   guild = button(16, 180, INNER, function() S.Search(true) end)
   list:SetScript("OnHide", layout)
   list:HookScript("OnShow", layout)
-  frame:SetScript("OnHide", function() list:Hide() end)
-  frame:SetScript("OnShow", S.Refresh)
+  frame:SetScript("OnHide", function() S.PopulationOpen(false) list:Hide() end)
+  frame:SetScript("OnShow", function() S.PopulationOpen(true) S.Refresh() end)
   Q.On("layerPosition", position)
 end
 
@@ -112,4 +190,10 @@ end
 
 SLASH_ONEFORALL_ENHANCER_LAYER1 = "/layer"
 SLASH_ONEFORALL_ENHANCER_LAYER2 = "/ofalayer"
-SlashCmdList.ONEFORALL_ENHANCER_LAYER = S.Toggle
+SlashCmdList.ONEFORALL_ENHANCER_LAYER = function(message)
+  if type(message) == "string" and message:lower():match("^%s*debug%s*$") then
+    print(L["Layer Swap"] .. " /who\n" .. S.WhoDebug())
+    return
+  end
+  S.Toggle()
+end

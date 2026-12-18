@@ -7,11 +7,12 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.2.5
+## Version: 1.2.6
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
 Init.lua
+Modules\Combat\KickDispels.lua
 Modules\Combat\KickTracker.lua
 Modules\Combat\KickTrackerView.lua
 Settings\KickTrackerPage.lua

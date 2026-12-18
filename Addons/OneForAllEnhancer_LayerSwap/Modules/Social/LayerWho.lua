@@ -7,6 +7,32 @@ local L = FLT.L
 local who = C_FriendList
 local EVENT = "WHO_LIST_UPDATE"
 local quiet, bands = {}, {}
+-- Only API status and numeric counts. Never record player names, rows or raw Lua errors.
+local trace, started = {}, 0
+function S.WhoTrace(message)
+  if not S.zoneCounts then return end
+  if #trace >= 12 then table.remove(trace, 1) end
+  trace[#trace + 1] = ("+%.1fs %s"):format(GetTime() - started, message)
+end
+
+function S.StartWhoTrace()
+  trace, started = {}, GetTime()
+  S.WhoTrace(("uiMapID=%d"):format(S.zone))
+end
+
+function S.WhoDebug()
+  local state = not S.zoneCounts and "off" or S.zoneCounts.ready and "ready" or S.zoneCounts.failed and "failed"
+    or S.inFlight and "pending" or S.run and "search" or S.WhoVisible() and "WhoFrame" or "waiting"
+  return "zone=" .. state .. "\n" .. table.concat(trace, "\n")
+end
+
+local function result(ok, value)
+  if not ok then return "error" end
+  if S.secret(value) then return "secret" end
+  if value == nil then return "nil" end
+  if type(value) == "boolean" or type(value) == "number" then return tostring(value) end
+  return "ok"
+end
 S.asked, S.book = {}, {}
 
 local function visible(f)
@@ -38,30 +64,66 @@ end
 local function query(r)
   local tag = not S.secret(WHO_TAG_ZONE) and type(WHO_TAG_ZONE) == "string" and WHO_TAG_ZONE ~= "" and WHO_TAG_ZONE or "z-"
   local text = tag .. '"' .. S.zoneName .. '"'
+  if r.population then return text end
   local z = bands[S.zone]
   r.band = z and GetTime() - z.at < 900 and table.remove(z.queue, 1) or nil
   return r.band and (text .. " " .. r.band[1] .. "-" .. r.band[2]) or text
 end
 
+function S.WhoVisible()
+  return visible(LFGWhoListFrame) or visible(WhoFrame) or visible(FriendsFrame)
+end
+
 function S.WhoAsk(r)
-  if not (who and who.SendWho and who.GetWhoInfo and who.GetNumWhoResults) then return false end
+  -- A pending full-zone query can serve a direct search too.
+  if S.inFlight and S.inFlight.population and not r.population then
+    S.inFlight.host = r
+    return true
+  end
+  if not r.population and S.zoneCounts and S.zoneCounts.useForSearch and GetTime() - S.lastWho < 10 then
+    local use = S.zoneCounts.useForSearch
+    S.zoneCounts.useForSearch = nil
+    use(r)
+    return true
+  end
+  if not (who and who.SendWho and who.GetWhoInfo and who.GetNumWhoResults) then
+    S.WhoTrace("C_FriendList=missing")
+    return false
+  end
+  r.snapshot = S.populationToken
   local text = query(r)
   S.inFlight = r
   mute()
-  if who.SetWhoToUi then pcall(who.SetWhoToUi, true) end
+  local ui = who.SetWhoToUi and result(pcall(who.SetWhoToUi, true)) or "missing"
   local origin = Enum and Enum.SocialWhoOrigin and Enum.SocialWhoOrigin.Social or 1
-  local ok
-  if not S.noMap then
-    ok = pcall(who.SendWho, text, origin, { uiMapIDs = { S.zone }, raceIDs = {}, classIDs = {} })
+  local ok, response
+  local method = "text"
+  if not S.noMap and not r.textOnly then
+    ok, response = pcall(who.SendWho, text, origin, { uiMapIDs = { S.zone }, raceIDs = {}, classIDs = {} })
     S.noMap = not ok
+    method = ok and "map" or "map-error/text"
   end
-  if not ok then ok = pcall(who.SendWho, text, origin) end
+  if not ok then ok, response = pcall(who.SendWho, text, origin) end
+  S.WhoTrace(("%s %s SetWhoToUi=%s SendWho=%s"):format(method, text, ui, result(ok, response)))
   if not ok then
     S.WhoRelease(r)
     return false
   end
+  S.lastWho = GetTime()
+  local function timeout()
+    if S.inFlight ~= r then return end
+    if r.snapshot == S.populationToken then S.WhoTrace("WHO_LIST_UPDATE=timeout") end
+    if r.population and not r.host then S.WhoRelease(r) return end
+    if S.run == (r.host or r) then S.Stop(L["The player search got no answer. Try again in a moment."]) end
+  end
   C_Timer.After(5, function()
-    if S.run == r and S.inFlight == r then S.Stop(L["The player search got no answer. Try again in a moment."]) end
+    if S.inFlight ~= r then return end
+    -- Give the visible counter until just before the retry. Keep normal host search timing.
+    if r.population and not r.host and S.zoneCounts and r.snapshot == S.populationToken then
+      C_Timer.After(4, timeout)
+    else
+      timeout()
+    end
   end)
   C_Timer.After(30, function() S.WhoRelease(r) end)
   return true
@@ -109,15 +171,39 @@ local function splitLevels(levels)
   bands[S.zone] = { at = GetTime(), queue = queue }
 end
 
+local function dispatch(r, n, levels, here, others, mates)
+  if not r.band and n >= 50 then splitLevels(levels) end
+  local names, now = { before = 0 }, GetTime()
+  for _, list in ipairs({ here, others, mates }) do order(list, names, now) end
+  if #names == 0 then
+    return S.Stop(names.before > 0 and L["Everyone here was asked recently. Try later or ask your guild."]
+      or L["The search found nobody else. Try again in a moment or ask your guild."])
+  end
+  for i, full in ipairs(names) do r.queue[i] = full end
+  S.SendBatch(r)
+end
+
 function S.Results()
   local r = S.inFlight
-  if not r then return end
+  if not r then S.WhoTrace("WHO_LIST_UPDATE=unmatched") return end
+  local okN, n, total = pcall(who.GetNumWhoResults)
+  if r.snapshot == S.populationToken then
+    S.WhoTrace(("WHO_LIST_UPDATE n=%s total=%s"):format(result(okN, n), result(okN, total)))
+  end
+  if not okN or S.secret(n) or type(n) ~= "number" then
+    n = 0
+  elseif not r.band and S.zoneCounts then
+    S.CountWho(r, n, total)
+  end
+  if r.population and r.host then
+    r = r.host
+    S.inFlight = r
+  end
   local mine = S.run == r
-  local okN, n = pcall(who.GetNumWhoResults)
-  if not okN or S.secret(n) or type(n) ~= "number" then n = 0 end
+  local cache = r.population and S.zoneCounts and r.snapshot == S.populationToken
   local me, own = S.Me(), guildName()
   local here, others, mates, seen, levels = {}, {}, {}, {}, {}
-  for i = 1, mine and math.min(n, 49) or 0 do
+  for i = 1, (mine or cache) and math.min(n, 49) or 0 do
     local ok, info = pcall(who.GetWhoInfo, i)
     if ok and type(info) == "table" and not S.secret(info) then
       if not S.secret(info.level) and type(info.level) == "number" then levels[#levels + 1] = info.level end
@@ -134,14 +220,11 @@ function S.Results()
     end
   end
   S.WhoRelease(r)
-  if not mine then return end
-  if not r.band and n >= 50 then splitLevels(levels) end
-  local names, now = { before = 0 }, GetTime()
-  for _, list in ipairs({ here, others, mates }) do order(list, names, now) end
-  if #names == 0 then
-    return S.Stop(names.before > 0 and L["Everyone here was asked recently. Try later or ask your guild."]
-      or L["The search found nobody else. Try again in a moment or ask your guild."])
+  if cache and next(seen) then
+    -- A click just after the automatic query would otherwise hit the server throttle.
+    S.zoneCounts.useForSearch = function(search)
+      dispatch(search, n, levels, here, others, mates)
+    end
   end
-  for i, full in ipairs(names) do r.queue[i] = full end
-  S.SendBatch(r)
+  if mine then dispatch(r, n, levels, here, others, mates) end
 end

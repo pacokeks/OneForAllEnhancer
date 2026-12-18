@@ -203,7 +203,8 @@ local function scanVisible()
 end
 
 local chatEvents = { CHAT_MSG_MONSTER_YELL = true, CHAT_MSG_MONSTER_EMOTE = true, CHAT_MSG_MONSTER_SAY = true }
-local scanEvents = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT",
+local scanEvents = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
+  "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT",
   "PLAYER_TARGET_CHANGED", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_EMOTE", "CHAT_MSG_MONSTER_SAY", "LOOT_OPENED" }
 if CombatLogGetCurrentEventInfo then scanEvents[#scanEvents + 1] = "COMBAT_LOG_EVENT_UNFILTERED" end
 if vignetteAPI and vignetteAPI.GetVignetteInfo then
@@ -211,11 +212,36 @@ if vignetteAPI and vignetteAPI.GetVignetteInfo then
   if vignetteAPI.GetVignettes then scanEvents[#scanEvents + 1] = "VIGNETTES_UPDATED" end
 end
 
+-- Soft interact: the game picks an interaction target in front of you (chests without a nameplate too).
+-- These settings widen it; the player's own values come back when the scan stops or on logout.
+local softEvents = { "PLAYER_SOFT_INTERACT_CHANGED", "PLAYER_LOGOUT" }
+local softCVars = { SoftTargetInteract = "3", SoftTargetInteractArc = "2", SoftTargetInteractRange = "30" }
+local cvars, ownValues = C_CVar or {}, {}
+local function softInteract(on)
+  -- shortcut: a change in combat is skipped until the next login or toggle; add PLAYER_REGEN_ENABLED if that bites.
+  if (InCombatLockdown and InCombatLockdown()) or not (cvars.GetCVar and cvars.SetCVar) then return end
+  for name, value in pairs(softCVars) do
+    local current = cvars.GetCVar(name)
+    if on and current ~= value then
+      ownValues[name] = ownValues[name] or current
+      cvars.SetCVar(name, value)
+    elseif not on and ownValues[name] then
+      if current == value then cvars.SetCVar(name, ownValues[name]) end -- unless the player changed it since
+      ownValues[name] = nil
+    end
+  end
+end
+
 local function apply(scan)
   local enabled = Q.Get(key)
   for _, event in ipairs(scanEvents) do
     if enabled then events:RegisterEvent(event) else events:UnregisterEvent(event) end
   end
+  local soft = enabled and Q.Get("rareScanSoftInteract")
+  for _, event in ipairs(softEvents) do
+    if soft then events:RegisterEvent(event) else events:UnregisterEvent(event) end
+  end
+  softInteract(soft)
   if enabled then
     if scan then scanVisible() end
   else
@@ -223,18 +249,23 @@ local function apply(scan)
     view.Hide()
   end
   if enhancer.RareMapPins then enhancer.RareMapPins.Apply() end
+  if enhancer.RareScanMacro then enhancer.RareScanMacro.Apply() end
 end
 
 events:SetScript("OnEvent", function(self, event, ...)
   if event == "PLAYER_LOGIN" then
     self:UnregisterEvent(event)
     apply()
+  elseif event == "PLAYER_LOGOUT" then
+    softInteract(false)
   elseif not Q.Get(key) then
     return
   elseif event == "NAME_PLATE_UNIT_ADDED" then
     checkUnit((...))
   elseif event == "UPDATE_MOUSEOVER_UNIT" then
     checkUnit("mouseover")
+  elseif event == "PLAYER_SOFT_INTERACT_CHANGED" then
+    checkUnit("softinteract")
   elseif event == "PLAYER_TARGET_CHANGED" then
     checkUnit("target", true)
   elseif event == "VIGNETTE_MINIMAP_UPDATED" then
@@ -260,4 +291,5 @@ events:SetScript("OnEvent", function(self, event, ...)
   end
 end)
 Q.On(key, function() apply(true) end)
+Q.On("rareScanSoftInteract", function() apply() end)
 events:RegisterEvent("PLAYER_LOGIN")

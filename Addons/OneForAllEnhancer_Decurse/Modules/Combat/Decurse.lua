@@ -1,0 +1,210 @@
+local _, enhancer = ...
+local FLT = enhancer.OneForAll
+local STYLE = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
+if not (FLT and FLT.QoL and FLT.SafeCall and C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor and STYLE
+  and Enum.LuaCurveType) then return end
+local Q = FLT.QoL
+
+-- Decurse: which group member carries a debuff you can remove, and one click to cast the right spell on them.
+-- This client hides aura data from addons in combat, so we never read debuffs ourselves. Blizzard's AuraContainer
+-- widget draws them: we only tell it which dispel types to show, and a colour curve paints them by type.
+local D = {}
+enhancer.Decurse = D
+
+D.TYPES = { "Magic", "Curse", "Poison", "Disease" } -- earlier types get the first mouse buttons and draw on top
+D.COLORS = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Poison = { 0, 0.6, 0 }, Disease = { 0.6, 0.4, 0 } }
+D.BUTTONS = { "1", "2", "3" } -- left, right, middle click
+-- Decursive's defaults: a colour per mouse button, and the colours of a square without a debuff (r, g, b, alpha).
+D.BUTTON_COLORS = { { 0.8, 0, 0 }, { 0.3, 0.3, 0.8 }, { 0.8, 0.5, 0.25 } } -- red, blue, orange
+D.STATES = { normal = { 0, 0.3, 0.1, 0.9 }, absent = { 0.4, 0.4, 0.4, 0.9 }, far = { 0.4, 0.1, 0.4, 0.85 },
+  stealth = { 0.4, 0.6, 0.4, 1 } }
+-- Stealth buffs every rank of them: Prowl, Stealth, Shadowmeld, Lesser Invisibility (pet spell and potion).
+local STEALTH = { 5215, 6783, 9913, 1784, 1785, 1786, 1787, 20580, 58984, 7870, 3680 }
+local CURVE_INDEX = { Magic = 1, Curse = 2, Disease = 3, Poison = 4 } -- the client's numbers for dispel types
+-- Best spell first; every rank's ID that may be the known one, and the types it removes.
+local SPELLS = {
+  { ids = { 4987 }, types = { "Magic", "Poison", "Disease" } }, -- Cleanse
+  { ids = { 1152 }, types = { "Poison", "Disease" } }, -- Purify
+  { ids = { 527, 988 }, types = { "Magic" } }, -- Dispel Magic
+  { ids = { 552 }, types = { "Disease" } }, -- Abolish Disease
+  { ids = { 528 }, types = { "Disease" } }, -- Cure Disease (priest)
+  { ids = { 2870 }, types = { "Disease" } }, -- Cure Disease (shaman)
+  { ids = { 2893 }, types = { "Poison" } }, -- Abolish Poison
+  { ids = { 526 }, types = { "Poison" } }, -- Cure Poison (shaman)
+  { ids = { 8946 }, types = { "Poison" } }, -- Cure Poison (druid)
+  { ids = { 412113 }, types = { "Magic", "Curse" } }, -- Remove Greater Curse (mage rune)
+  { ids = { 475 }, types = { "Curse" } }, -- Remove Lesser Curse
+  { ids = { 2782 }, types = { "Curse" } }, -- Remove Curse
+  { ids = { 19505, 19731, 19734, 19736 }, types = { "Magic" }, pet = true }, -- Devour Magic (felhunter)
+}
+
+D.actions, D.curable = {}, {} -- actions[i] = { button, spell, types, pet }; curable[type] = spell name
+local boxes = {}
+-- step curves: every dispel type index keeps its own colour, no blending between them
+local function stepCurve()
+  local result = C_CurveUtil.CreateColorCurve()
+  result:SetType(Enum.LuaCurveType.Step)
+  return result
+end
+local curve = stepCurve()
+local TEXTURE = { showIcon = false, showWhenHarmful = true, showWhenHelpful = false, showWithoutDispelType = false,
+  style = STYLE.PreserveAsset, customDispelColorCurve = curve }
+-- a stealth buff has no dispel type, so only the base point (index 0) of its curve ever colours it
+local hiddenCurve = stepCurve()
+local STEALTH_TEXTURE = { showIcon = false, showWhenHarmful = false, showWhenHelpful = true,
+  showWithoutDispelType = true, style = STYLE.PreserveAsset, customDispelColorCurve = hiddenCurve }
+
+function D.Secret(value) return issecretvalue and issecretvalue(value) or false end
+
+local function known(id, pet)
+  if IsPlayerSpell and IsPlayerSpell(id) then return true end
+  return IsSpellKnown and IsSpellKnown(id, pet) or false
+end
+local function spellName(id)
+  if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(id) end
+  return GetSpellInfo and (GetSpellInfo(id))
+end
+
+local function filter(box)
+  for _, kind in ipairs(D.TYPES) do
+    box:SetAuraSlotCandidateFilters("OFAE_" .. kind, { includeDispelTypes = D.curable[kind] and { [kind] = true } or {} })
+  end
+  if box.stealth then
+    local ids = {}
+    if Q.Get("decurseStealth") then for _, id in ipairs(STEALTH) do ids[id] = true end end
+    box:SetAuraSlotCandidateFilters("OFAE_Stealth", { includeSpellIDs = ids })
+  end
+end
+
+-- Debuff colours by mouse button (Decursive) or by type; stealth in pale green, faded like an idle square.
+local function paintCurves()
+  local byButton = Q.Get("decurseColorByButton")
+  curve:ClearPoints()
+  curve:AddPoint(0, CreateColor(0, 0, 0, 0))
+  for kind, index in pairs(CURVE_INDEX) do
+    local c = D.COLORS[kind]
+    if byButton then
+      for i, action in ipairs(D.actions) do
+        for _, other in ipairs(action.types) do if other == kind then c = D.BUTTON_COLORS[i] end end
+      end
+    end
+    curve:AddPoint(index, D.curable[kind] and CreateColor(c[1], c[2], c[3], 1) or CreateColor(0, 0, 0, 0))
+  end
+  local s = D.STATES.stealth
+  hiddenCurve:ClearPoints()
+  hiddenCurve:AddPoint(0, CreateColor(s[1], s[2], s[3], s[4] * (Q.Get("decurseFrameAlpha") or 35) / 100 * 0.87))
+end
+
+-- The spells the player knows now: each type its best spell, each spell one mouse button in type order.
+function D.Scan()
+  local curable, actions, pets, ids = {}, {}, {}, {}
+  for _, spell in ipairs(SPELLS) do
+    for _, id in ipairs(spell.ids) do
+      local name = known(id, spell.pet) and spellName(id)
+      if name then
+        pets[name], ids[name] = spell.pet, id
+        for _, kind in ipairs(spell.types) do curable[kind] = curable[kind] or name end
+        break
+      end
+    end
+  end
+  for _, kind in ipairs(D.TYPES) do
+    local name, action = curable[kind], nil
+    for _, other in ipairs(actions) do if other.spell == name then action = other end end
+    if name and not action and #actions < #D.BUTTONS then
+      action = { button = D.BUTTONS[#actions + 1], spell = name, types = {}, pet = pets[name], id = ids[name] }
+      actions[#actions + 1] = action
+    end
+    if action then action.types[#action.types + 1] = kind else curable[kind] = nil end
+  end
+  D.curable, D.actions = curable, actions
+  paintCurves()
+  for _, box in ipairs(boxes) do filter(box) end
+  if D.Layout then D.OutOfCombat(D.Layout) end
+  if D.RefreshHealBot then D.RefreshHealBot() end
+end
+
+-- Draws the removable debuffs of a unit over `parent`, one native slot per type, the first type on top; with
+-- `stealth`, a stealth buff under them. decorate(auraButton) returns the textures the client colours. It runs
+-- inside Blizzard's setup, because the aura buttons are closed to addons once auras turn secret.
+function D.NewAuras(parent, decorate, stealth, unit)
+  local box = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+  box:SetAllPoints(parent)
+  local function slot(key, kind, level, texture)
+    box:AddAuraSlot(key, kind, {
+      sortMethod = 0, sortDirection = 0, candidateFilters = { includeDispelTypes = {} },
+      initializeFrame = function(button)
+        button:EnableMouse(false)
+        button:ClearAllPoints()
+        button:SetAllPoints(box)
+        button:SetFrameLevel(parent:GetFrameLevel() + level)
+        button:ClearDispelTypeTextures()
+        for _, region in ipairs(decorate(button)) do button:AddDispelTypeTexture(region, texture) end
+      end,
+    })
+  end
+  if stealth then slot("OFAE_Stealth", "HELPFUL", 1, STEALTH_TEXTURE) end
+  for index = #D.TYPES, 1, -1 do
+    slot("OFAE_" .. D.TYPES[index], "HARMFUL", #D.TYPES - index + 2, TEXTURE)
+  end
+  box.stealth = stealth
+  boxes[#boxes + 1] = box
+  filter(box)
+  -- bind the unit before the container turns on, so its first update already reads the right unit
+  if unit then box:SetUnit(unit) end
+  box.unit = unit
+  box:SetShown(true)
+  box:SetEnabled(true)
+  return box
+end
+
+-- Unit tokens of the group: the player and party, or the raid sorted by subgroup.
+function D.Units()
+  local units = {}
+  if IsInRaid and IsInRaid() then
+    local order = {}
+    for index = 1, GetNumGroupMembers() do
+      local _, _, group = GetRaidRosterInfo(index)
+      order[#order + 1] = { index = index, group = group or 9 }
+    end
+    table.sort(order, function(a, b)
+      if a.group ~= b.group then return a.group < b.group end
+      return a.index < b.index
+    end)
+    for _, member in ipairs(order) do units[#units + 1] = "raid" .. member.index end
+  else
+    units[1] = "player"
+    for index = 1, GetNumSubgroupMembers and GetNumSubgroupMembers() or 0 do units[#units + 1] = "party" .. index end
+  end
+  return units
+end
+
+-- Secure buttons change only out of combat: runs fn now, or once when combat ends.
+local waiting = {}
+function D.OutOfCombat(fn)
+  if InCombatLockdown() then waiting[fn] = true else fn() end
+end
+
+local events = CreateFrame("Frame")
+for _, event in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "UNIT_PET", "GROUP_ROSTER_UPDATE",
+  "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN" }) do
+  pcall(events.RegisterEvent, events, event)
+end
+events:SetScript("OnEvent", function(_, event, unit)
+  if event == "SPELL_UPDATE_COOLDOWN" then
+    if D.OnCooldown then D.OnCooldown() end
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    local queue = waiting
+    waiting = {}
+    for fn in pairs(queue) do FLT.SafeCall("Decurse", fn) end
+  elseif event == "GROUP_ROSTER_UPDATE" then
+    if D.Layout then D.OutOfCombat(D.Layout) end
+    if D.RefreshHealBot then D.RefreshHealBot() end
+  elseif event ~= "UNIT_PET" or unit == "player" then
+    FLT.SafeCall("Decurse", D.Scan)
+  end
+end)
+
+Q.On("decurseColorByButton", paintCurves)
+Q.On("decurseStealth", function() for _, box in ipairs(boxes) do filter(box) end end)
+D.PaintCurves = paintCurves -- the view also repaints it when the frame opacity changes (one Q.On per key)

@@ -169,7 +169,7 @@ ns.PREVIOUS_OFFSETS = {
     ["feralas-feathermoon"] = { 0, 256, 158.5, 97.5 },
 }
 
--- OneForAll 6.6.0 Map Landmarks coordinates, in route stop order.
+-- OneForAll 6.18.0 Map Landmarks coordinates, in route stop order (Zephras Isle moved from map 2665 to 2521).
 ns.PINS = {
   ["tirisfal-durotar"] = {{1420, 61.8, 59.2}, {1411, 50.8, 13.5}},
   ["gromgol-durotar"] = {{1434, 31.4, 29.9}, {1411, 50.8, 13.5}},
@@ -179,8 +179,8 @@ ns.PINS = {
   ["auberdine-ruttheran"] = {{1439, 33.2, 40.1}, {1438, 54.9, 96.8}},
   ["auberdine-menethil-southshore"] = {{1439, 32.3, 44.1}, {1437, 4.5, 56.6}, {1424, 50.7, 70.5}},
   ["menethil-theramore"] = {{1437, 5.0, 63.4}, {1445, 71.6, 56.4}},
-  ["dalaran-valanaar"] = {{1416, 12.8, 51.2}, {2665, 65.8, 83.8}},
-  ["valanaar-skywatcher"] = {{2665, 57.7, 81.0}, {1412, 34.3, 26.1}},
+  ["dalaran-valanaar"] = {{1416, 12.8, 51.2}, {2521, 65.8, 83.8}},
+  ["valanaar-skywatcher"] = {{2521, 57.7, 81.0}, {1412, 34.3, 26.1}},
   ["powderfuse-steamwheedle"] = {{2548, 80.6, 54.6}, {1446, 68.6, 23.0}},
   ["feralas-feathermoon"] = {{1444, 43.1, 42.8}, {1444, 31.0, 39.5}},
   ["deeprun-portal"] = {{1455, 84.1, 50.1}, {1453, 66.7, 33.2}},

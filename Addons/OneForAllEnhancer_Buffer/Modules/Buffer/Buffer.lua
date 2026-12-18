@@ -34,6 +34,13 @@ local function itemCount(id)
 end
 B.ItemCount = itemCount
 
+function B.BestItem(entry)
+  for index = #entry.items, 1, -1 do
+    local id = entry.items[index]
+    if itemCount(id) > 0 then return id end
+  end
+end
+
 local function playerClass() return select(2, UnitClass("player")) end
 
 -- Saved per character, like OneForAll's own buff list: templates[name][key] = { on, selfOnly, mh, oh, classes, roleOnly, roles }.
@@ -178,7 +185,7 @@ function B.Rank(entry, unit)
   local found = knownRanks(entry)
   if not (found and #found > 0) then return nil end
   local levels = entry.levels
-  local level = UnitLevel(unit)
+  local level = unit and UnitLevel(unit) -- previews have no target level cap
   if not levels or not level or level <= 0 then return found[#found].id end
   for index = #found, 1, -1 do
     local need = levels[found[index].rank]

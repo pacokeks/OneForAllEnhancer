@@ -12,10 +12,13 @@ local band = bit and bit.band
 local stops = enhancer.ControlStops
 
 local data
-local function fresh() return { interrupts = {}, casts = {}, overheal = {}, cc = {}, start = nil, stop = nil } end
+local function fresh() return { interrupts = {}, casts = {}, overheal = {}, cc = {}, kills = {}, start = nil, stop = nil } end
+-- The spell and player of the last group hit on each enemy, so a kill can name its killing blow.
+local lastSpell, lastSource = {}, {}
 function core.ResetLog()
   stops.CancelPending("meter")
   data = { current = fresh(), overall = fresh(), overallSeconds = 0 }
+  lastSpell, lastSource = {}, {}
 end
 core.ResetLog()
 
@@ -34,8 +37,26 @@ local function add(kind, guid, name, amount)
   addTo(data.overall, kind, guid, name, amount)
 end
 
+local MELEE = 6603 -- Auto Attack: swings carry no spell
+local function countKill(segment, guid, name, spell, mob)
+  local entry = segment.kills[guid]
+  if not entry then
+    entry = { name = name, total = 0, spells = {}, mobs = {} }
+    segment.kills[guid] = entry
+  end
+  entry.total = entry.total + 1
+  entry.spells[spell] = (entry.spells[spell] or 0) + 1
+  if mob then entry.mobs[mob] = (entry.mobs[mob] or 0) + 1 end
+end
+local DAMAGE = { SWING_DAMAGE = true, RANGE_DAMAGE = true, SPELL_DAMAGE = true, SPELL_PERIODIC_DAMAGE = true }
+
 -- One combat log event, unpacked: the source must be a player of the own group.
-function core.LogEvent(subevent, sourceGUID, sourceName, sourceFlags, spellID, spellName, amount, overhealing)
+function core.LogEvent(subevent, sourceGUID, sourceName, sourceFlags, spellID, spellName, amount, overhealing,
+    destGUID, destName)
+  if subevent == "UNIT_DIED" and not core.secret(destGUID) and destGUID then
+    lastSpell[destGUID], lastSource[destGUID] = nil, nil
+    return
+  end
   if core.secret(subevent) or core.secret(sourceGUID) or core.secret(sourceName) or core.secret(sourceFlags) then return end
   if not (sourceGUID and sourceName and type(sourceFlags) == "number" and band) then return end
   if band(sourceFlags, GROUP) == 0 or band(sourceFlags, PLAYER) == 0 then return end
@@ -46,7 +67,38 @@ function core.LogEvent(subevent, sourceGUID, sourceName, sourceFlags, spellID, s
   elseif subevent == "SPELL_AURA_APPLIED" then
     if core.secret(spellID) or core.secret(spellName) then return end
     if stops.IsControl(spellID, spellName) then add("cc", sourceGUID, sourceName, 1) end
+  elseif DAMAGE[subevent] then
+    if core.secret(destGUID) or not destGUID then return end
+    local spell = subevent ~= "SWING_DAMAGE" and not core.secret(spellID) and spellID or MELEE
+    lastSpell[destGUID], lastSource[destGUID] = spell, sourceGUID
+  elseif subevent == "PARTY_KILL" then
+    if core.secret(destGUID) or not destGUID then return end
+    local spell = lastSource[destGUID] == sourceGUID and lastSpell[destGUID] or MELEE
+    local mob = not core.secret(destName) and destName or nil
+    countKill(data.current, sourceGUID, sourceName, spell, mob)
+    countKill(data.overall, sourceGUID, sourceName, spell, mob)
+    lastSpell[destGUID], lastSource[destGUID] = nil, nil
   end
+end
+
+-- The killing blows of one player: list of { id, name, icon, total } biggest first, the player's kills, and the
+-- enemies killed as list of { name, total }.
+function core.KillSpells(segment, guid)
+  local entry = (segment == "overall" and data.overall or data.current).kills[guid]
+  if not entry then return {}, nil, {} end
+  local spells, mobs = {}, {}
+  for id, count in pairs(entry.spells) do
+    local name, icon = core.SpellInfo(id)
+    spells[#spells + 1] = { id = id, name = name, icon = icon, total = count }
+  end
+  for name, count in pairs(entry.mobs) do mobs[#mobs + 1] = { name = name, total = count } end
+  local function biggest(a, b)
+    if a.total ~= b.total then return a.total > b.total end
+    return tostring(a.name) < tostring(b.name)
+  end
+  table.sort(spells, biggest)
+  table.sort(mobs, biggest)
+  return spells, entry.total, mobs
 end
 
 -- Only attribute a stop when the event supplies a group member and a unique cast.
@@ -140,6 +192,7 @@ end
 
 function core.FightEnd(now)
   local current = data.current
+  lastSpell, lastSource = {}, {} -- out of combat the enemies are dead or gone; keeps the lists small
   if current.start and not current.stop then
     current.stop = now
     current.finalGaps = missing()
@@ -186,8 +239,8 @@ events:SetScript("OnEvent", function(_, event, unit, cast, spellID, guid)
   elseif event == "PLAYER_REGEN_DISABLED" then core.FightStart(GetTime())
   elseif event == "PLAYER_REGEN_ENABLED" then core.FightEnd(GetTime())
   else
-    local _, subevent, _, sourceGUID, sourceName, sourceFlags, _, _, _, _, _, spellID, spellName, _, amount, overhealing =
-      CombatLogGetCurrentEventInfo()
-    core.LogEvent(subevent, sourceGUID, sourceName, sourceFlags, spellID, spellName, amount, overhealing)
+    local _, subevent, _, sourceGUID, sourceName, sourceFlags, _, destGUID, destName, _, _, spellID, spellName, _, amount,
+      overhealing = CombatLogGetCurrentEventInfo()
+    core.LogEvent(subevent, sourceGUID, sourceName, sourceFlags, spellID, spellName, amount, overhealing, destGUID, destName)
   end
 end)

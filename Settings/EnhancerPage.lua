@@ -25,14 +25,18 @@ function Settings.pages.enhancer(page)
   page:option("buffMinutes", "Show buff duration in minutes", "Shows minutes under your buff icons and adds them to tooltips for buffs lasting at least an hour. Enable buff durations in WoW to see the icon text.", nil,
     "Instead of rounded hours such as \"2 h\" you see the exact minutes. Shorter buffs keep the game's own display.")
   page:option("actionButtonTint", "Colour action buttons by range and mana", "Tints action bar icons red while your target is out of range and blue while you lack the mana.")
+  page:option("quickCinematicSkip", "Skip cinematics with one key", "Space, Escape or Enter ends cinematics and movies at once, without asking first.")
   if withOneForAll then
     page:option("russianContentNames", "Russian game content names", "Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload.")
   end
 
   page:heading("Bags & Loot")
+  page:option("dungeonGroupLoot", "Group Loot in dungeons", "Switch to Group Loot when you enter a dungeon as party leader or become leader inside.")
   page:option("hearthstoneCooldown", "Hearthstone cooldown", "Show the remaining cooldown on the Hearthstone icon in Blizzard bags and Bagnon.")
   page:option("easyItemDestroy", "Easy item destroy", "Skip typing the confirmation text when destroying items. You still confirm with a click.", nil,
     "For valuable items the game asks you to type a word; the Enhancer fills it in. The confirmation window still appears, so one slip destroys nothing.")
+  page:option("autoCollectMail", "Collect mail automatically", "Takes gold and items from all mails when you open the mailbox. Cash-on-delivery mails are left alone.", nil,
+    "Stops when your bags are full or the game reports another error, until you open the mailbox again.")
   if withOneForAll then
     page:option("lootFeedStyling", "Customize Loot Feed text", "Use the selected text style for the Loot Feed.", nil,
     "Changes only how the text looks, not what the Loot Feed shows. The spyglass shows a few sample entries.")
@@ -346,6 +350,7 @@ function Settings.pages.enhancer(page)
   page:option("keepOrTossActiveOnly", "Only active quests", "Only lists quests in your quest log, and shows nothing when none of them need the item.", 16)
 
   page:heading("Combat & Healing")
+  page:option("autoAcceptResurrect", "Accept resurrection automatically", "Accepts resurrections at once, unless the caster is in combat.")
   page:option("healBotLowRank", "Check HealBot spell ranks", "Offers the highest known rank for HealBot click bindings.", nil,
     "After you learn a new rank, you are asked whether to raise your HealBot bindings to it. Nothing changes without your confirmation.")
   page:option("learnedSpellBar", "Offer new spells for the action bar", "Asks to add newly learned abilities to the action bar.", nil,

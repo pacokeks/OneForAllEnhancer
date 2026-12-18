@@ -55,6 +55,10 @@ local function closeTrackers(enabled)
 end
 Q.On("meterKickTracker", closeTrackers)
 
+local function resetTracker()
+  if core.TrackerActive() then enhancer.KickTracker.Reset(); Meter.Refresh() end
+end
+
 function core.MenuPick(win, key)
   local kind, value = key:match("^(%a+):(.+)$")
   if kind == "mode" then win.cfg.mode = value
@@ -67,7 +71,11 @@ function core.MenuPick(win, key)
     return
   elseif key == "reset" then
     if core.Mode(win.cfg).key == "kicktracker" then
-      StaticPopup_Show("OFAENHANCER_KICK_RESET")
+      if Q.Get("meterKickTrackerSkipConfirm") or not (StaticPopupDialogs and StaticPopup_Show) then
+        resetTracker()
+      else
+        StaticPopup_Show("OFAENHANCER_KICK_RESET")
+      end
     else
       Meter.ConfirmReset()
     end
@@ -109,13 +117,11 @@ function Meter.ApplyLook()
   for _, win in pairs(windows) do win:ApplyLook() end
 end
 
--- Asks first: the reset also clears Details, which reads the same server data.
+-- The meter and tracker have independent prompts. Only the meter also clears Details.
 if StaticPopupDialogs then
   StaticPopupDialogs.OFAENHANCER_KICK_RESET = {
     text = FLT.L["Clear all KickTracker counts?"], button1 = YES, button2 = NO,
-    OnAccept = function()
-      if core.TrackerActive() then enhancer.KickTracker.Reset(); Meter.Refresh() end
-    end,
+    OnAccept = resetTracker,
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
   }
   StaticPopupDialogs.OFAENHANCER_METER_RESET = {
@@ -125,7 +131,11 @@ if StaticPopupDialogs then
   }
 end
 function Meter.ConfirmReset()
-  if StaticPopup_Show then StaticPopup_Show("OFAENHANCER_METER_RESET") else Meter.Reset() end
+  if Q.Get("meterSkipConfirm") or not (StaticPopupDialogs and StaticPopup_Show) then
+    Meter.Reset()
+  else
+    StaticPopup_Show("OFAENHANCER_METER_RESET")
+  end
 end
 
 local ticker

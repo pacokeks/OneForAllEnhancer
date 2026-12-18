@@ -23,6 +23,7 @@ function S.UpdateZone()
   S.ResetReading()
   S.ClearDirectory()
   S.Stop()
+  S.ResetPopulation()
 end
 
 local function inHostGroup(r)
@@ -85,6 +86,7 @@ end
 
 local function transfer()
   S.ResetReading(true)
+  S.ResetPopulation(true)
   S.pendingHost, S.target = nil, nil
   local r = S.run
   if not r then return S.Status() end
@@ -161,7 +163,7 @@ end
 
 local frame = CreateFrame("Frame")
 local events = { "CHAT_MSG_ADDON", "CHAT_MSG_GUILD", "CHAT_MSG_CHANNEL", "WHO_LIST_UPDATE", "PLAYER_ENTERING_WORLD",
-  "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED",
+  "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED",
   "PLAYER_SOFT_INTERACT_CHANGED", "PLAYER_SOFT_FRIEND_CHANGED", "PLAYER_SOFT_ENEMY_CHANGED",
   "PLAYER_FOCUS_CHANGED", "GOSSIP_SHOW", "MERCHANT_SHOW", "QUEST_GREETING", "QUEST_DETAIL",
   "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_EMOTE",
@@ -178,6 +180,7 @@ local function configure()
     for _, event in ipairs(events) do frame:RegisterEvent(event) end
     S.UpdateZone()
   end
+  if not S.Enabled() then S.ResetPopulation() end
   S.Stop(conflict() and L["Another layer swap addon is running. Disable it and reload."] or nil)
 end
 
@@ -185,6 +188,13 @@ frame:SetScript("OnEvent", function(_, event, a, b, c, d, _, f, zoneID, index, c
   if event == "PLAYER_LOGIN" then configure() return end
   if not S.Enabled() then return end
   local r = S.run
+  if event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED"
+    or event == "UPDATE_MOUSEOVER_UNIT" or event == "PLAYER_TARGET_CHANGED"
+    or event == "PLAYER_FOCUS_CHANGED" or event == "PLAYER_SOFT_FRIEND_CHANGED"
+    or event == "PLAYER_SOFT_ENEMY_CHANGED" or event == "PLAYER_SOFT_INTERACT_CHANGED"
+    or event == "GROUP_ROSTER_UPDATE" then
+    S.QueueNearby()
+  end
   if event == "CHAT_MSG_ADDON" then
     if not S.secret(a) and a == "LayerSwap" then S.Receive(c, b, d) end
   elseif event == "CHAT_MSG_CHANNEL" then S.Channel(a, b, zoneID, index, channel)

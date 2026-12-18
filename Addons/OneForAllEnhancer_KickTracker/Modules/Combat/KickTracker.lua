@@ -1,13 +1,15 @@
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
+local dispels = enhancer.KickDispels
+enhancer.KickDispels = nil
 local DM = C_DamageMeter
 local TYPE, SESSION = Enum and Enum.DamageMeterType, Enum and Enum.DamageMeterSessionType
-if not (FLT and FLT.QoL and FLT.L and DM and DM.GetCombatSessionFromType and DM.GetCombatSessionSourceFromType
+if not (dispels and FLT and FLT.QoL and FLT.L and DM and DM.GetCombatSessionFromType and DM.GetCombatSessionSourceFromType
   and TYPE and TYPE.Interrupts and TYPE.Dispels and SESSION and SESSION.Overall) then return end
 local Q, L = FLT.QoL, FLT.L
 
 -- KickTracker: counts per group member how often they interrupted a cast (kick), dispelled (dispel) and removed a debuff
--- from a friend (cleanse). This client has no combat log for addons, so the numbers come from Blizzard's damage meter
+-- from a friend (cleanse). Counts always come from Blizzard's damage meter
 -- (C_DamageMeter, as in Details and our DamageMeter): its overall Interrupts and Dispels per player and spell, pets
 -- included. It does not say whom a dispel hit, so spells that only work on friends count as cleanse, all others as dispel.
 local KT = {}
@@ -18,6 +20,7 @@ local CLEANSE = { -- Remove Lesser Curse, Remove Curse, Cleanse, Purify, Cure Po
   [528] = true, [2870] = true, [552] = true, -- Cure Disease (priest, shaman), Abolish Disease
 }
 
+for id in pairs(dispels.totems) do CLEANSE[id] = true end
 function KT.Enabled() return Q.Get("kickTracker") and true or false end
 local function info(text) DEFAULT_CHAT_FRAME:AddMessage("KickTracker: " .. text, 1, 1, 1) end
 local function changed() if KT.Refresh then KT.Refresh() end end
@@ -60,8 +63,26 @@ end
 function KT.Reset()
   stops.CancelPending("tracker")
   startFight()
-  data().counts = {}
+  local saved = data()
+  saved.counts, saved.removals = {}, nil
   changed()
+end
+
+-- Only explicit clicks ask for confirmation. Automatic resets and /kt reset stay direct.
+if StaticPopupDialogs then
+  StaticPopupDialogs.OFAENHANCER_KICK_WINDOW_RESET = {
+    text = L["Clear all KickTracker counts?"], button1 = YES, button2 = NO,
+    OnAccept = function() KT.Reset() end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+  }
+end
+
+function KT.ConfirmReset()
+  if Q.Get("kickTrackerSkipConfirm") or not (StaticPopupDialogs and StaticPopup_Show) then
+    KT.Reset()
+  else
+    StaticPopup_Show("OFAENHANCER_KICK_WINDOW_RESET")
+  end
 end
 
 -- The group: every raid slot, or you and the party; GUIDs of members and their pets lead to the member's GUID.
@@ -153,8 +174,8 @@ local function liveOf(guid)
   local live = {}
   local kicks = DM.GetCombatSessionSourceFromType(SESSION.Current, TYPE.Interrupts, guid)
   if not pending[guid] and kicks and type(kicks.combatSpells) == "table" and #kicks.combatSpells > 0 then live.kick = { kicks.totalAmount } end
-  local dispels = DM.GetCombatSessionSourceFromType(SESSION.Current, TYPE.Dispels, guid)
-  local spells, uses = dispels and dispels.combatSpells, {}
+  local sessionDispels = DM.GetCombatSessionSourceFromType(SESSION.Current, TYPE.Dispels, guid)
+  local spells, uses = sessionDispels and sessionDispels.combatSpells, {}
   for i = 1, type(spells) == "table" and #spells or 0 do
     local spell = spells[i]
     if secret(spell.spellID) then return live end
@@ -228,6 +249,7 @@ end
 
 local function spellName(id)
   if id == 0 then return L["Interrupts"] end
+  id = dispels.totems[id] or id
   if C_Spell and C_Spell.GetSpellInfo then
     local spell = C_Spell.GetSpellInfo(id)
     if type(spell) == "table" and spell.name then return spell.name end
@@ -242,15 +264,16 @@ end
 
 -- The tooltip of the member with this GUID: list of { kind, spell, count } in the order of KT.KINDS, then by count. With detailed, each entry also
 -- has targets = { { name, count } } (whom the spell hit), and the second result lists the interrupted casts:
--- { { mob, spell, count } }.
-function KT.Details(guid, detailed)
+-- { { mob, spell, count } }. The third result holds removals without a matching meter spell.
+function KT.Details(guid, detailed, showEffects)
   local list, casts, order, byKey = {}, {}, {}, {}
   for index, kind in ipairs(KT.KINDS) do order[kind] = index end
-  local counts = data().counts[guid] or {}
+  local saved = data()
+  local counts = saved.counts[guid] or {}
   for key, count in pairs(counts) do
     local kind, id = key:match("^(%a+)\t(%d+)$")
     if order[kind] then
-      local entry = { kind = kind, spell = spellName(tonumber(id)), count = count, targets = {} }
+      local entry = { kind = kind, id = tonumber(id), spell = spellName(tonumber(id)), count = count, targets = {}, effects = {} }
       list[#list + 1], byKey[key] = entry, entry
     end
   end
@@ -259,7 +282,11 @@ function KT.Details(guid, detailed)
     if a.count ~= b.count then return a.count > b.count end
     return a.spell < b.spell
   end)
-  if not detailed then return list, casts end
+  local events = saved.removals and saved.removals[guid]
+  if not detailed then
+    local extra = showEffects and dispels.Attach(events, list, false, spellName) or {}
+    return list, casts, extra
+  end
   for key, count in pairs(counts) do
     local spellKey, unit = key:match("^to\t(%a+\t%d+)\t(.+)$")
     if spellKey and byKey[spellKey] then table.insert(byKey[spellKey].targets, { name = unit, count = count }) end
@@ -271,7 +298,7 @@ function KT.Details(guid, detailed)
     if a.count ~= b.count then return a.count > b.count end
     return a.mob .. a.spell < b.mob .. b.spell
   end)
-  return list, casts
+  return list, casts, dispels.Attach(events, list, true, spellName)
 end
 
 -- An interrupted cast of a visible unit (target, focus, nameplate …): interruptedBy is the interrupter's GUID. Every unit
@@ -314,6 +341,7 @@ end
 -- Resets: at login (which also covers a logout) and on entering a dungeon or raid with another instance ID than the
 -- last one. A /reload or running back into the same dungeon keeps the counts.
 local function enterWorld(isLogin)
+  dispels.Clear()
   KT.UpdateRoster()
   KT.Poll() -- what the meter holds from before belongs to the old counts
   local reset = isLogin and true or false
@@ -336,8 +364,11 @@ local function catchUp(frame)
 end
 
 local events = CreateFrame("Frame")
+if CombatLogGetCurrentEventInfo then events:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
 events:SetScript("OnEvent", function(frame, event, isLogin, ...)
-  if event == "UNIT_SPELLCAST_INTERRUPTED" then KT.OnInterrupted(isLogin, ...)
+  if event == "COMBAT_LOG_EVENT_UNFILTERED" then
+    if KT.Enabled() then dispels.Record(guids, members, data, CombatLogGetCurrentEventInfo()) end
+  elseif event == "UNIT_SPELLCAST_INTERRUPTED" then KT.OnInterrupted(isLogin, ...)
   elseif event == "PLAYER_ENTERING_WORLD" then enterWorld(isLogin)
   elseif event == "PLAYER_REGEN_DISABLED" then
     frame:SetScript("OnUpdate", nil)

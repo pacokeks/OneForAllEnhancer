@@ -56,6 +56,8 @@ function Settings.PageSet(panel, body, content, search)
         description = N"Track /roll results, loot and Need or Greed rolls of your group." },
       { key = "kicks", label = N"KickTracker (Enh.)", icon = "Interface\\Icons\\Ability_Kick",
         description = N"Counts kicks, dispels and removed debuffs of your group." },
+      { key = "decurse", label = N"Decurse (Enh.)", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse",
+        description = N"Shows group members with debuffs you can remove; click to cure." },
       { key = "hunter", label = N"Hunter (Enh.)", icon = "Interface\\Icons\\INV_Weapon_Bow_07",
         description = N"Range indicator and pet skill tooltips for Hunters." },
       { key = "shieldboard", label = N"ShieldBoard (Enh.)", icon = "Interface\\Icons\\Spell_Holy_PowerWordShield",
@@ -81,6 +83,10 @@ function Settings.PageSet(panel, body, content, search)
     for index = #pages, 2, -1 do
       if not Settings.pages[pages[index].key] then table.remove(pages, index) end
     end
+    -- Enhancer stays on top; the other pages follow in alphabetical order of their shown (translated) names
+    local enhancerPage = table.remove(pages, 1)
+    table.sort(pages, function(a, b) return L[a.label]:lower() < L[b.label]:lower() end)
+    table.insert(pages, 1, enhancerPage)
     local extra, active, entries = {}, nil, {}
 
     -- Capture the native index before Panel adds Enhancer rows to global search.

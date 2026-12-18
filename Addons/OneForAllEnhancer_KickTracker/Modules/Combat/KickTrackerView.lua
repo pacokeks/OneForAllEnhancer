@@ -27,18 +27,28 @@ local function classColor(class)
 end
 
 KT.Columns = COLUMNS
+local function showEffect(effect, spell)
+  local source = effect.source
+  local label = source and source ~= spell and (source .. " → " .. effect.name) or effect.name
+  GameTooltip:AddDoubleLine("   → " .. label, effect.count .. "x", 0.6, 0.85, 1, 0.8, 0.9, 1)
+  for _, target in ipairs(effect.targets) do
+    GameTooltip:AddDoubleLine("       " .. target.name, target.count .. "x", 0.75, 0.75, 0.75, 0.75, 0.75, 0.75)
+  end
+end
+
 function KT.ShowTooltip(owner, row)
   if not row.guid then return end
   GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
   GameTooltip:AddLine(row.name, classColor(row.class))
   local kind
-  local list, casts = KT.Details(row.guid, Q.Get("kickTrackerDetailed"))
+  local list, casts, extra = KT.Details(row.guid, Q.Get("kickTrackerDetailed"), Q.Get("kickTrackerShowEffects"))
   for _, detail in ipairs(list) do
     if detail.kind ~= kind then
       kind = detail.kind
       GameTooltip:AddLine(L[LABELS[kind]], 1, 0.82, 0)
     end
     GameTooltip:AddDoubleLine(detail.spell, detail.count .. "x", 1, 1, 1, 1, 1, 1)
+    for _, effect in ipairs(detail.effects) do showEffect(effect, detail.spell) end
     for _, target in ipairs(detail.targets) do -- detailed: whom it hit
       GameTooltip:AddDoubleLine("   → " .. target.name, target.count .. "x", 0.75, 0.75, 0.75, 0.75, 0.75, 0.75)
     end
@@ -49,7 +59,13 @@ function KT.ShowTooltip(owner, row)
       GameTooltip:AddDoubleLine(cast.mob .. ": " .. cast.spell, cast.count .. "x", 1, 1, 1, 1, 1, 1)
     end
   end
-  if not kind and #casts == 0 then GameTooltip:AddLine(L["Nothing yet."], 0.6, 0.6, 0.6) end
+  if extra and #extra > 0 then
+    GameTooltip:AddLine(L["Other removals seen in the combat log"], 1, 0.82, 0)
+    for _, effect in ipairs(extra) do
+      GameTooltip:AddLine(effect.spell, 1, 1, 1)
+      showEffect(effect, effect.spell)
+    end
+  elseif not kind and #casts == 0 then GameTooltip:AddLine(L["Nothing yet."], 0.6, 0.6, 0.6) end
   GameTooltip:Show()
 end
 
@@ -145,7 +161,7 @@ local function create()
   local close = UI.CloseButton(frame, KT.Toggle)
   close:SetPoint("TOPRIGHT", -8, -8)
   reset:SetPoint("RIGHT", close, "LEFT", -4, 0)
-  reset:SetScript("OnClick", KT.Reset)
+  reset:SetScript("OnClick", KT.ConfirmReset)
   reset:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(L["Clear all counts"])

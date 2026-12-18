@@ -50,13 +50,22 @@ local function hideBlizzard()
   end
 end
 
+local COMBAT_LOCK = [[
+  if self:GetParent():GetAttribute("ofaeLockCombatDrag") and SecureCmdOptionParse("[combat] 1") then return false end
+]]
+
 -- A pickup result bypasses Blizzard's global lock. A modified drag keeps Blizzard's own handling.
-local PICKUP = [[
-  if kind or SecureCmdOptionParse("[combat] 1") then return false end
+local PICKUP = COMBAT_LOCK .. [[
+  if kind then return false end
   if IsModifiedClick("PICKUPACTION") then return end
   if self:GetParent():GetAttribute("ofaeLockSpells") then return false end
   return "action", self:GetAttribute("action")
 ]]
+
+local function setSpellLocks(bar)
+  bar:SetAttribute("ofaeLockSpells", P.Option("barsLockSpells") == true)
+  bar:SetAttribute("ofaeLockCombatDrag", P.Option("barsAllowCombatDrag") == false)
+end
 
 local lockPending
 local function applySpellLock()
@@ -64,10 +73,11 @@ local function applySpellLock()
   if InCombatLockdown() then lockPending = true; return end
   lockPending = nil
   for id, bar in pairs(bars) do
-    if type(id) == "number" then bar:SetAttribute("ofaeLockSpells", P.Option("barsLockSpells") == true) end
+    if type(id) == "number" then setSpellLocks(bar) end
   end
 end
 Q.On("barsLockSpells", applySpellLock)
+Q.On("barsAllowCombatDrag", applySpellLock)
 P.onLock = applySpellLock
 
 local function newButton(bar, i)
@@ -76,6 +86,7 @@ local function newButton(bar, i)
   local button = CreateFrame("CheckButton", name, bar, "ActionBarButtonTemplate")
   button:RegisterForDrag("LeftButton")
   SecureHandlerWrapScript(button, "OnDragStart", bar, PICKUP)
+  SecureHandlerWrapScript(button, "OnReceiveDrag", bar, COMBAT_LOCK)
   -- the hotkey text shows the keys of this binding
   local command = data.command[bar.id]
   button.commandName = command and command .. i or ("CLICK " .. name .. ":LeftButton")
@@ -93,7 +104,7 @@ end
 local function newBar(id)
   local bar = CreateFrame("Frame", "OFAEBarsBar" .. id, UIParent, "SecureHandlerStateTemplate")
   bar.id, bar.buttons = id, {}
-  bar:SetAttribute("ofaeLockSpells", P.Option("barsLockSpells") == true)
+  setSpellLocks(bar)
   if id == 1 then
     bar:SetAttribute("_onstate-page", PAGE_SNIPPET)
   end

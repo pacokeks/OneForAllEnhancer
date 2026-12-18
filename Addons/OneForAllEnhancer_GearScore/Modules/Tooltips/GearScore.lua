@@ -48,18 +48,21 @@ function GS.Item(link)
   if score then return score, level, quality end
 end
 
--- Total GearScore and average item level of a unit's equipped gear.
+-- Total GearScore and average item level of a unit's equipped gear; third value true while an item is not cached yet.
 function GS.Unit(unit)
   local hunter = select(2, UnitClass(unit)) == "HUNTER"
-  local total, levels, count = 0, 0, 0
+  local total, levels, count, loading = 0, 0, 0, false
   for slot = 1, 18 do
-    local score, level = GS.Item(GetInventoryItemLink(unit, slot))
+    local link = GetInventoryItemLink(unit, slot)
+    local score, level = GS.Item(link)
     if score then
       total = total + score * (hunter and HUNTER[slot] or 1)
       levels, count = levels + level, count + 1
+    elseif link and not getInfo(link) then
+      loading = true
     end
   end
-  return math.floor(total), count > 0 and math.floor(levels / count) or 0
+  return math.floor(total), count > 0 and math.floor(levels / count) or 0, loading
 end
 
 -- The enchant of an equipped item as its tooltip shows it ("Stamina +4 and Armor +32"): the line the game itself

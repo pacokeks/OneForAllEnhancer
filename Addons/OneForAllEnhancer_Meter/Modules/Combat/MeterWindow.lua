@@ -56,7 +56,7 @@ end
 
 -- The tooltip of a row: the player's spells in this display, or the events before a death.
 local function spellTooltip(win, row, mode)
-  local spells, total = Meter.Spells(mode.key, win.cfg.segment, row.guid, row.creatureID)
+  local spells, total, mobs = Meter.Spells(mode.key, win.cfg.segment, row.guid, row.creatureID)
   for i = 1, math.min(#spells, 12) do
     local s = spells[i]
     local right = Meter.Short(s.total)
@@ -70,6 +70,13 @@ local function spellTooltip(win, row, mode)
     end
   end
   if #spells == 0 then GameTooltip:AddLine(L["No spells recorded."], 0.7, 0.7, 0.7) end
+  if mobs and #mobs > 0 then
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L["Enemies killed"], 1, 0.82, 0)
+    for i = 1, math.min(#mobs, 12) do
+      GameTooltip:AddDoubleLine(mobs[i].name, mobs[i].total .. "x", 1, 1, 1, 1, 1, 1)
+    end
+  end
 end
 
 local function deathTooltip(row)
@@ -97,7 +104,7 @@ local function rowEnter(bar)
   GameTooltip:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 2)
   GameTooltip:AddLine(Meter.DisplayName(row.name), classColor(row.class))
   if mode.kind == "death" then deathTooltip(row)
-  elseif mode.type then spellTooltip(win, row, mode)
+  elseif mode.type or mode.spells then spellTooltip(win, row, mode)
   else GameTooltip:AddDoubleLine(L[mode.label], Meter.RightText(mode, row), 1, 1, 1, 1, 1, 1) end
   GameTooltip:Show()
 end

@@ -52,6 +52,7 @@ end
 local Q = FLT.QoL
 local defaults = {
   layerSwap = true, layerHost = false, layerAccept = true, layerLeave = true,
+  layerNearby = true,
   layerLocked = false, layerPosition = { 0, 0 }, layerBgAlpha = 100,
   playerTooltipTalents = true,
   gatheringSkillRequirements = false,
@@ -73,7 +74,7 @@ local defaults = {
   questObjectGlow = false,
   merchantKnownRecipes = false,
   nearbyRareAlerts = false, nearbyRareAlertsPos = { 0, -160 }, nearbyRareLootFound = {}, nearbyRareHistory = {},
-  rareAlertNpcs = true, rareAlertContainers = true, rareAlertEvents = true, rareScanWorldMap = true,
+  rareAlertNpcs = true, rareAlertContainers = true, rareAlertEvents = true, rareScanWorldMap = true, rareScanSoftInteract = false, rareScanMacro = true,
   rareMapNpcs = true, rareMapContainers = true, rareMapEvents = true, rareMapHidden = {},
   rareAlertSound = true, rareAlertMessages = true, rareAlertButton = true, rareAlertLoot = true,
   bagnonBlizzardStyleSort = false,
@@ -98,8 +99,9 @@ local defaults = {
   pvpFlagAlerts = false, pvpFlagLogin = true, pvpFlagTerritory = true, pvpFlagBadge = true,
   pvpFlagNearby = true, pvpFlagTargeted = true, pvpFlagEnemyFlagged = true, pvpFlagGuard = true, pvpFlagGroup = true,
   pvpFlagQuiet = true, pvpFlagSound = "Master", pvpFlagFlash = true, pvpFlagTaskbar = true, pvpFlagChat = true,
-  gearScoreTooltip = true, gearScoreSlots = true, gearScoreTotal = true, gearScoreEnchants = true,
+  gearScoreTooltip = true, gearScorePlayerTooltip = true, gearScoreSlots = true, gearScoreTotal = true, gearScoreEnchants = true,
   pvpFlagClickTarget = true, pvpFlagPing = "warning", pvpFlagPosition = { 0, -235 },
+  dungeonGroupLoot = true,
   lootFeedTextStyle = "standard",
   lootFeedStyling = true,
   trainerSpellEnhancements = true,
@@ -109,7 +111,12 @@ local defaults = {
   defaultDungeonRoleEnabled = false, defaultDungeonRole = "DAMAGER",
   defaultDungeonRoleLogin = true, defaultDungeonRoleJoin = true, defaultDungeonRoleReload = false,
   groupSearchFilter = false,
-  kickTracker = false, kickTrackerAutoOpen = false, kickTrackerPos = { 0, 0 }, kickTrackerWidth = 230, kickTrackerBgAlpha = 70, kickTrackerDetailed = false, kickTrackerFirstName = false,
+  decurse = false, decurseHealBot = false, decurseHealBotSize = 24, decursePos = { 0, -150 }, decurseSize = 20, decurseInitials = false, decurseFrameAlpha = 35,
+  decurseColorByButton = true, decurseBorder = true, decurseBorderAlpha = 20, decurseStealth = true, decurseCooldown = true,
+  decurseEnhancerFrames = false, decurseEnhancerAlpha = 100, decurseEnhancerBorderOnly = false,
+  decurseEnhancerFillAlpha = 100,
+  decurseGreen = true, decurseGreenAlpha = 35,
+  kickTracker = false, kickTrackerAutoOpen = false, kickTrackerSkipConfirm = true, kickTrackerPos = { 0, 0 }, kickTrackerWidth = 230, kickTrackerBgAlpha = 70, kickTrackerDetailed = false, kickTrackerShowEffects = true, kickTrackerFirstName = false,
   rollTracker = false, rollTrackerAutoOpen = true, rollTrackerPos = { 0, 0 }, rollTrackerSize = { 260, 280 }, rollBgAlpha = 100,
   rollWorld = true, rollPvP = false, rollDungeon = true, rollRaid = true,
   rollIgnoreDouble = false, rollRejectBounds = false, rollPromote69 = false, rollMainOff = false, rollShowNotRolled = true,
@@ -125,6 +132,9 @@ local defaults = {
   infoBarRates = true,
   buffMinutes = false,
   actionButtonTint = false,
+  quickCinematicSkip = false,
+  autoCollectMail = false,
+  autoAcceptResurrect = false,
   enhancerSetupSeen = false,
   enhancedMinimapCollector = true,
   standaloneMinimapButton = true, standaloneMinimapAngle = 225, -- only without OneForAll
@@ -157,13 +167,14 @@ local defaults = {
   bufferSoundEvery = 5, bufferSoundMax = 0,
   meterEnabled = true, meterKickTracker = true, meterFirstName = false, meterClampToScreen = true, meterBgAlpha = 0, meterBgColor = { 0.094, 0.094, 0.094 },
   meterRowFontSize = 14, meterTitleFontSize = 12, meterRowColor = { 1, 1, 1 }, meterTitleColor = { 1, 1, 1 },
+  meterKickTrackerSkipConfirm = false, meterSkipConfirm = false, meterHiddenModes = {},
   meterResetLogout = true, meterResetLogin = false, meterResetReload = false, meterResetDungeon = true,
   meterResetPending = false, meterLastInstanceID = 0,
   -- the user's Details: damage done of the current fight, and beside it of the whole session
   meterWindows = { { id = 1, mode = "damage", segment = "current", w = 161, h = 75 },
     { id = 2, mode = "damage", segment = "overall", w = 168, h = 75, attach = 1, side = "LEFT" } },
   -- Empty default preserves the old barsEnabled choice until an account design is selected.
-  barsEnabled = false, barsSnap = true, barsSnapLive = true, barsSnapDistance = 15, barsLockSpells = false, barsEditMode = true, barsProfiles = {}, barsDefaultDesign = "", barsLegacyDefault = "",
+  barsEnabled = false, barsSnap = true, barsSnapLive = true, barsSnapDistance = 15, barsLockSpells = false, barsAllowCombatDrag = true, barsEditMode = true, barsProfiles = {}, barsDefaultDesign = "", barsLegacyDefault = "",
 }
 for key, value in pairs(defaults) do Q.DEFAULTS[key] = value end
 

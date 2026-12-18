@@ -34,7 +34,9 @@ function core.OpenMenu(win, which, owner)
   local modeKey = core.Mode(cfg).key
   if all or which == "display" then
     header(L["Display"])
-    for _, mode in ipairs(Meter.MODES) do add("mode:" .. mode.key, L[mode.label], modeKey == mode.key) end
+    for _, mode in ipairs(Meter.MODES) do
+      if Meter.Shown(mode.key) then add("mode:" .. mode.key, L[mode.label], modeKey == mode.key) end
+    end
     if core.TrackerActive() then add("mode:kicktracker", L["KickTracker"], modeKey == "kicktracker") end
   end
   if modeKey ~= "kicktracker" and (all or which == "segment") then

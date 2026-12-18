@@ -137,7 +137,7 @@ end
 
 function P.SetOption(key, value)
   char()[key] = value
-  if key == "barsLockSpells" and P.onLock then P.onLock() end
+  if (key == "barsLockSpells" or key == "barsAllowCombatDrag") and P.onLock then P.onLock() end
 end
 
 -- Every setting of one bar in the active profile: saved values over the defaults. A bar without a saved position is

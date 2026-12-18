@@ -6,7 +6,7 @@
 ## Dependencies: OneForAllEnhancer
 ## OptionalDeps: LayerSwap
 ## DefaultState: enabled
-## Version: 1.2.5
+## Version: 1.2.6
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -16,6 +16,7 @@ Modules\Social\LayerDirectory.lua
 Modules\Social\LayerProtocol.lua
 Modules\Social\LayerSearch.lua
 Modules\Social\LayerWho.lua
+Modules\Social\LayerPopulation.lua
 Modules\Social\LayerHost.lua
 Modules\Social\LayerSwap.lua
 Modules\Social\LayerListView.lua

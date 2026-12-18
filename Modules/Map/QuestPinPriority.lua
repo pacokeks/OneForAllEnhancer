@@ -45,7 +45,12 @@ end
 local function addQuestieIcons(rects)
   local loader = rawget(_G, "QuestieLoader")
   local hbd = loader and loader.ImportModule and loader:ImportModule("HBDPins")
-  if hbd and type(hbd.worldmapIconPins) == "table" then
+  -- Questie 12.21+ parents every icon to one shared layer pin and lists them only through this function.
+  if hbd and type(hbd.EnumerateWorldMapIcons) == "function" then
+    for icon, layer in hbd.EnumerateWorldMapIcons() do
+      if not (layer and layer.IsShown) or layer:IsShown() then addQuestieIcon(rects, icon) end
+    end
+  elseif hbd and type(hbd.worldmapIconPins) == "table" then
     for icon, pin in pairs(hbd.worldmapIconPins) do
       if pin:IsShown() then addQuestieIcon(rects, icon) end
     end

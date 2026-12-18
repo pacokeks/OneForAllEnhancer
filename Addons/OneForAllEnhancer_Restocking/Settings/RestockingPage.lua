@@ -34,10 +34,15 @@ end
 
 -- One category row: its icon as on/off switch, the amount box after the text, the item dropdown at the right end.
 -- Returns the function that greys the row out.
-local function categoryRow(page, entry, native)
+local function categoryRow(page, entry, native, index, remove)
   local kind, label = entry[1], entry[2]
   local itemKey, offKey = kind .. "Item", kind .. "Off"
-  local holder = page:row(label, "Minimum in bags. 0 disables this category.", INDENT, entry[3] or
+  local function values(create)
+    if not index then return R.Settings(create) end
+    return R.Settings().extra[kind][index]
+  end
+  local holder = page:row(label, index and N"Target in bags for this item." or N"Minimum in bags. 0 disables this category.", INDENT,
+    index and N"Visit merchants to learn items. This target overrides Automatic for the selected item." or entry[3] or
     N"Automatic uses the highest usable tier and prefers supplies you already carry in that tier. Ammo matches your ranged weapon. Visit merchants to add items to the list.")
   -- the icon stands where a checkbox would; off is saved as <kind>Off and the number stays as it is
   local toggle = CreateFrame("Button", nil, holder)
@@ -73,15 +78,15 @@ local function categoryRow(page, entry, native)
   quantity:SetNumeric(true)
   quantity:SetMaxLetters(5)
   local function showQuantity()
-    quantity:SetText(tostring(R.Settings()[kind] or 0))
+    quantity:SetText(tostring(values()[kind] or 0))
   end
   local function setQuantity(value)
     value = math.max(0, math.min(99999, math.floor(tonumber(value) or 0)))
-    if value ~= (R.Settings()[kind] or 0) then R.Settings(true)[kind] = value end
+    if value ~= (values()[kind] or 0) then values(true)[kind] = value end
     showQuantity()
   end
   local function step(direction) -- arrows and mouse wheel: 1, with Shift 10
-    setQuantity((R.Settings()[kind] or 0) + direction * (IsShiftKeyDown() and 10 or 1))
+    setQuantity((values()[kind] or 0) + direction * (IsShiftKeyDown() and 10 or 1))
   end
   for _, side in ipairs(native and { { "Left", -1 }, { "Right", 1 } } or {}) do
     local arrow = CreateFrame("Button", nil, box)
@@ -100,27 +105,33 @@ local function categoryRow(page, entry, native)
   quantity:SetScript("OnEditFocusLost", function(self) setQuantity(self:GetText()) end)
 
   local dropdown = FLT.SkinBlizz(CreateFrame("DropdownButton", nil, holder, "WowStyle1DropdownTemplate"))
-  dropdown:SetSize(232, 22)
-  dropdown:SetPoint("RIGHT", -10, 0)
+  dropdown:SetSize(index and 202 or 232, 22)
+  dropdown:SetPoint("RIGHT", index and -40 or -10, 0)
   local function showSelection()
     local settings = R.Settings()
-    local selected = settings.items[settings[itemKey]]
-    dropdown:OverrideText(selected and selected.name or L["Automatic"])
+    local selected = settings.items[values()[itemKey]]
+    dropdown:OverrideText(selected and selected.name or (index and L["Select item"] or L["Automatic"]))
   end
   dropdown:SetupMenu(function(_, menu)
     local settings = R.Settings()
-    local function selected(id) return R.Settings()[itemKey] == id end
-    local function choose(id) R.Settings(true)[itemKey] = id; showSelection() end
-    menu:CreateRadio(L["Automatic"], selected, choose)
+    local function selected(id) return values()[itemKey] == id end
+    local function choose(id) values(true)[itemKey] = id; showSelection() end
+    if not index then menu:CreateRadio(L["Automatic"], selected, choose) end
+    local used = {}
+    if index and settings[itemKey] then used[settings[itemKey]] = true end
+    for i, other in ipairs(settings.extra and settings.extra[kind] or {}) do
+      if i ~= index and other[itemKey] then used[other[itemKey]] = true end
+    end
     local choices, level = {}, UnitLevel("player")
     for id, item in pairs(settings.items) do
-      if item.kind == kind and (item.level <= level or id == settings[itemKey]) then choices[#choices + 1] = id end
+      if item.kind == kind and not used[id] and (item.level <= level or selected(id)) then choices[#choices + 1] = id end
     end
     table.sort(choices, function(a, b)
       local left, right = settings.items[a], settings.items[b]
       if left.level ~= right.level then return left.level > right.level end
       return left.name < right.name
     end)
+    if index and #choices == 0 then menu:CreateTitle(L["Visit merchants to learn more items."]) end
     if #choices > 10 then menu:SetScrollMode(220) end
     for _, id in ipairs(choices) do
       local item = settings.items[id]
@@ -132,7 +143,7 @@ local function categoryRow(page, entry, native)
   local titleR, titleG, titleB = holder.title:GetTextColor()
   local function showToggle()
     local settings = R.Settings()
-    local off = (settings[offKey] or not settings.enabled) and true or false
+    local off = (values()[offKey] or not settings.enabled) and true or false
     icon:SetDesaturated(off)
     icon:SetAlpha(off and 0.5 or 1)
     if off then holder.title:SetTextColor(0.5, 0.5, 0.5) else holder.title:SetTextColor(titleR, titleG, titleB) end
@@ -146,11 +157,20 @@ local function categoryRow(page, entry, native)
     for _, t in ipairs(art) do t:SetDesaturated(off) end
   end
   toggle:SetScript("OnClick", function()
-    local settings = R.Settings(true)
+    local settings = values(true)
     settings[offKey] = not settings[offKey] or nil
     showToggle()
   end)
-  page:addRefresher(function() showQuantity(); showSelection(); showToggle() end)
+  local function refresh() showQuantity(); showSelection(); showToggle() end
+  if index then
+    local minus = CreateFrame("Button", nil, holder, "UIPanelButtonTemplate")
+    minus:SetSize(24, 22)
+    minus:SetPoint("RIGHT", -10, 0)
+    minus:SetText("-")
+    minus:SetScript("OnClick", function() quantity:ClearFocus(); remove(kind, index) end)
+    return {holder = holder, refresh = refresh}
+  end
+  page:addRefresher(refresh)
   return showToggle
 end
 
@@ -164,15 +184,73 @@ function Settings.pages.restocking(page)
     function(value)
       R.Settings(true).enabled = value
       for _, show in ipairs(showRows) do show() end
+      if R.Settings().extra then page.refreshLayout() end
     end)
-  for _, entry in ipairs({
+  local categories = {
     {"food", N"Food", nil, "INV_Misc_Food_15"}, {"drink", N"Drinks", nil, "INV_Drink_07"},
     {"ammo", N"Ammo", nil, "INV_Ammo_Arrow_02"},
     {"bandage", N"Bandages", N"Automatic chooses the highest usable bandage the merchant sells.", "INV_Misc_Bandage_15"},
     {"poison", N"Poisons", N"Automatic tops up each usable poison family the merchant sells.", "Trade_BrewPoison"},
     {"reagent", N"Spell reagents", N"Automatic tops up each spell reagent sold for your class and level.", "INV_Misc_Rune_06"},
-  }) do
+  }
+  for _, entry in ipairs(categories) do
     -- a category this class cannot use (ammo, poisons, reagents) is not shown
     if R.ClassUses(entry[1]) then showRows[#showRows + 1] = categoryRow(page, entry, native) end
   end
+  page:checkbox("Keep food and drinks in one stack", "When you already carry at least 85% of the target in food or drinks of the right level, only those items are topped up. A different item of the same level is not bought, so it takes no extra bag slot.", INDENT,
+    function() return R.Settings().keepStacks end,
+    function(value) R.Settings(true).keepStacks = value end)
+
+  local add = page:row(N"Add item", N"Choose a category, then select an item and set its target.", INDENT)
+  local plus = FLT.SkinBlizz(CreateFrame("DropdownButton", nil, add, "WowStyle1DropdownTemplate"))
+  plus:SetSize(60, 22)
+  plus:SetPoint("RIGHT", -10, 0)
+  plus:OverrideText("+")
+  local pool, top = {}, page.y
+  local function remove(kind, index)
+    table.remove(R.Settings().extra[kind], index)
+    page.refreshLayout()
+  end
+  function page.refreshLayout()
+    local extra = R.Settings().extra or {}
+    page.y = top
+    for _, entry in ipairs(categories) do
+      local kind = entry[1]
+      local rows, entries = pool[kind] or {}, extra[kind] or {}
+      pool[kind] = rows
+      for i = 1, math.max(#rows, #entries) do
+        local row = rows[i]
+        if not entries[i] then
+          row.holder:Hide()
+        else
+          if not row then
+            row = categoryRow(page, entry, native, i, remove)
+            rows[i] = row
+            table.remove(page.rows) -- Only the permanent category rows belong in settings search.
+          else
+            row.holder:ClearAllPoints()
+            row.holder:SetPoint("TOPLEFT", 0, page.y)
+            row.holder:SetPoint("TOPRIGHT", 0, page.y)
+            page.y = page.y - 36
+            row.holder:Show()
+          end
+          row.refresh()
+        end
+      end
+    end
+    page:resize(-page.y + 8)
+  end
+  local function append(kind)
+    local settings = R.Settings(true)
+    settings.extra = settings.extra or {}
+    local entries = settings.extra[kind] or {}
+    settings.extra[kind] = entries
+    entries[#entries + 1] = {}
+    page.refreshLayout()
+  end
+  plus:SetupMenu(function(_, menu)
+    for _, entry in ipairs(categories) do
+      if R.ClassUses(entry[1]) then menu:CreateButton(L[entry[2]], append, entry[1]) end
+    end
+  end)
 end

@@ -48,6 +48,8 @@ function Settings.pages.meter(page)
   local finishTracker = page:collapsible(Meter.CanTrack)
   page:option("meterKickTracker", "Integrate KickTracker",
     "Adds KickTracker to the display menu. Both windows share counts and reset together.")
+  page:option("meterKickTrackerSkipConfirm", "Clear integrated KickTracker without confirmation",
+    "Clears shared KickTracker counts immediately from the meter’s KickTracker display.")
   finishTracker()
   local finish = page:collapsible(enabled)
 
@@ -62,6 +64,11 @@ function Settings.pages.meter(page)
   page:slider(opacity, 0, 100, function() return Q.Get("meterBgAlpha") or 0 end,
     function(value) Q.Set("meterBgAlpha", value); Meter.ApplyLook() end, 5)
   colourSwatch(page, N"Background colour", N"Colour of the window background.", "meterBgColor", { 0.094, 0.094, 0.094 })
+  page:heading("Meter displays")
+  for _, mode in ipairs(Meter.MODES) do
+    page:checkbox(mode.label, N"Shows this display in the windows' display menu.", nil,
+      function() return Meter.Shown(mode.key) end, function(value) Meter.SetShown(mode.key, value) end)
+  end
   page:heading("Meter text")
   local rowSize = page:row("Player font size", "Text size of the names and numbers in each row.")
   page:slider(rowSize, 8, 24, function() return Q.Get("meterRowFontSize") or 14 end,
@@ -75,6 +82,8 @@ function Settings.pages.meter(page)
   button(windows, "Add window", 110, function() Meter.AddWindow() end)
 
   page:heading("Meter resets")
+  page:option("meterSkipConfirm", "Reset meter without confirmation",
+    "Resets all meter data immediately, including Details.")
   page:option("meterResetLogout", "Reset on logout", "Clears all meter data when you log out.")
   page:option("meterResetLogin", "Reset on login", "Clears all meter data when you log in.")
   page:option("meterResetReload", "Reset on reload", "Clears all meter data after a /reload.")

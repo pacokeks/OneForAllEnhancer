@@ -9,7 +9,7 @@
 # OneForAllEnhancerRollTracker belongs to OneForAllEnhancer_RollTracker; it stays here so saved rolls survive the move.
 ## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker, OneForAllEnhancerDB
 ## DefaultState: enabled
-## Version: 1.2.5
+## Version: 1.2.6
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -33,6 +33,7 @@ Modules\NPCs\MobGlowView.lua
 Modules\NPCs\MobGlow.lua
 Modules\Social\BuffThanks.lua
 Modules\Bags\LootFeedStyle.lua
+Modules\Bags\DungeonLoot.lua
 Modules\Tooltips\TooltipMouse.lua
 Modules\Map\QuestPinPriority.lua
 Modules\Merchant\WishlistOverview.lua
@@ -61,11 +62,13 @@ Modules\Map\Dungeon.lua
 Modules\Merchant\Wishlist.lua
 Modules\Merchant\SetArrows.lua
 Modules\Bags\EasyItemDestroy.lua
+Modules\Bags\MailCollect.lua
 Modules\Bags\HearthstoneCooldownView.lua
 Modules\Bags\HearthstoneCooldown.lua
 Modules\Combat\ControlStops.lua
 Modules\Combat\HealBotRanks.lua
 Modules\Combat\LearnedSpellBar.lua
+Modules\Combat\AutoResurrect.lua
 Data\CastTickSpells.lua
 Modules\Combat\CastTicks.lua
 Modules\Combat\CraftCastTimeView.lua
@@ -75,6 +78,7 @@ Modules\Interface\BuffMinutes.lua
 Modules\Interface\Macros.lua
 Modules\Interface\WindowOpacity.lua
 Modules\Interface\ActionButtonTint.lua
+Modules\Interface\QuickCinematicSkip.lua
 Modules\Map\DungeonTimes.lua
 Modules\Map\DungeonTimesView.lua
 Modules\Interface\Setup.lua

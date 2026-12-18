@@ -44,6 +44,28 @@ local function showRebuffTime(field, entry)
   field:SetText(time ~= nil and tostring(time) or "")
 end
 
+local function showTooltip(owner)
+  local entry = owner.entry
+  if dragging or not entry then return end
+  GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
+  if entry.items then
+    GameTooltip:SetItemByID(B.BestItem(entry) or entry.items[1])
+  else
+    GameTooltip:SetSpellByID(B.Rank(entry) or entry[1])
+  end
+  GameTooltip:Show()
+end
+
+local function hideTooltip(owner)
+  if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+end
+
+local function attachTooltip(owner)
+  owner:SetScript("OnEnter", showTooltip)
+  owner:SetScript("OnLeave", hideTooltip)
+  owner:SetScript("OnHide", hideTooltip)
+end
+
 -- Right side: a header, then the target checkboxes of the selected buff.
 local function makeDetail()
   detail = CreateFrame("Frame", nil, frame)
@@ -55,6 +77,11 @@ local function makeDetail()
   detail.name = FLT.NewFS(detail, nil, "OVERLAY", "GameFontNormal")
   detail.name:SetPoint("LEFT", detail.icon, "RIGHT", 8, 0); detail.name:SetPoint("RIGHT", -8, 0)
   detail.name:SetJustifyH("LEFT")
+  detail.header = CreateFrame("Frame", nil, detail)
+  detail.header:SetPoint("TOPLEFT", detail.icon, "TOPLEFT")
+  detail.header:SetPoint("BOTTOMRIGHT", detail, "TOPRIGHT", -8, -42)
+  detail.header:EnableMouse(true)
+  attachTooltip(detail.header)
   detail.head = FLT.NewFS(detail, nil, "OVERLAY", "GameFontDisableSmall")
   detail.head:SetPoint("TOPLEFT", 12, -52); detail.head:SetText(L["Who gets it"])
   detail.hint = FLT.NewFS(detail, nil, "OVERLAY", "GameFontDisableSmall")
@@ -139,6 +166,7 @@ local function makeDetail()
 end
 
 local function refreshDetail()
+  detail.header.entry = selected
   local field = detail.rebuffTime
   if editing and editing ~= selected then field:ClearFocus() end
   detail.timer:SetShown(selected and B.CanSetRebuffTime(selected) or false)
@@ -199,6 +227,7 @@ end
 local function startDrag(row)
   if row.assigned then return end
   dragging = row
+  hideTooltip(row)
   row:SetAlpha(0.5)
   frame.marker:Show()
   frame:SetScript("OnUpdate", function()
@@ -238,6 +267,7 @@ local function makeRow(index)
   row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
   row:SetScript("OnClick", function() selected = row.entry; B.RefreshList() end)
   row:RegisterForDrag("LeftButton")
+  attachTooltip(row)
   row:SetScript("OnDragStart", startDrag)
   row:SetScript("OnDragStop", stopDrag)
   rows[index] = row

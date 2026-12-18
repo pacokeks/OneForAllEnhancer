@@ -164,14 +164,14 @@ local function bagItems(level, cache, wanted, ammo)
   return bags, false
 end
 
-local function choices(stock, kind, selected, ammo)
+local function choices(stock, kind, selected, ammo, targets, baseEnabled)
   local rows, byFamily = {}, {}
   for _, row in ipairs(stock) do
     local item = row.item
     if item.kind == kind then
-      if selected then
-        if row.id == selected then return {row} end
-      elseif kind ~= "ammo" or item.subclass == ammo then
+      if targets[row.id] or (baseEnabled and row.id == selected) then
+        rows[#rows + 1] = row
+      elseif baseEnabled and not selected and (kind ~= "ammo" or item.subclass == ammo) then
         local family = item.family or kind
         local index = byFamily[family] or #rows + 1
         local best = rows[index]
@@ -195,6 +195,13 @@ local function heldCount(row, bags, selected)
     end
   end
   return total
+end
+
+-- "Keep food and drinks in one stack": nearly full (85 % of the target) on food or drink of this tier, a top-up only buys an item you
+-- already carry, never a second kind that would take another bag slot.
+local function newStackOnly(settings, kind, selected, row, total, target)
+  return settings.keepStacks and not selected and (kind == "food" or kind == "drink")
+    and total * 100 >= target * 85 and itemCount(row.id) == 0
 end
 
 local function buy(row, shortfall)
@@ -252,15 +259,24 @@ function R.Open(paused, ready)
       local _, _, _, _, _, class, subclass = instant(ranged)
       if class == 2 then ammo = ammoType[subclass] end
     end
+    -- Reserve explicit items even when paused so Automatic cannot refill them.
+    local targets = {}
+    for kind, entries in pairs(settings.extra or {}) do
+      for _, entry in ipairs(entries) do
+        local id = entry[kind .. "Item"]
+        if id then targets[id] = entry[kind .. "Off"] and 0 or entry[kind] or 0 end
+      end
+    end
     for _, row in ipairs(stock) do
       local kind = row.item.kind
-      if kind ~= "reagent" and (settings[kind] or 0) > 0 and not settings[kind .. "Off"] and not settings[kind .. "Item"]
+      if not targets[row.id] and kind ~= "reagent" and (settings[kind] or 0) > 0 and not settings[kind .. "Off"] and not settings[kind .. "Item"]
         and (kind ~= "ammo" or row.item.subclass == ammo) then
         wanted[kind] = true
       end
     end
     if next(wanted) then
       bags, waiting = bagItems(level, cache, wanted, ammo)
+      for id in pairs(targets) do bags[id] = nil end
       if waiting then
         if GetTime() < deadline then C_Timer.After(0.25, step) end
         return
@@ -268,12 +284,16 @@ function R.Open(paused, ready)
     end
 
     for _, kind in ipairs(categories) do
-      local target, selected = settings[kind] or 0, settings[kind .. "Item"]
-      if target > 0 and not settings[kind .. "Off"] then -- switched off by its icon on the Restock page
-        for _, row in ipairs(choices(stock, kind, selected, ammo)) do
+      local base, item = settings[kind] or 0, settings[kind .. "Item"]
+      local baseEnabled = base > 0 and not settings[kind .. "Off"]
+      if baseEnabled or (settings.extra and settings.extra[kind]) then
+        for _, row in ipairs(choices(stock, kind, item, ammo, targets, baseEnabled)) do
+          local target = targets[row.id] or base
+          local selected = targets[row.id] and row.id or item
           local total = heldCount(row, bags, selected)
           -- Keep skipped offers in the ranking so a lower tier cannot replace them.
-          if total and total < target and not skipped[row.index] then
+          if total and total < target and not skipped[row.index]
+            and not newStackOnly(settings, kind, selected, row, total, target) then
             local before = itemCount(row.id)
             local bought = buy(row, target - total)
             if bought then

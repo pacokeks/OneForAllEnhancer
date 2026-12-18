@@ -33,6 +33,7 @@ local MODES = {
   { key = "taken", label = N"Damage Taken", type = TYPE.DamageTaken, kind = "rate" },
   { key = "enemy", label = N"Enemy Damage Taken", type = TYPE.EnemyDamageTaken, kind = "rate" },
   { key = "deaths", label = N"Deaths", type = TYPE.Deaths, kind = "death" },
+  { key = "kills", label = N"Kills", log = "kills", kind = "count", spells = true },
 }
 Meter.MODES = {}
 Meter.MODE = {}
@@ -46,9 +47,28 @@ function core.TrackerActive()
   return Q.Get("meterKickTracker") and Meter.CanTrack()
 end
 
+-- A display switched off in the settings leaves the display menu; windows showing it move to the first one left.
+function Meter.Shown(key)
+  local hidden = Q.Get("meterHiddenModes")
+  return not (type(hidden) == "table" and hidden[key])
+end
+
+function Meter.SetShown(key, shown)
+  local hidden = {}
+  for k, v in pairs(Q.Get("meterHiddenModes") or {}) do hidden[k] = v end
+  hidden[key] = not shown or nil
+  Q.Set("meterHiddenModes", hidden)
+  if core.Refresh then core.Refresh() end
+end
+
 function core.Mode(cfg)
   if cfg.mode == tracker.key and core.TrackerActive() then return tracker end
-  return Meter.MODE[cfg.mode] or Meter.MODES[1]
+  local mode = Meter.MODE[cfg.mode]
+  if mode and Meter.Shown(mode.key) then return mode end
+  for _, other in ipairs(Meter.MODES) do
+    if Meter.Shown(other.key) then return other end
+  end
+  return Meter.MODES[1]
 end
 for _, mode in ipairs(MODES) do
   if mode.type or mode.log then
@@ -181,6 +201,10 @@ end
 -- The spells one player used in this mode, biggest first: list of { id, name, icon, total }, and the player's total.
 function Meter.Spells(modeKey, segment, guid, creatureID)
   local mode = Meter.MODE[modeKey]
+  if mode and mode.log == "kills" then
+    if secret(guid) then return {}, nil, {} end
+    return core.KillSpells(segment, guid)
+  end
   if not (mode and mode.type and DM and DM.GetCombatSessionSourceFromType) then return {}, nil end
   if secret(guid) then return {}, nil end -- in combat; the API rejects a secret GUID from addon code
   local data = DM.GetCombatSessionSourceFromType(session(segment), mode.type, guid, creatureID)

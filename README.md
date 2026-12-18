@@ -10,7 +10,7 @@ With OneForAll, options are under **Quality of Life → Enhancer** (`/ofae`). La
 
 ### New in 1.2.0
 
-- **Optional sub-addons**: 14 feature packs ship as separate folders (Bagnon, Buffer, Hunter, KickTracker, LayerSwap, Meter, PvPFlagAlerts, RareAlerts, Restocking, RollTracker, ShieldBoard, Skins, Transport, WillToSurvive). Disable any of them in the AddOns list to skip its code and hide its settings.
+- **Optional sub-addons**: 17 feature packs ship as separate folders (Bagnon, Bars, Buffer, Decurse, GearScore, Hunter, KickTracker, LayerSwap, Meter, PvPFlagAlerts, RareAlerts, Restocking, RollTracker, ShieldBoard, Skins, Transport, WillToSurvive). Disable any of them in the AddOns list to skip its code and hide its settings.
 - **Damage Meter** compares current and overall damage, DPS, healing, HPS, absorbs, overheal, interrupts, dispels, crowd control, damage taken and deaths. Windows snap together into groups and can be resized and locked. You choose the fonts, colours and background opacity, and resets can run automatically.
 - **Layer Swap** (`/layer`) shows the layers in your zone and swaps you to another one with the help of other LayerSwap users, even in combat and without hourly limits. You can target a layer, ask your guild or host for others (opt-in).
 - **Roll Tracker** (`/rt`) lists group rolls sorted, with class colours and guild ranks. It can announce rounds, run countdowns, remind missing players and announce winners or ties, and it can also do raid rolls. **Loot Rolls** shows Need/Greed winners with an optional, filterable loot history.

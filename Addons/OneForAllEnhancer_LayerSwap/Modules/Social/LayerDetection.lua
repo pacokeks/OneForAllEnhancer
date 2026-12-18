@@ -26,7 +26,8 @@ end
 
 local previous, expires
 function S.ResetReading(transfer)
-  previous = transfer and S.current or nil
+  previous = transfer and (S.current or previous) or nil
+  if not transfer then S.swaps = 0 end
   expires = GetTime() + 6
   S.current = nil
 end
@@ -47,6 +48,7 @@ function S.Observe(unit, guid)
   end
   local id = server .. "-" .. uid
   if previous == id and GetTime() < expires then return end
+  if previous and S.Key(previous) ~= server then S.swaps = S.swaps + 1 end
   -- Forever keeps the local reading until a zone change or shard transfer.
   S.current = id
   S.Remember(id, true)
