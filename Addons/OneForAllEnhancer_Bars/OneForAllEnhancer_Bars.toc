@@ -7,7 +7,7 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.2.6
+## Version: 1.2.7
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -21,5 +21,6 @@ Modules\Interface\BarsDisplay.lua
 Modules\Interface\BarsStatus.lua
 Modules\Interface\BarsElements.lua
 Modules\Interface\BarsUnlock.lua
+Modules\Interface\BarsKeybind.lua
 Settings\BarsPage.lua
 Settings\BarsWindow.lua

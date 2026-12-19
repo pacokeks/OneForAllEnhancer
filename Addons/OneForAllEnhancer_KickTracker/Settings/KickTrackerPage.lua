@@ -15,15 +15,18 @@ function Settings.pages.kicks(page)
   local finish = page:collapsible(function() return Q.Get("kickTracker") end)
   page:option("kickTrackerAutoOpen", "Open on login and reload", "Automatically opens the KickTracker window after login or /reload.")
   page:macro("KickTracker", "/kt", "Ability_Kick")
-  page:checkbox("Detailed tooltip", "Hovering a name also shows which mobs or players each spell hit, which casts were interrupted and how often. Interrupted casts are seen only on units you can see (target, focus, nameplates).",
-    nil, function() return Q.Get("kickTrackerDetailed") end, function(value) Q.Set("kickTrackerDetailed", value) end)
+  page:checkbox("Detailed tooltip", "Shows targets and interrupted casts when you hover a name.",
+    nil, function() return Q.Get("kickTrackerDetailed") end, function(value) Q.Set("kickTrackerDetailed", value) end,
+    "Hovering a name also shows which mobs or players each spell hit, which casts were interrupted and how often. Interrupted casts are seen only on units you can see (target, focus, nameplates).")
   page:option("kickTrackerShowEffects", "Show removed effects in the normal tooltip",
+    "Lists what each spell, pet or totem removed.", nil,
     "Shows the effects removed by each spell, pet or totem when the combat log provides them. The detailed tooltip always includes effects and targets.")
   page:checkbox("Show first names only", "Shows \"Anna\" instead of \"Anna Smith\".",
     nil, function() return Q.Get("kickTrackerFirstName") end, function(value) Q.Set("kickTrackerFirstName", value); KT.Refresh() end)
   page:option("kickTrackerSkipConfirm", "Clear KickTracker without confirmation",
     "Clears counts immediately in the separate KickTracker window and its settings.")
-  local window = page:row("KickTracker window", "Counts are cleared at login and in a new dungeon; a /reload keeps them. Type /kt help for all commands.")
+  local window = page:row("KickTracker window", "Cleared at login and in a new dungeon.", nil,
+    "Counts are cleared at login and in a new dungeon; a /reload keeps them. Type /kt help for all commands.")
   local reset = UI.GoldButton(window, L["Clear all counts"], 140, 22, nil, 11)
   reset:SetPoint("RIGHT", -10, 0)
   reset:SetScript("OnClick", KT.ConfirmReset)

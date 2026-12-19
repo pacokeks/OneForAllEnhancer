@@ -7,9 +7,9 @@
 ## OptionalDeps: OneForAll, Auctionator, HealBot, QuestieDB
 ## SavedVariablesPerCharacter: OneForAllEnhancerChatHistory, OneForAllEnhancerCharDB
 # OneForAllEnhancerRollTracker belongs to OneForAllEnhancer_RollTracker; it stays here so saved rolls survive the move.
-## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker, OneForAllEnhancerDB
+## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker, OneForAllEnhancerDB, OneForAllEnhancerFishing
 ## DefaultState: enabled
-## Version: 1.2.6
+## Version: 1.2.7
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -76,6 +76,8 @@ Modules\Combat\CraftCastTime.lua
 Modules\Interface\InfoBarRates.lua
 Modules\Interface\BuffMinutes.lua
 Modules\Interface\Macros.lua
+Modules\Interface\WeaponSwap.lua
+Modules\Interface\WeaponSwapView.lua
 Modules\Interface\WindowOpacity.lua
 Modules\Interface\ActionButtonTint.lua
 Modules\Interface\QuickCinematicSkip.lua

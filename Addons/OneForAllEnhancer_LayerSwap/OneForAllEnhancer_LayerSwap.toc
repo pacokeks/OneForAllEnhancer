@@ -6,7 +6,7 @@
 ## Dependencies: OneForAllEnhancer
 ## OptionalDeps: LayerSwap
 ## DefaultState: enabled
-## Version: 1.2.6
+## Version: 1.2.7
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 

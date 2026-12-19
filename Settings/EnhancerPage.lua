@@ -251,6 +251,7 @@ function Settings.pages.enhancer(page)
     page:option("flightRemindToast", "Flight master reminder on screen", "Also shows OneForAll's flight master reminder as a short warning in the middle of the screen, with a sound.", nil,
     "Needs OneForAll's \"Flight master reminder\" (Quality of Life page).")
     page:option("announceFlights", "Announce flights in party chat", "Posts your destination, flight time and arrival time in party chat when you take a flight.")
+    page:option("flightMasterTimes", "Flight times at the flight master", "Shows how long the flight takes in the tooltip of each destination on the flight master's map, also on the large flight map.")
 
     page:heading("Minimap Buttons")
     page:option("enhancedMinimapCollector", "Enhanced minimap collector", "Use the Enhancer's collector with button sizing, exclusions, and drag ordering. Requires a UI reload.", nil,
@@ -362,4 +363,21 @@ function Settings.pages.enhancer(page)
   page:option("craftCastTime", "Show crafting time", "Shows the time left for the current item on the cast bar. For batches, also shows the estimated total unless OneForAll already displays it above the bar.")
   page:option("hearthstoneCastTime", "Show Hearthstone cast time", "Shows the time left on the player cast bar while using your Hearthstone.")
   page:option("spellCastTime", "Show spell cast time", "Shows the time left for spells and channels on the player cast bar. Crafting and Hearthstone have separate switches.")
+
+  if enhancer.WeaponSwapEditor then
+    page:heading("Weapon Swap")
+    page:option("weaponSwap", "Weapon swap macros", "Keeps every macro with a line #set1 to #set5 equipping that set's weapons. Swaps work in combat; the macro text updates after combat.", nil,
+      "The first time, set 1 is what you wear and set 2 the other style from your bags. Your other macro lines are kept.")
+    page:option("weaponSwapAutoUpdate", "Update when I equip a new weapon", "A new weapon replaces the one of the same kind in your sets (sword for sword, shield for shield) if it is at least as good.", 16)
+    -- last on the page: its height changes with the number of sets, so page.y follows it and the page is resized
+    local top = page.y - 4
+    local editor, refresh = enhancer.WeaponSwapEditor(page.rowParent, function(height)
+      page.y = top - height - 4
+      if page.refreshLayout then page.refreshLayout() else page:resize(-page.y + 8) end
+    end)
+    editor:SetPoint("TOPLEFT", 0, top)
+    editor:SetPoint("TOPRIGHT", 0, top)
+    page:addRefresher(refresh)
+    refresh()
+  end
 end

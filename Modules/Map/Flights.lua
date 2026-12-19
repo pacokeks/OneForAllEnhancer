@@ -103,3 +103,45 @@ end
 if hooksecurefunc and FLT.Msg and RaidWarningFrame then
   hooksecurefunc(FLT, "Msg", function(text) FLT.SafeCall("OneForAllEnhancer.Flights", remindToast, text) end)
 end
+
+-- Flight times at the flight master: OneForAll's estimate (FLT.FlightTimeTo: measured, path data or "about") in the
+-- tooltip of reachable destinations. OneForAll itself hooks only the classic TaxiFrame, so the world-map style
+-- FlightMapFrame (load on demand) is ours; the TaxiFrame too while OneForAll's own "Flight times" is off.
+local LINE, ABOUT = "Flight time: %s", "Flight time: about %s" -- OneForAll's own texts
+local function addTime(slot)
+  if not (FLT.QoL and FLT.QoL.Get("flightMasterTimes") and FLT.FlightTimeTo and GameTooltip) then return end
+  local t, about = FLT.FlightTimeTo(slot)
+  if not t then return end
+  GameTooltip:AddLine(FLT.L[about and ABOUT or LINE]:format(fmtTime(t)), 1, 0.82, 0)
+  GameTooltip:Show()
+end
+local function onPin(pin)
+  local info = pin and pin.taxiNodeData
+  local reachable = Enum and Enum.FlightPathState and Enum.FlightPathState.Reachable or 1
+  if info and info.state == reachable and not pin.isMapLayerTransition then addTime(info.slotIndex) end
+end
+local function onButton(button)
+  if FLT.QoL and FLT.QoL.Get("flightTimes") then return end -- OneForAll adds the line itself
+  local slot = button and button.GetID and button:GetID()
+  if slot and TaxiNodeGetType and TaxiNodeGetType(slot) == "REACHABLE" then addTime(slot) end
+end
+local pinHooked
+-- pins copy the mixin's OnMouseEnter when they are made, so hook before Blizzard_FlightMap builds any
+local function hookPins()
+  if pinHooked or not (hooksecurefunc and type(FlightMap_FlightPointPinMixin) == "table") then return end
+  pinHooked = true
+  hooksecurefunc(FlightMap_FlightPointPinMixin, "OnMouseEnter", function(pin) FLT.SafeCall("OneForAllEnhancer.Flights", onPin, pin) end)
+end
+if hooksecurefunc and type(TaxiNodeOnButtonEnter) == "function" then
+  hooksecurefunc("TaxiNodeOnButtonEnter", function(b) FLT.SafeCall("OneForAllEnhancer.Flights", onButton, b) end)
+end
+hookPins()
+if not pinHooked then
+  local loader = CreateFrame("Frame")
+  loader:RegisterEvent("ADDON_LOADED")
+  loader:SetScript("OnEvent", function(self, _, name)
+    if name ~= "Blizzard_FlightMap" then return end
+    hookPins()
+    self:UnregisterAllEvents()
+  end)
+end

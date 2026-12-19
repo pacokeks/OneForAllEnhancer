@@ -22,7 +22,11 @@ local function create()
   title:SetPoint("TOPLEFT", 18, -17)
   local unlock = UI.GoldButton(frame, L["Unlock"], 136, 24, nil, 12)
   unlock:SetPoint("TOPRIGHT", -48, -12)
-  title:SetPoint("TOPRIGHT", unlock, "TOPLEFT", -12, -5)
+  local keybind = UI.GoldButton(frame, L["Bind keys"], 136, 24, nil, 12)
+  keybind:SetPoint("RIGHT", unlock, "LEFT", -6, 0)
+  keybind:SetScript("OnClick", function() Bars.SetKeybinding(not Bars.IsKeybinding()) end)
+  if not Bars.SetKeybinding then keybind:Hide() end
+  title:SetPoint("TOPRIGHT", keybind, "TOPLEFT", -12, -5)
   title:SetWordWrap(false)
   title:SetJustifyH("LEFT")
   unlock:SetScript("OnClick", function() Bars.SetUnlocked(not Bars.IsUnlocked()) end)
@@ -47,11 +51,14 @@ local function create()
   local function refresh()
     if not P.Enabled() and selected ~= "general" and selected ~= "profiles" then return choose("profiles") end
     unlock:SetEnabled(P.Enabled() and Bars.IsActive())
-    local unlocked = Bars.IsUnlocked()
+    keybind:SetEnabled(P.Enabled() and Bars.IsActive())
+    local binding = Bars.IsKeybinding and Bars.IsKeybinding()
+    keybind:SetText(binding and L["Stop binding"] or L["Bind keys"])
+    local unlocked = Bars.IsUnlocked() or binding
     -- A mover click keeps the full window open until the bars lock again.
     if not unlocked then expanded = false end
     title:SetText(L["Action bars"] .. "  /  " .. P.Active() .. (P.HasEdits() and " *" or ""))
-    unlock:SetText(unlocked and L["Lock"] or L["Unlock"])
+    unlock:SetText(Bars.IsUnlocked() and L["Lock"] or L["Unlock"])
     local compact = unlocked and not expanded
     frame:SetHeight(compact and 52 or 480)
     if compact then body:Hide(); return end

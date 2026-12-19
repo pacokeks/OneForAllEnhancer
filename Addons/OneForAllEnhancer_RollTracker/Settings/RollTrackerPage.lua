@@ -16,8 +16,8 @@ local function sliderRow(page, label, description, key, lo, hi, step)
 end
 
 -- An edit box at the right end of a row; saved when it loses focus or Enter is pressed.
-local function textRow(page, label, description, key, width)
-  local holder = page:row(label, description)
+local function textRow(page, label, description, key, width, tip)
+  local holder = page:row(label, description, nil, tip)
   local box = FLT.SkinBlizz(CreateFrame("EditBox", nil, holder, "InputBoxTemplate"))
   box:SetSize(width, 20)
   box:SetPoint("RIGHT", -10, 0)
@@ -113,8 +113,8 @@ function Settings.pages.rolls(page)
   option(page, "rollLootIcons", N"Show item icons")
   sliderRow(page, N"Loot entries to keep", N"When the list is full, the oldest entry is removed.", "rollLootMax", 50, 5000, 50)
   textRow(page, N"Always track these item IDs", N"Separate item IDs with commas.", "rollLootWhitelist", 160)
-  textRow(page, N"CSV format", N"Placeholders: %name% %class% %dd% %mm% %yy% %HH% %MM% %SS% %iname% %iid% %icount% %ilevel% %irarity% %itype%",
-    "rollLootCSV", 240)
+  textRow(page, N"CSV format", N"One line per loot entry. Hover for the placeholders.", "rollLootCSV", 240,
+    N"Placeholders: %name% %class% %dd% %mm% %yy% %HH% %MM% %SS% %iname% %iid% %icount% %ilevel% %irarity% %itype%")
 
   page:heading("Track these qualities")
   for quality = 0, 6 do

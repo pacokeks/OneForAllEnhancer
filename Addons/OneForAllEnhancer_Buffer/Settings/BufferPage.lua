@@ -68,6 +68,7 @@ function Settings.pages.buffer(page)
   page:option("bufferSleepMounted", "Sleep while mounted", "No buffs and no reminder while you ride, and the mouse wheel zooms as usual.")
   page:option("bufferTarget", "Buff your target first", "A friendly player you target is buffed before your group.")
   page:option("bufferGroupOnly", "Buff group only", "Players outside your group are not buffed, even when you target them.")
+  page:option("bufferSaveReagents", "Save reagents", "Party buffs with a reagent only when two or more need them.")
   local rebuff = page:row("Rebuff time", "Seconds left on a buff before it is cast again.")
   page:slider(rebuff, 0, 600,
     function() return Q.Get("bufferRebuffTime") end, function(value) Q.Set("bufferRebuffTime", value) end, 5)

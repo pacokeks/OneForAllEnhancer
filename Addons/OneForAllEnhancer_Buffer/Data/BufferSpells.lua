@@ -5,6 +5,7 @@ local _, enhancer = ...
 --          link = group whose members count as this buff, chain = group of which one enabled member is enough }
 -- kind: group (any friendly unit), self, stance, track (minimap), imbue (weapon spell), item (weapon item family)
 -- bless/aura: paladin assignment keys, greater = Greater Blessing.
+-- single: the one-target version of a party buff that costs a reagent (Save reagents).
 local NOT_MELEE = "WARRIOR;ROGUE;PET"
 local ALL = "WARRIOR;DRUID;SHAMAN;HUNTER;ROGUE;MAGE;PRIEST;PALADIN;WARLOCK;PET"
 
@@ -63,7 +64,7 @@ D.classes = {
   },
   MAGE = {
     { 1459, "group", levels = { 1, 14, 28, 42, 56 }, skip = NOT_MELEE, link = "Intellect", chain = "Intellect" },
-    { 23028, "group", levels = { 56 }, skip = NOT_MELEE, link = "Intellect", chain = "Intellect" },
+    { 23028, "group", single = 1459, levels = { 56 }, skip = NOT_MELEE, link = "Intellect", chain = "Intellect" },
     { 7302, "self", chain = "MageArmor" },
     { 168, "self", chain = "MageArmor" },
     { 6117, "self", chain = "MageArmor" },
@@ -80,7 +81,7 @@ D.classes = {
   },
   DRUID = {
     { 1126, "group", levels = { 1, 10, 20, 30, 40, 50, 60 }, skip = "PET", link = "Wild", chain = "Wild" },
-    { 21849, "group", levels = { 50, 60 }, skip = "PET", link = "Wild", chain = "Wild" },
+    { 21849, "group", single = 1126, levels = { 50, 60 }, skip = "PET", link = "Wild", chain = "Wild" },
     { 467, "group", levels = { 6, 14, 24, 34, 44, 54 }, skip = "PET" },
     { 22812, "self" }, { 16689, "self" },
     { 768, "self" }, { 24858, "self" }, { 5487, "self" }, { 9634, "self" },
@@ -89,11 +90,11 @@ D.classes = {
   },
   PRIEST = {
     { 1243, "group", levels = { 1, 12, 24, 36, 48, 60 }, skip = "PET", link = "Fortitude", chain = "Fortitude" },
-    { 21562, "group", levels = { 48, 60 }, skip = "PET", link = "Fortitude", chain = "Fortitude" },
+    { 21562, "group", single = 1243, levels = { 48, 60 }, skip = "PET", link = "Fortitude", chain = "Fortitude" },
     { 14752, "group", levels = { 30, 40, 50, 60 }, skip = NOT_MELEE, link = "Spirit", chain = "Spirit" },
-    { 27681, "group", levels = { 60 }, skip = NOT_MELEE, link = "Spirit", chain = "Spirit" },
+    { 27681, "group", single = 14752, levels = { 60 }, skip = NOT_MELEE, link = "Spirit", chain = "Spirit" },
     { 976, "group", levels = { 30, 42, 56 }, skip = "PET", link = "ShadowProt", chain = "ShadowProt" },
-    { 27683, "group", levels = { 56 }, skip = "PET", link = "ShadowProt", chain = "ShadowProt" },
+    { 27683, "group", single = 976, levels = { 56 }, skip = "PET", link = "ShadowProt", chain = "ShadowProt" },
     { 6346, "group", levels = { 20 }, skip = "PET" },
     { 14751, "self" }, { 588, "self" }, { 15286, "self" }, { 15473, "self" },
     { 17, "group", levels = { 6, 12, 18, 24, 30, 36, 42, 48, 54, 60 }, skip = ALL },

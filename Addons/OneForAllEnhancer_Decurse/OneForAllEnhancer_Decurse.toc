@@ -3,17 +3,17 @@
 ## Title-deDE: OneForAll Enhancer - Decurse
 ## Title-ruRU: OneForAll Enhancer - Decurse
 ## Author: Merdos
-## Notes: Shows group members with debuffs you can remove; click to cure. Optionally beside HealBot's bars.
+## Notes: Shows group members with debuffs you can remove; click to cure. Optionally beside HealBot or Blizzard group frames.
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## OptionalDeps: HealBot
 ## DefaultState: enabled
-## Version: 1.2.6
+## Version: 1.2.7
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
 Init.lua
 Modules\Combat\Decurse.lua
 Modules\Combat\DecurseView.lua
-Modules\Combat\DecurseHealBot.lua
+Modules\Combat\DecurseFrames.lua
 Settings\DecursePage.lua

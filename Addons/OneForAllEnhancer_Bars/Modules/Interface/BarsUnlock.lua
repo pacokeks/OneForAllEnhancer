@@ -110,6 +110,7 @@ function Bars.SetUnlocked(on)
   if on and (not C.active or not P.Enabled()) then print(L["The Enhancer action bars are off."]); return end
   if on and InCombatLockdown() then print(L["Bars cannot be moved in combat."]); return end
   if not on then stop(false) end
+  if on and Bars.IsKeybinding and Bars.IsKeybinding() then Bars.SetKeybinding(false) end
   unlocked = on and true or false
   showOverlays()
   if C.Grid then C.Grid(unlocked) end
@@ -133,6 +134,7 @@ function Bars.Slash(msg)
   local cmd = (msg or ""):lower():match("^%s*(%S*)")
   if cmd == "unlock" then return Bars.SetUnlocked(true) end
   if cmd == "lock" then return Bars.SetUnlocked(false) end
+  if cmd == "bind" and Bars.SetKeybinding then return Bars.SetKeybinding(not Bars.IsKeybinding()) end
   if cmd == "status" then
     local count, buttons, size = 0, 0, 0
     for id, bar in pairs(bars) do

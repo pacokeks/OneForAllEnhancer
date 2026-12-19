@@ -1,0 +1,28 @@
+## Interface: 16001
+## Title: OneForAll Enhancer - Fishing
+## Title-deDE: OneForAll Enhancer - Angeln
+## Title-ruRU: OneForAll Enhancer - Рыбалка
+## Author: Merdos
+## Notes: One-button fishing: cast with a double right-click or a key, auto loot, louder bobber, lures and gear swapping.
+## Group: OneForAllEnhancer
+## Dependencies: OneForAllEnhancer
+## DefaultState: enabled
+## Version: 1.2.7
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
+
+Init.lua
+Modules\Fishing\Fishing.lua
+Modules\Fishing\FishingGear.lua
+Modules\Fishing\FishingCast.lua
+Modules\Fishing\FishingLog.lua
+Modules\Fishing\FishingPrices.lua
+Modules\Fishing\FishingTracking.lua
+Modules\Fishing\FishingTooltip.lua
+Modules\Fishing\FishingNPCs.lua
+Modules\Fishing\FishingJournal.lua
+Modules\Fishing\FishingJournalView.lua
+Modules\Fishing\FishingProfessionList.lua
+Modules\Fishing\FishingHud.lua
+Modules\Fishing\FishingView.lua
+Settings\FishingPage.lua

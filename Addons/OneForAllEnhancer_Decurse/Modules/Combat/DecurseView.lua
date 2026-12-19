@@ -12,7 +12,7 @@ local CLICKS = { ["1"] = N"Left click", ["2"] = N"Right click", ["3"] = N"Middle
 local TYPE_NAMES = { Magic = N"Magic", Curse = N"Curse", Poison = N"Poison", Disease = N"Disease" }
 local frame, ticker
 local squares = {} -- the window's squares, in member order
-local all = {} -- every square, the window's and those beside HealBot's bars: painted and given cooldowns together
+local all = {} -- every square, the window's and those beside group frames: painted and given cooldowns together
 
 local function plain(value) if not D.Secret(value) then return value end end
 local MOUSE = { LeftButton = "1", RightButton = "2", MiddleButton = "3" }
@@ -77,6 +77,14 @@ local function memberState(unit)
 end
 
 -- A secure square on `parent` that casts the cure spells on its unit; `movable` squares drag the window along.
+local function stopMoving()
+  frame.ofaeMoving = nil
+  frame:StopMovingOrSizing()
+  local x, y = frame:GetCenter()
+  local px, py = UIParent:GetCenter()
+  Q.Set("decursePos", { math.floor(x - px), math.floor(y - py) })
+end
+
 function D.NewSquare(parent, unit, movable)
   -- SecureUnitButtonTemplate like Decursive: SecureActionButtonTemplate drops up-clicks while the client casts on
   -- key down (ActionButtonUseKeyDown), so neither the cure nor the target ever ran
@@ -137,13 +145,15 @@ function D.NewSquare(parent, unit, movable)
   if movable then
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnDragStart", function()
-      if IsAltKeyDown() and not InCombatLockdown() then frame:StartMoving() end
+      if IsAltKeyDown() and not InCombatLockdown() then
+        frame.ofaeMoving = true
+        frame:StartMoving()
+      end
     end)
+    -- the window holds secure buttons, so stopping it is protected in combat: only stop a move we started, and
+    -- wait for combat to end when it began mid-drag
     button:SetScript("OnDragStop", function()
-      frame:StopMovingOrSizing()
-      local x, y = frame:GetCenter()
-      local px, py = UIParent:GetCenter()
-      Q.Set("decursePos", { math.floor(x - px), math.floor(y - py) })
+      if frame.ofaeMoving then D.OutOfCombat(stopMoving) end
     end)
   end
   button:SetScript("OnEnter", tooltip)

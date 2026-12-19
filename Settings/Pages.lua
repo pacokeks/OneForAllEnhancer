@@ -58,6 +58,8 @@ function Settings.PageSet(panel, body, content, search)
         description = N"Counts kicks, dispels and removed debuffs of your group." },
       { key = "decurse", label = N"Decurse (Enh.)", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse",
         description = N"Shows group members with debuffs you can remove; click to cure." },
+      { key = "fishing", label = N"Fishing (Enh.)", icon = "Interface\\Icons\\Trade_Fishing",
+        description = N"Cast with a double right-click or a key, auto loot, lures and gear swapping." },
       { key = "hunter", label = N"Hunter (Enh.)", icon = "Interface\\Icons\\INV_Weapon_Bow_07",
         description = N"Range indicator and pet skill tooltips for Hunters." },
       { key = "shieldboard", label = N"ShieldBoard (Enh.)", icon = "Interface\\Icons\\Spell_Holy_PowerWordShield",

@@ -56,6 +56,18 @@ local STEALTH_TEXTURE = { showIcon = false, showWhenHarmful = false, showWhenHel
 
 function D.Secret(value) return issecretvalue and issecretvalue(value) or false end
 
+-- Cures that tick: while one is on a member, its square leaves that type out (the debuff goes on its own).
+-- Auras are secret in combat, so the combat log says when they start and end; the duration ends a missed removal.
+local ABOLISH = { [552] = { "Disease", 20 }, [2893] = { "Poison", 8 } } -- Abolish Disease, Abolish Poison
+local abolished = {} -- guid -> { [type] = expiry time }
+
+local function ticking(box, kind)
+  local guid = box.unit and UnitGUID and UnitGUID(box.unit)
+  if guid and not D.Secret(guid) then box.guid = guid end -- remembered: the GUID may turn secret in combat
+  local ends = Q.Get("decurseAbolish") and abolished[box.guid or ""]
+  return ends and ends[kind] and ends[kind] > GetTime() or false
+end
+
 local function known(id, pet)
   if IsPlayerSpell and IsPlayerSpell(id) then return true end
   return IsSpellKnown and IsSpellKnown(id, pet) or false
@@ -67,7 +79,7 @@ end
 
 local function filter(box)
   for _, kind in ipairs(D.TYPES) do
-    box:SetAuraSlotCandidateFilters("OFAE_" .. kind, { includeDispelTypes = D.curable[kind] and { [kind] = true } or {} })
+    box:SetAuraSlotCandidateFilters("OFAE_" .. kind, { includeDispelTypes = D.curable[kind] and not ticking(box, kind) and { [kind] = true } or {} })
   end
   if box.stealth then
     local ids = {}
@@ -121,7 +133,7 @@ function D.Scan()
   paintCurves()
   for _, box in ipairs(boxes) do filter(box) end
   if D.Layout then D.OutOfCombat(D.Layout) end
-  if D.RefreshHealBot then D.RefreshHealBot() end
+  if D.RefreshFrames then D.RefreshFrames() end
 end
 
 -- Draws the removable debuffs of a unit over `parent`, one native slot per type, the first type on top; with
@@ -149,10 +161,10 @@ function D.NewAuras(parent, decorate, stealth, unit)
   end
   box.stealth = stealth
   boxes[#boxes + 1] = box
+  box.unit = unit
   filter(box)
   -- bind the unit before the container turns on, so its first update already reads the right unit
   if unit then box:SetUnit(unit) end
-  box.unit = unit
   box:SetShown(true)
   box:SetEnabled(true)
   return box
@@ -179,6 +191,26 @@ function D.Units()
   return units
 end
 
+local function refilter() for _, box in ipairs(boxes) do filter(box) end end
+
+local function combatLog()
+  local _, subevent, _, _, _, _, _, guid, _, _, _, spell = CombatLogGetCurrentEventInfo()
+  if D.Secret(subevent) or D.Secret(guid) or D.Secret(spell) or not guid then return end
+  local abolish = ABOLISH[spell]
+  if not abolish then return end
+  local kind, seconds = abolish[1], abolish[2]
+  if subevent == "SPELL_AURA_APPLIED" or subevent == "SPELL_AURA_REFRESH" then
+    abolished[guid] = abolished[guid] or {}
+    abolished[guid][kind] = GetTime() + seconds
+    C_Timer.After(seconds, refilter)
+  elseif subevent == "SPELL_AURA_REMOVED" then
+    if abolished[guid] then abolished[guid][kind] = nil end
+  else
+    return
+  end
+  refilter()
+end
+
 -- Secure buttons change only out of combat: runs fn now, or once when combat ends.
 local waiting = {}
 function D.OutOfCombat(fn)
@@ -190,8 +222,11 @@ for _, event in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB
   "PLAYER_REGEN_ENABLED", "SPELL_UPDATE_COOLDOWN" }) do
   pcall(events.RegisterEvent, events, event)
 end
+if CombatLogGetCurrentEventInfo then pcall(events.RegisterEvent, events, "COMBAT_LOG_EVENT_UNFILTERED") end
 events:SetScript("OnEvent", function(_, event, unit)
-  if event == "SPELL_UPDATE_COOLDOWN" then
+  if event == "COMBAT_LOG_EVENT_UNFILTERED" then
+    combatLog()
+  elseif event == "SPELL_UPDATE_COOLDOWN" then
     if D.OnCooldown then D.OnCooldown() end
   elseif event == "PLAYER_REGEN_ENABLED" then
     local queue = waiting
@@ -199,12 +234,13 @@ events:SetScript("OnEvent", function(_, event, unit)
     for fn in pairs(queue) do FLT.SafeCall("Decurse", fn) end
   elseif event == "GROUP_ROSTER_UPDATE" then
     if D.Layout then D.OutOfCombat(D.Layout) end
-    if D.RefreshHealBot then D.RefreshHealBot() end
+    if D.RefreshFrames then D.RefreshFrames() end
   elseif event ~= "UNIT_PET" or unit == "player" then
     FLT.SafeCall("Decurse", D.Scan)
   end
 end)
 
 Q.On("decurseColorByButton", paintCurves)
-Q.On("decurseStealth", function() for _, box in ipairs(boxes) do filter(box) end end)
+Q.On("decurseStealth", refilter)
+Q.On("decurseAbolish", refilter)
 D.PaintCurves = paintCurves -- the view also repaints it when the frame opacity changes (one Q.On per key)

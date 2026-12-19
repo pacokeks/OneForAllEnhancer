@@ -78,15 +78,16 @@ local function track(pin)
   return original
 end
 
--- offset: an Enhancer icon, kept at OneForAll's canvas level + offset, so above OneForAll's icons and below quests.
-function enhancer.QuestPinPriority(pin, label, offset)
+-- Enhancer icons use canvas level + offset, below quests unless explicitly raised.
+function enhancer.QuestPinPriority(pin, label, offset, inFront)
   local original = track(pin)
   if not original then return end
   if label then original.label = label end
   original.offset = offset
+  original.inFront = inFront
 end
 
--- Lowers pin under every overlapping blocker that is not below it yet; returns its rect at the final level.
+-- Return the pin's rectangle at its final layer and level.
 local function place(pin, original, blockers)
   local left, bottom, right, top = bounds(pin)
   if not left then return end
@@ -94,7 +95,12 @@ local function place(pin, original, blockers)
   local layer, level = original.layer, original.level
   for _, quest in ipairs(blockers) do
     local questLayer, questLevel = quest[5], quest[6]
-    if (layer > questLayer or (layer == questLayer and level >= questLevel))
+    if original.inFront then
+      if (layer < questLayer or (layer == questLayer and level <= questLevel))
+          and overlaps(left, bottom, right, top, quest) then
+        layer, level = questLayer, questLevel + 1
+      end
+    elseif (layer > questLayer or (layer == questLayer and level >= questLevel))
         and (overlaps(left, bottom, right, top, quest)
           or overlaps(labelLeft, labelBottom, labelRight, labelTop, quest)) then
       layer, level = questLayer, math.max(0, questLevel - 1)
@@ -119,7 +125,13 @@ local function refresh()
   end
   if not next(markers) then return end
   local rects = {}
-  if enabled then
+  local needQuests = enabled
+  if not enabled then
+    for pin, original in pairs(markers) do
+      if original.inFront and pin:IsShown() then needQuests = true; break end
+    end
+  end
+  if needQuests then
     local quests = FLT.MapQuests
     for _, pin in ipairs(quests and quests._pool or {}) do
       if pin:IsShown() then
@@ -141,11 +153,12 @@ local function refresh()
   -- ours would otherwise end up under OneForAll's icons next to it.
   local base = landmarks and landmarks.Canvas and select(5, landmarks.Canvas())
   local blockers = {}
-  for i = 1, #rects do blockers[i] = rects[i] end
+  local behind = enabled and rects or {}
+  for i = 1, #behind do blockers[i] = behind[i] end
   for pin, original in pairs(markers) do
     if original.offset then
       if base then original.level = base + original.offset end
-      blockers[#blockers + 1] = place(pin, original, rects)
+      blockers[#blockers + 1] = place(pin, original, original.inFront and rects or behind)
     end
   end
   for pin, original in pairs(markers) do
