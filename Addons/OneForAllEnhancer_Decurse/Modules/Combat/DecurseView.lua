@@ -44,17 +44,17 @@ local function tooltip(self)
   local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[plain(class) or ""]
   GameTooltip:SetText(first and (surname and first .. " " .. surname or first) or "",
     color and color.r or 1, color and color.g or 1, color and color.b or 1)
-  for _, action in ipairs(D.actions) do
+  for _, action in ipairs(self.ofaeCures) do
     local types = {}
     for i, kind in ipairs(action.types) do
-      local c = D.COLORS[kind]
+      local c = Q.Get("decurse" .. kind .. "Color")
       types[i] = ("|cff%02x%02x%02x%s|r"):format(c[1] * 255, c[2] * 255, c[3] * 255, L[TYPE_NAMES[kind]])
     end
     GameTooltip:AddDoubleLine(L[CLICKS[action.button]], action.spell .. " (" .. table.concat(types, ", ") .. ")",
       1, 0.82, 0, 1, 1, 1)
   end
   GameTooltip:AddDoubleLine(L["Shift-click"], L["Target"], 1, 0.82, 0, 1, 1, 1)
-  if self.ofaeMovable then GameTooltip:AddDoubleLine(L["Alt-drag"], L["Move window"], 1, 0.82, 0, 1, 1, 1) end
+  if self.ofaeMovable and not Q.Get("decurseLocked") then GameTooltip:AddDoubleLine(L["Alt-drag"], L["Move window"], 1, 0.82, 0, 1, 1, 1) end
   GameTooltip:Show()
 end
 
@@ -78,11 +78,37 @@ end
 
 -- A secure square on `parent` that casts the cure spells on its unit; `movable` squares drag the window along.
 local function stopMoving()
+  if not frame.ofaeMoving then return end
   frame.ofaeMoving = nil
   frame:StopMovingOrSizing()
   local x, y = frame:GetCenter()
   local px, py = UIParent:GetCenter()
   Q.Set("decursePos", { math.floor(x - px), math.floor(y - py) })
+end
+
+local function resetPosition()
+  if frame and frame.ofaeMoving then stopMoving() end
+  local pos = Q.DEFAULTS.decursePos
+  Q.Set("decursePos", { pos[1], pos[2] })
+  if frame then
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", pos[1], pos[2])
+  end
+end
+
+function D.ResetPosition() D.OutOfCombat(resetPosition) end
+
+-- Blizzard supplies the icon and countdown, including when aura values are secret.
+local function styleAura(detail, size)
+  if detail.icon then
+    local edge = math.min(size - 4, size * Q.Get("decurseIconSize") / 100)
+    detail.icon:SetSize(edge, edge)
+    detail.icon:SetAlpha(Q.Get("decurseIcon") and 1 or 0)
+  end
+  if detail.time then
+    detail.time:SetFont(STANDARD_TEXT_FONT, Q.Get("decurseTimeSize"), "OUTLINE")
+    detail.time:SetAlpha(Q.Get("decurseTime") and 1 or 0)
+  end
 end
 
 function D.NewSquare(parent, unit, movable)
@@ -128,24 +154,41 @@ function D.NewSquare(parent, unit, movable)
   holder:SetFrameLevel(button:GetFrameLevel() + #D.TYPES + 3)
   button.label = FLT.NewFS(holder, nil, "OVERLAY", "GameFontHighlightSmall")
   button.label:SetPoint("CENTER")
-  button.box = D.NewAuras(button, function(aura)
+  button.details = {}
+  button.ofaeSize = 20
+  button.box = D.NewAuras(button, function(aura, harmful)
     local fill = aura:CreateTexture(nil, "OVERLAY")
     fill:SetPoint("TOPLEFT", 2, -2)
     fill:SetPoint("BOTTOMRIGHT", -2, 2)
     fill:SetColorTexture(1, 1, 1, 1)
+    if harmful then
+      local detail = {}
+      if aura.SetIcon then
+        detail.icon = aura:CreateTexture(nil, "OVERLAY", nil, 1)
+        detail.icon:SetPoint("CENTER")
+        aura:SetIcon(detail.icon)
+      end
+      if aura.SetDurationText then
+        detail.time = FLT.NewFS(aura, nil, "OVERLAY", "GameFontHighlightSmall")
+        detail.time:SetPoint("BOTTOM", 0, 1)
+        aura:SetDurationText(detail.time)
+      end
+      styleAura(detail, button.ofaeSize)
+      button.details[aura] = detail
+    end
     return { fill }
   end, true, unit)
   -- remember which cure spell this click casts: its cooldown then shows on every square
   button:SetScript("PreClick", function(_, mouse)
     local index = MOUSE[mouse]
-    for _, action in ipairs(D.actions) do if action.button == index then D.lastCure = action end end
+    for _, action in ipairs(button.ofaeCures) do if action.button == index then D.lastCure = action end end
   end)
   -- Alt + left drag moves the window; alt-type1 has no action, so the click after the drag casts nothing
   button.ofaeMovable = movable and true or false
   if movable then
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnDragStart", function()
-      if IsAltKeyDown() and not InCombatLockdown() then
+      if IsAltKeyDown() and not Q.Get("decurseLocked") and not InCombatLockdown() then
         frame.ofaeMoving = true
         frame:StartMoving()
       end
@@ -277,10 +320,29 @@ function D.Layout()
   paint()
 end
 
+local function bindClicks(button, unit)
+  for _, mouse in ipairs(D.BUTTONS) do
+    button:SetAttribute("*type" .. mouse, nil)
+    button:SetAttribute("*macrotext" .. mouse, nil)
+  end
+  -- A macro on every modifier ("*"): the click casts with or without a debuff, since the client hides debuffs
+  -- from addons in combat.
+  button.ofaeCures = Q.Get("decurseClick") and D.actions or {}
+  for _, action in ipairs(button.ofaeCures) do
+    button:SetAttribute("*type" .. action.button, "macro")
+    button:SetAttribute("*macrotext" .. action.button, cureMacro(action, unit))
+  end
+  button:SetAttribute("shift-type1", "macro")
+  button:SetAttribute("shift-macrotext1", "/target " .. unit)
+  if button.ofaeMovable then button:SetAttribute("alt-type1", "") end -- alt + left is the drag, no action
+end
+
 -- Gives a square its size, place (place(button) anchors it), unit and the spell of each mouse button, then shows
 -- it. Out of combat only.
 function D.BindSquare(button, unit, size, place)
   button:SetSize(size, size)
+  button.ofaeSize = size
+  for _, detail in pairs(button.details) do styleAura(detail, size) end
   button.label:SetFont(STANDARD_TEXT_FONT, math.max(7, math.floor(size * 0.45)), "OUTLINE")
   button:ClearAllPoints()
   place(button)
@@ -289,25 +351,29 @@ function D.BindSquare(button, unit, size, place)
   -- the aura container shows only the debuffs of the unit it is bound to
   if button.box.unit ~= unit then button.box:SetUnit(unit) end
   button.box.unit = unit
-  for _, mouse in ipairs(D.BUTTONS) do
-    button:SetAttribute("*type" .. mouse, nil)
-    button:SetAttribute("*macrotext" .. mouse, nil)
-  end
-  -- A macro on every modifier ("*"): the click casts with or without a debuff, since the client hides debuffs
-  -- from addons in combat.
-  for _, action in ipairs(D.actions) do
-    button:SetAttribute("*type" .. action.button, "macro")
-    button:SetAttribute("*macrotext" .. action.button, cureMacro(action, unit))
-  end
-  button:SetAttribute("shift-type1", "macro")
-  button:SetAttribute("shift-macrotext1", "/target " .. unit)
-  if button.ofaeMovable then button:SetAttribute("alt-type1", "") end -- alt + left is the drag, no action
+  bindClicks(button, unit)
   button:Show()
+end
+
+local function refreshClicks()
+  for _, button in ipairs(all) do
+    if button.ofaeUnit then bindClicks(button, button.ofaeUnit) end
+  end
+end
+local function refreshDetails()
+  for _, button in ipairs(all) do
+    for _, detail in pairs(button.details) do styleAura(detail, button.ofaeSize) end
+  end
+end
+Q.On("decurseClick", function() D.OutOfCombat(refreshClicks) end)
+for _, key in ipairs({ "decurseIcon", "decurseIconSize", "decurseTime", "decurseTimeSize" }) do
+  Q.On(key, function() D.OutOfCombat(refreshDetails) end)
 end
 
 D.PaintSquares = paint
 
 Q.On("decurse", function() D.OutOfCombat(D.Layout) end)
+Q.On("decursePets", function() D.OutOfCombat(D.Layout) end)
 Q.On("decurseInitials", paint)
 Q.On("decurseFrameAlpha", function()
   D.PaintCurves()

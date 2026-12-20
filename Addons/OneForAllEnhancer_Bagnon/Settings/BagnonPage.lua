@@ -78,10 +78,47 @@ local function bagnonSortSettings(page)
   page:addRefresher(refresh)
 end
 
+local function itemSettings(page)
+  page:heading("Item information")
+  page:option("bagnonMoveLock", "Automatically reposition padlocks", "Move the padlock to the top right while a number is shown.")
+  local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+  if loaded and loaded("Bagnon_ItemInfo") then
+    page:row("Bagnon_ItemInfo is active", "Disable Bagnon_ItemInfo and type /reload to use Enhancer's item labels and junk effects.")
+    return
+  end
+  local function toggle(key)
+    return function() return Q.Get(key) end, function(value)
+      Q.Set(key, value)
+      page.refreshLayout()
+    end
+  end
+  page:checkbox("Show item levels and bag capacity", nil, nil, toggle("bagnonItemLevel"))
+  local finish = page:collapsible(function() return Q.Get("bagnonItemLevel") end)
+  local minimum = page:row("Minimum item level", "Also applies to bag capacity.")
+  page:slider(minimum, 1, 60,
+    function() return Q.Get("bagnonMinimumLevel") end, function(v) Q.Set("bagnonMinimumLevel", v) end)
+  finish()
+  page:checkbox("Show unbound items", "Mark items that bind on equip (BoE) or use (BoU).", nil, toggle("bagnonItemBind"))
+  finish = page:collapsible(function() return Q.Get("bagnonItemLevel") or Q.Get("bagnonItemBind") end)
+  page:option("bagnonRarity", "Color labels by item quality")
+  finish()
+  page:checkbox("Highlight junk items", nil, nil, toggle("bagnonJunk"))
+  finish = page:collapsible(function() return Q.Get("bagnonJunk") end)
+  page:option("bagnonJunkGray", "Desaturate junk items")
+  page:checkbox("Darken junk items", nil, nil, toggle("bagnonJunkDark"))
+  finish()
+  finish = page:collapsible(function() return Q.Get("bagnonJunk") and Q.Get("bagnonJunkDark") end)
+  local intensity = page:row("Darkening intensity (%)")
+  page:slider(intensity, 10, 100,
+    function() return Q.Get("bagnonJunkIntensity") end, function(v) Q.Set("bagnonJunkIntensity", v) end, 5)
+  finish()
+end
+
 -- The "Bagnon (Enh.)" tab.
 function Settings.pages.bagnon(page)
   page:heading("Bagnon")
   bagnonSortSettings(page)
   page:option("bagnonAltClickLock", "Alt-click to lock Bagnon slots", "Alt-left-click a slot in your bags or personal bank to lock or unlock it for Bagnon's local sort.")
   page:option("bagnonLockIcons", "Show Bagnon slot padlocks", "Mark locked slots even outside Bagnon's lock mode.")
+  itemSettings(page)
 end

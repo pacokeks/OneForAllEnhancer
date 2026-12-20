@@ -69,6 +69,12 @@ function Settings.pages.enhancer(page)
   page:heading("NPCs & Vendors")
   page:option("merchantKnownRecipes", "Highlight learned recipes", "Marks recipes you already know in green at merchants.", nil,
     "A green recipe is already in your profession book, so you don't buy it twice.")
+  page:option("merchantBlockedRecipes", "Mark recipes you can't learn yet", "Shows a red X and the required skill or level at vendors, in bags and in the bank.")
+  page:option("recipeSwapSides", "Swap X and level", "Puts the red X on the left and the level on the right.", 16)
+  local crossRow = page:row("Recipe X size", "Adjusts the red X in pixels.", 16)
+  page:slider(crossRow, 12, 22, function() return Q.Get("recipeXSize") end,
+    function(value) Q.Set("recipeXSize", value) end)
+  page:option("recipeXOutline", "Outline the X", "Adds a dark outline for contrast on bright icons.", 16)
   if withOneForAll then
     page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
   end
@@ -341,6 +347,8 @@ function Settings.pages.enhancer(page)
     "Only matters while OneForAll shows tooltips at the mouse.")
     page:option("playerTooltipTalents", "Player talent summary", "Shows the main talent tree and points spent in each tree on player tooltips.", nil,
     "Talents are read by inspecting, so the player must be close enough to inspect.")
+    page:option("talentLayout", "Alternative talent design", nil, 16)
+    page:option("talentIcons", "Talent tree icons", nil, 16)
     page:option("gatheringSkillRequirements", "Gathering skill requirements", "Shows required and current skill on herb and ore tooltips.", nil,
     "If your skill is too low, it also shows how many points you are missing.")
     page:option("skinningSkillRequirements", "Skinning skill requirements", "Shows required and current Skinning skill on beast, dragonkin and skinnable corpse tooltips.")
@@ -349,6 +357,8 @@ function Settings.pages.enhancer(page)
     "Without Questie this option does nothing.")
   page:option("keepOrTossQuestItemsOnly", "Only quest items", "Only shows it on quest items, not on trade goods or other items a quest asks for.", 16)
   page:option("keepOrTossActiveOnly", "Only active quests", "Only lists quests in your quest log, and shows nothing when none of them need the item.", 16)
+
+  Settings.TooltipOptions(page)
 
   page:heading("Combat & Healing")
   page:option("autoAcceptResurrect", "Accept resurrection automatically", "Accepts resurrections at once, unless the caster is in combat.")

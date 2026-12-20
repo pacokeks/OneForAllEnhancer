@@ -14,9 +14,16 @@ function Settings.pages.decurse(page)
   end, "One square per group member. It fills with the colour of a debuff you can remove; click it to cast the spell that removes it. Hover a square to see which mouse button casts which spell. Hold Alt and drag a square to move the window.")
   -- collapsible blocks follow each other; the builder cannot nest them
   local finish = page:collapsible(on)
+  page:option("decursePets", "Show pets",
+    "Show pets after players. Changes wait until combat ends.")
   local size = page:row("Square size", "Size of each square in pixels. Changes wait until you leave combat.")
   page:slider(size, 12, 40,
     function() return Q.Get("decurseSize") or 20 end, function(value) Q.Set("decurseSize", value) end)
+  page:option("decurseLocked", "Lock Decurse window", "Prevent Alt-dragging the window.")
+  local L = FLT.L
+  local reset = FLT.UI.GoldButton(page:row("Window position"), L["Reset position"], 160, 22)
+  reset:SetPoint("RIGHT", -10, 0)
+  reset:SetScript("OnClick", D.ResetPosition)
   finish()
   local function frameOptions(key, label, description, tip, size, sizeText, x, xText, y, yText)
     page:checkbox(label, description, nil,
@@ -55,6 +62,17 @@ function Settings.pages.decurse(page)
     N"Blizzard square up / down",
     N"Minus moves down, plus up. Waits until combat ends.")
 
+  frameOptions("decursePlayer",
+    N"Decurse square beside your player frame",
+    N"Click to cure yourself, even when solo.",
+    nil,
+    N"Player square size",
+    N"Size in pixels. Changes wait until combat ends.",
+    N"Player square left / right",
+    N"Minus moves left, plus right. Waits until combat ends.",
+    N"Player square up / down",
+    N"Minus moves down, plus up. Waits until combat ends.")
+
   page:heading("All Decurse squares")
   local decurseFrameAlphaRow = page:row("Frame opacity", "Members who are gone or out of sight, and stealth.")
   page:slider(decurseFrameAlphaRow, 0, 100,
@@ -86,8 +104,35 @@ function Settings.pages.decurse(page)
   page:slider(fillRow, 0, 100, function() return Q.Get("decurseEnhancerFillAlpha") or 100 end,
     function(value) Q.Set("decurseEnhancerFillAlpha", value) end, 5)
   finish()
-  page:option("decurseColorByButton", "Colour by mouse button", "Left red, right blue, middle orange. Off: by debuff type.", nil,
-    "Paints a debuff in the colour of the mouse button that removes it, like Decursive: left red, right blue, middle orange. Off: by type, Magic blue, Curse purple, Poison green, Disease brown.")
+  local function byButton() return Q.Get("decurseColorByButton") end
+  page:checkbox("Colour by mouse button", "Turn off to choose colours by debuff type.", nil, byButton,
+    function(value) Q.Set("decurseColorByButton", value); page.refreshLayout() end)
+  local function colour(label, key)
+    local button = FLT.UI.GoldButton(page:row(label, nil, 16), "", 50, 22, nil, 11)
+    button:SetPoint("RIGHT", -10, 0)
+    local swatch = button:CreateTexture(nil, "OVERLAY")
+    swatch:SetSize(30, 12)
+    swatch:SetPoint("CENTER")
+    local function refresh() swatch:SetColorTexture(unpack(Q.Get(key))) end
+    button:SetScript("OnClick", function()
+      FLT.UI.PickColor(Q.Get(key), function(r, g, b)
+        Q.Set(key, { r, g, b })
+        refresh()
+      end)
+    end)
+    page:addRefresher(refresh)
+  end
+  finish = page:collapsible(byButton)
+  colour(N"Left click", "decurseLeftColor")
+  colour(N"Right click", "decurseRightColor")
+  colour(N"Middle click", "decurseMiddleColor")
+  finish()
+  finish = page:collapsible(function() return not byButton() end)
+  colour(N"Magic", "decurseMagicColor")
+  colour(N"Curse", "decurseCurseColor")
+  colour(N"Poison", "decursePoisonColor")
+  colour(N"Disease", "decurseDiseaseColor")
+  finish()
   page:option("decurseBorder", "Class border", "A thin border in the member's class colour around each square.")
   local decurseBorderAlphaRow = page:row("Border opacity", "How visible the class border is. Decursive uses 20.")
   page:slider(decurseBorderAlphaRow, 0, 100,
@@ -100,4 +145,19 @@ function Settings.pages.decurse(page)
   page:option("decurseCooldown", "Cooldown on the squares",
     "Shows the cooldown of the cure spell you clicked last on every square.")
   page:option("decurseInitials", "Show initials", "Writes the initials of each member into their square, e.g. VS for Veytus Stain.")
+
+  page:option("decurseClick", "Click to cure", "Shift-click still targets. Changes wait until combat ends.")
+  page:heading("Debuff highlights")
+  page:option("decurseHighlightMagic", "Highlight Magic")
+  page:option("decurseHighlightCurse", "Highlight Curse")
+  page:option("decurseHighlightPoison", "Highlight Poison")
+  page:option("decurseHighlightDisease", "Highlight Disease")
+  page:option("decurseIcon", "Show debuff icon", "Show the highest priority highlighted debuff.")
+  local icon = page:row("Debuff icon size", "Percentage of the square, limited by its border.", 16)
+  page:slider(icon, 20, 100,
+    function() return Q.Get("decurseIconSize") end, function(value) Q.Set("decurseIconSize", value) end, 5)
+  page:option("decurseTime", "Show remaining debuff time", "The cure cooldown stays separate.")
+  local timer = page:row("Debuff timer font size", nil, 16)
+  page:slider(timer, 6, 20,
+    function() return Q.Get("decurseTimeSize") end, function(value) Q.Set("decurseTimeSize", value) end)
 end

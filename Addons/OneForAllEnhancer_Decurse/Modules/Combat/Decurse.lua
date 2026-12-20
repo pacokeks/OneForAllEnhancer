@@ -12,10 +12,9 @@ local D = {}
 enhancer.Decurse = D
 
 D.TYPES = { "Magic", "Curse", "Poison", "Disease" } -- earlier types get the first mouse buttons and draw on top
-D.COLORS = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Poison = { 0, 0.6, 0 }, Disease = { 0.6, 0.4, 0 } }
 D.BUTTONS = { "1", "2", "3" } -- left, right, middle click
 -- Decursive's defaults: a colour per mouse button, and the colours of a square without a debuff (r, g, b, alpha).
-D.BUTTON_COLORS = { { 0.8, 0, 0 }, { 0.3, 0.3, 0.8 }, { 0.8, 0.5, 0.25 } } -- red, blue, orange
+local buttonColors = { "decurseLeftColor", "decurseRightColor", "decurseMiddleColor" }
 D.STATES = { normal = { 0, 0.3, 0.1, 0.9 }, absent = { 0.4, 0.4, 0.4, 0.9 }, far = { 0.4, 0.1, 0.4, 0.85 },
   stealth = { 0.4, 0.6, 0.4, 1 } }
 -- Stealth buffs every rank of them: Prowl, Stealth, Shadowmeld, Lesser Invisibility (pet spell and potion).
@@ -79,7 +78,8 @@ end
 
 local function filter(box)
   for _, kind in ipairs(D.TYPES) do
-    box:SetAuraSlotCandidateFilters("OFAE_" .. kind, { includeDispelTypes = D.curable[kind] and not ticking(box, kind) and { [kind] = true } or {} })
+    local show = D.curable[kind] and Q.Get("decurseHighlight" .. kind) and not ticking(box, kind)
+    box:SetAuraSlotCandidateFilters("OFAE_" .. kind, { includeDispelTypes = show and { [kind] = true } or {} })
   end
   if box.stealth then
     local ids = {}
@@ -94,10 +94,10 @@ local function paintCurves()
   curve:ClearPoints()
   curve:AddPoint(0, CreateColor(0, 0, 0, 0))
   for kind, index in pairs(CURVE_INDEX) do
-    local c = D.COLORS[kind]
+    local c = Q.Get("decurse" .. kind .. "Color")
     if byButton then
       for i, action in ipairs(D.actions) do
-        for _, other in ipairs(action.types) do if other == kind then c = D.BUTTON_COLORS[i] end end
+        for _, other in ipairs(action.types) do if other == kind then c = Q.Get(buttonColors[i]) end end
       end
     end
     curve:AddPoint(index, D.curable[kind] and CreateColor(c[1], c[2], c[3], 1) or CreateColor(0, 0, 0, 0))
@@ -137,7 +137,7 @@ function D.Scan()
 end
 
 -- Draws the removable debuffs of a unit over `parent`, one native slot per type, the first type on top; with
--- `stealth`, a stealth buff under them. decorate(auraButton) returns the textures the client colours. It runs
+-- `stealth`, a stealth buff under them. decorate(auraButton, harmful) returns the textures the client colours. It runs
 -- inside Blizzard's setup, because the aura buttons are closed to addons once auras turn secret.
 function D.NewAuras(parent, decorate, stealth, unit)
   local box = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
@@ -151,7 +151,7 @@ function D.NewAuras(parent, decorate, stealth, unit)
         button:SetAllPoints(box)
         button:SetFrameLevel(parent:GetFrameLevel() + level)
         button:ClearDispelTypeTextures()
-        for _, region in ipairs(decorate(button)) do button:AddDispelTypeTexture(region, texture) end
+        for _, region in ipairs(decorate(button, kind == "HARMFUL")) do button:AddDispelTypeTexture(region, texture) end
       end,
     })
   end
@@ -187,6 +187,14 @@ function D.Units()
   else
     units[1] = "player"
     for index = 1, GetNumSubgroupMembers and GetNumSubgroupMembers() or 0 do units[#units + 1] = "party" .. index end
+  end
+  if Q.Get("decursePets") then
+    -- Raid slots already include our own pet. Keep every player's square in place.
+    for i = 1, #units do
+      local owner = units[i]
+      local pet = owner == "player" and "pet" or owner:gsub("(%d+)$", "pet%1")
+      if UnitExists(pet) then units[#units + 1] = pet end
+    end
   end
   return units
 end
@@ -232,15 +240,24 @@ events:SetScript("OnEvent", function(_, event, unit)
     local queue = waiting
     waiting = {}
     for fn in pairs(queue) do FLT.SafeCall("Decurse", fn) end
+  elseif event == "UNIT_PET" and unit ~= "player" then
+    if D.Layout and Q.Get("decursePets") and unit and (unit:match("^party%d+$") or unit:match("^raid%d+$")) then
+      D.OutOfCombat(D.Layout)
+    end
   elseif event == "GROUP_ROSTER_UPDATE" then
     if D.Layout then D.OutOfCombat(D.Layout) end
     if D.RefreshFrames then D.RefreshFrames() end
-  elseif event ~= "UNIT_PET" or unit == "player" then
+  else
     FLT.SafeCall("Decurse", D.Scan)
   end
 end)
 
 Q.On("decurseColorByButton", paintCurves)
+for _, key in ipairs(buttonColors) do Q.On(key, paintCurves) end
+for _, kind in ipairs(D.TYPES) do
+  Q.On("decurse" .. kind .. "Color", paintCurves)
+  Q.On("decurseHighlight" .. kind, refilter)
+end
 Q.On("decurseStealth", refilter)
 Q.On("decurseAbolish", refilter)
 D.PaintCurves = paintCurves -- the view also repaints it when the frame opacity changes (one Q.On per key)

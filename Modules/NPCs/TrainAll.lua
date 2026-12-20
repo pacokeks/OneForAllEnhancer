@@ -1,7 +1,7 @@
 -- Train All: a class or profession trainer button that learns every available skill in a row.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
-if not (FLT and FLT.QoL and FLT.QoL.Get and FLT.QoL.On and FLT.L and CreateFrame and UIParent and GameTooltip
+if not (FLT and FLT.QoL and FLT.QoL.Get and FLT.QoL.On and FLT.L and CreateFrame and GameTooltip
     and EventUtil and EventUtil.ContinueOnAddOnLoaded and C_Trainer and C_Trainer.GetTrainerType
     and Enum and Enum.TrainerType and Enum.TooltipDataType and C_TooltipInfo and C_TooltipInfo.GetTrainerService
     and InCombatLockdown and GetNumTrainerServices and GetTrainerServiceInfo
@@ -49,11 +49,10 @@ local function attach()
   local train = frame and (frame.TrainButton or ClassTrainerTrainButton)
   if not train then return end
 
-  local button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
+  local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   button:SetText(L["Train All"])
   button:SetSize(math.max(90, button:GetFontString():GetStringWidth() + 16), train:GetHeight())
   button:SetPoint("RIGHT", train, "LEFT", -6, 0)
-  button:SetFrameStrata("DIALOG")
   button:SetMotionScriptsWhileDisabled(true)
   local events = CreateFrame("Frame")
   local pending, buying

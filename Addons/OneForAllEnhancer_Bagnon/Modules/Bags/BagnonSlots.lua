@@ -5,6 +5,22 @@ if not FLT then return end
 
 local Q = FLT.QoL
 local lockIcons = setmetatable({}, { __mode = "k" })
+local numbered = setmetatable({}, { __mode = "k" })
+local function anchor(button, icon)
+  local right = numbered[button] and Q.Get("bagnonMoveLock")
+  icon:ClearAllPoints()
+  icon:SetPoint(right and "TOPRIGHT" or "TOPLEFT", right and -1 or 1, -1)
+end
+
+function enhancer.RefreshBagnonLock(button, visible)
+  if numbered[button] == (visible or nil) then return end
+  numbered[button] = visible or nil
+  if lockIcons[button] then anchor(button, lockIcons[button]) end
+end
+
+Q.On("bagnonMoveLock", function()
+  for button, icon in pairs(lockIcons) do anchor(button, icon) end
+end)
 local hookedGroups = {}
 local hookedFrames
 
@@ -34,18 +50,26 @@ local function altClickLock(button, mouseButton, down)
   updateLockIcon(button)
 end
 
-function enhancer.VisitBagnonInventory(visit)
+function enhancer.VisitBagnonInventory(visit, id, visitSaved)
   local addon = _G.Bagnon
-  local frame = addon and addon.Frames and addon.Frames:Get("inventory")
+  local frame = addon and addon.Frames and addon.Frames:Get(id or "inventory")
   local group = frame and rawget(frame, "ItemGroup")
   if not group or not frame:IsVisible() or frame:GetOwner() ~= addon.player then return end
   for _, button in ipairs(group.buttons) do
-    if button.GetBag and not button:IsCached() then visit(button, button:GetBag()) end
+    if button.GetBag then
+      if not button:IsCached() then
+        visit(button, button:GetBag())
+      elseif visitSaved and button.info then
+        local item = button.info.hyperlink or button.info.itemID
+        if item then visitSaved(button, item) end
+      end
+    end
   end
 end
 
 local function installLockIcons(group)
   if enhancer.RefreshHearthstone then enhancer.RefreshHearthstone() end
+  if enhancer.RefreshRecipeBags then enhancer.RefreshRecipeBags() end
   if InCombatLockdown() then return end
   for _, button in ipairs(group.buttons) do
     if not lockIcons[button] and type(button.GetBagInfo) == "function" then
@@ -56,7 +80,7 @@ local function installLockIcons(group)
       local icon = button:CreateTexture(nil, "OVERLAY", nil, 7)
       icon:SetAtlas("legionmission-lock")
       icon:SetSize(12, 12)
-      icon:SetPoint("TOPLEFT", 1, -1)
+      anchor(button, icon)
       lockIcons[button] = icon
       local refresh = type(button.UpdateEdit) == "function" and "UpdateEdit" or "UpdateIgnored"
       if type(button[refresh]) == "function" then

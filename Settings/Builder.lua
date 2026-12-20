@@ -94,8 +94,10 @@ function Builder:macro(name, body, icon)
 end
 
 -- The background opacity slider of a window made with enhancer.WindowBackground (Modules/Interface/WindowOpacity.lua).
-function Builder:opacity(key)
-  self:slider(self:row(N"Background opacity", N"0 is fully see-through; 100 is the normal dark background."), 0, 100,
+function Builder:opacity(key, compact)
+  local help = N"0 is fully see-through; 100 is the normal dark background."
+  local row = self:row(N"Background opacity", not compact and help or nil, nil, compact and help)
+  self:slider(row, 0, 100,
     function() return Q.Get(key) or 100 end,
     function(value) Q.Set(key, value); if enhancer.ApplyWindowOpacity then enhancer.ApplyWindowOpacity() end end, 5)
 end

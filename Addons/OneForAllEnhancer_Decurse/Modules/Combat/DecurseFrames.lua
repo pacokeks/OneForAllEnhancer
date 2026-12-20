@@ -4,7 +4,7 @@ if not (D and D.NewSquare) then return end
 local Q = FLT.QoL
 
 -- Parent each secure square to its member frame so it follows visibility and movement.
-local healBot, blizzard = {}, {}
+local healBot, blizzard, player = {}, {}, {}
 local ticker
 
 local function track(squares, bar, unit)
@@ -64,6 +64,7 @@ local function refresh()
     return
   end
   local useHealBot = Q.Get("decurseHealBot") and #D.actions > 0
+  local usePlayer = Q.Get("decursePlayer") and #D.actions > 0
   local useBlizzard = Q.Get("decurseBlizzard") and #D.actions > 0
   if useHealBot then
     for index = 1, 10 do
@@ -72,9 +73,11 @@ local function refresh()
     end
   end
   if useBlizzard then findBlizzardFrames() end
+  if usePlayer and PlayerFrame then track(player, PlayerFrame, "player") end
+  layout(player, "decursePlayer")
   layout(healBot, "decurseHealBot")
   layout(blizzard, "decurseBlizzard")
-  local on = useHealBot or useBlizzard
+  local on = useHealBot or useBlizzard or usePlayer
   D.PaintSquares()
   if on and not ticker then
     ticker = C_Timer.NewTicker(0.5, function()
@@ -87,6 +90,6 @@ local function refresh()
 end
 
 D.RefreshFrames = function() FLT.SafeCall("DecurseFrames", refresh) end
-for _, key in ipairs({ "decurseHealBot", "decurseBlizzard" }) do
+for _, key in ipairs({ "decurseHealBot", "decurseBlizzard", "decursePlayer" }) do
   for _, suffix in ipairs({ "", "Size", "X", "Y" }) do Q.On(key .. suffix, D.RefreshFrames) end
 end

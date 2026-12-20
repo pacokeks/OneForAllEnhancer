@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: OneForAll Enhancer - Class Settings
+## Title-deDE: OneForAll Enhancer - Klasseneinstellungen
+## Title-ruRU: OneForAll Enhancer - Настройки классов
+## Author: Merdos
+## Notes: Hunter range and pet skills, and Priest Shadow Word: Death estimates.
+## Group: OneForAllEnhancer
+## Dependencies: OneForAllEnhancer
+## DefaultState: enabled
+## Version: 1.2.8
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
+
+Init.lua
+Modules\Tooltips\HunterPetSkills.lua
+Modules\Combat\HunterRange.lua
+Modules\Combat\PriestExecute.lua
+Modules\Combat\PriestExecuteView.lua
+Modules\Combat\PriestExecutePreview.lua
+Settings\PriestWindow.lua
+Settings\HunterSettings.lua
+Settings\PriestSettings.lua
+Settings\ClassSettingsPage.lua

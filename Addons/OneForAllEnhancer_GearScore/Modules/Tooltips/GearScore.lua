@@ -41,19 +41,23 @@ end
 -- score, item level, quality of an item link; nil while the item is not cached or is not gear.
 function GS.Item(link)
   if not link then return nil end
-  local _, _, quality, level, _, _, _, _, equipLoc = getInfo(link)
+  local _, _, quality, level, _, _, _, _, equipLoc, _, _, _, subclass = getInfo(link)
   local detailed = C_Item and C_Item.GetDetailedItemLevelInfo
   level = level and detailed and detailed(link) or level
   local score = GS.Score(level, quality, equipLoc)
-  if score then return score, level, quality end
+  if score then return score, level, quality, equipLoc, subclass end
 end
 
 -- Total GearScore and average item level of a unit's equipped gear; third value true while an item is not cached yet.
-function GS.Unit(unit)
+local isSecret = FLT.IsSecret or function() return false end
+function GS.Unit(unit, replaceSlot, replacement, clearOtherHand)
   local hunter = select(2, UnitClass(unit)) == "HUNTER"
   local total, levels, count, loading = 0, 0, 0, false
   for slot = 1, 18 do
     local link = GetInventoryItemLink(unit, slot)
+    if isSecret(link) then return 0, 0, true end
+    if slot == replaceSlot then link = replacement
+    elseif clearOtherHand and (slot == 16 or slot == 17) then link = nil end
     local score, level = GS.Item(link)
     if score then
       total = total + score * (hunter and HUNTER[slot] or 1)
@@ -67,7 +71,6 @@ end
 
 -- The enchant of an equipped item as its tooltip shows it ("Stamina +4 and Armor +32"): the line the game itself
 -- marks as the permanent enchant, without an "Enchanted:" in front. nil without an enchant or while the item loads.
-local isSecret = FLT.IsSecret or function() return false end
 local enchantLine = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.ItemEnchantmentPermanent
 local enchantedPrefix = ENCHANTED_TOOLTIP_LINE and ENCHANTED_TOOLTIP_LINE:match("^(.-)%%s") or ""
 function GS.Enchant(unit, slot)
@@ -75,12 +78,74 @@ function GS.Enchant(unit, slot)
   local ok, data = pcall(C_TooltipInfo.GetInventoryItem, unit, slot)
   if not (ok and type(data) == "table" and type(data.lines) == "table") or isSecret(data.lines) then return nil end
   for _, line in ipairs(data.lines) do
+    if isSecret(line.type) then return nil end
     local text = line.type == enchantLine and line.leftText
     if type(text) == "string" and not isSecret(text) then
       if enchantedPrefix ~= "" and text:sub(1, #enchantedPrefix) == enchantedPrefix then text = text:sub(#enchantedPrefix + 1) end
-      return text
+      return text, true
+    end
+    if line.type == enchantLine then return nil end
+  end
+  return nil, #data.lines > 0
+end
+
+local slots = {
+  HEAD = {1}, NECK = {2}, SHOULDER = {3}, CHEST = {5}, ROBE = {5}, WAIST = {6}, LEGS = {7},
+  FEET = {8}, WRIST = {9}, HAND = {10}, FINGER = {11,12}, TRINKET = {13,14}, CLOAK = {15},
+  WEAPONMAINHAND = {16}, WEAPONOFFHAND = {17}, WEAPON = {16,17}, ["2HWEAPON"] = {16},
+  SHIELD = {17}, HOLDABLE = {17}, RANGED = {18}, RANGEDRIGHT = {18}, THROWN = {18}, RELIC = {18},
+}
+local names = { HEADSLOT, NECKSLOT, SHOULDERSLOT, SHIRTSLOT, CHESTSLOT, WAISTSLOT, LEGSSLOT,
+  FEETSLOT, WRISTSLOT, HANDSSLOT, FINGER0SLOT, FINGER1SLOT, TRINKET0SLOT, TRINKET1SLOT,
+  BACKSLOT, MAINHANDSLOT, SECONDARYHANDSLOT, RANGEDSLOT }
+
+function GS.Difference(delta)
+  local colour = delta > 0 and "55ee88" or delta < 0 and "ff6666" or "aaaaaa"
+  return "|cff" .. colour .. (delta > 0 and "+" or "") .. delta .. "|r"
+end
+
+-- Recalculate the total so weapon weights and rounding match the character sheet.
+function GS.Comparisons(link, loc)
+  local options = slots[loc:sub(9)]
+  local equippable = C_Item and C_Item.IsEquippableItem or IsEquippableItem
+  if not options or (equippable and not equippable(link)) then return end
+  local current, _, loading = GS.Unit("player")
+  if loading then return end
+  local _, _, _, main = GS.Item(GetInventoryItemLink("player", 16))
+  local result = {}
+  for _, slot in ipairs(options) do
+    if slot ~= 17 or loc ~= "INVTYPE_WEAPON" or (CanDualWield and CanDualWield()) then
+      local both = loc == "INVTYPE_2HWEAPON" or (slot == 17 and main == "INVTYPE_2HWEAPON")
+      local total, _, pending = GS.Unit("player", slot, link, both)
+      local label = both and FLT.L["Both hands"] or names[slot] or _G[loc]
+      if label and not pending then
+        if #options == 2 and slot < 15 then label = label .. " " .. (slot == options[1] and 1 or 2) end
+        result[#result + 1] = {label, GS.Difference(total - current)}
+      end
     end
   end
+  return result
+end
+
+-- Require both a resolved inventory tooltip and an empty or zero enchant field.
+function GS.Missing(unit)
+  local missing = {}
+  for _, slot in ipairs({1,3,5,7,8,9,10,15,16,17,18}) do
+    local link = GetInventoryItemLink(unit, slot)
+    if isSecret(link) then return end
+    if link then
+      local _, _, _, loc, subclass = GS.Item(link)
+      if not loc then return end
+      if (slot ~= 18 or subclass == 2 or subclass == 3 or subclass == 18)
+          and loc ~= "INVTYPE_HOLDABLE" and loc ~= "INVTYPE_RELIC" and loc ~= "INVTYPE_THROWN"
+          and names[slot] and link:match("item:%d+:0?:") then
+        local enchant, known = GS.Enchant(unit, slot)
+        if not known then return end
+        if not enchant then missing[#missing + 1] = names[slot] end
+      end
+    end
+  end
+  return table.concat(missing, ", ")
 end
 
 -- r, g, b of a total score: the item quality colours, one step per GS.TIER points.
