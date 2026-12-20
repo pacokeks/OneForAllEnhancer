@@ -10,7 +10,7 @@ local withOneForAll = not enhancer.Standalone
 -- Main Enhancer page. Sections follow the folder layout under Modules\.
 function Settings.pages.enhancer(page)
   page:heading("Interface")
-  page:macro("OFA Enhancer", "/ofae", "INV_Misc_Gear_01")
+  page:macro("Enhancer OFAE", "/ofae", "INV_Misc_Gear_01")
   local setupRow = page:row("Enhancer setup", "A short tour through the most notable Enhancer options. Also with /ofae setup.")
   local setupButton = UI.GoldButton(setupRow, L["Open setup"], 150, 22, nil, 11)
   setupButton:SetPoint("RIGHT", -10, 0)
@@ -70,6 +70,7 @@ function Settings.pages.enhancer(page)
   page:option("merchantKnownRecipes", "Highlight learned recipes", "Marks recipes you already know in green at merchants.", nil,
     "A green recipe is already in your profession book, so you don't buy it twice.")
   page:option("merchantBlockedRecipes", "Mark recipes you can't learn yet", "Shows a red X and the required skill or level at vendors, in bags and in the bank.")
+  page:option("recipeUseSkill", "Compare profession skill", "Turn off to use the crafted item’s required level instead.", 16)
   page:option("recipeSwapSides", "Swap X and level", "Puts the red X on the left and the level on the right.", 16)
   local crossRow = page:row("Recipe X size", "Adjusts the red X in pixels.", 16)
   page:slider(crossRow, 12, 22, function() return Q.Get("recipeXSize") end,

@@ -15,6 +15,6 @@ function enhancer.Settings.PriestSettings(page)
   local open = FLT.UI.GoldButton(row, FLT.L["Open settings"], 180, 22, nil, 11)
   open:SetPoint("RIGHT", -10, 0)
   open:SetScript("OnClick", function() P.Toggle(true) end)
-  page:macro("OFA Priest", "/ofapriest", "Spell_Shadow_DemonicFortitude")
+  page:macro("Priest OFAE", "/ofapriest", "Spell_Shadow_DemonicFortitude")
   finish()
 end

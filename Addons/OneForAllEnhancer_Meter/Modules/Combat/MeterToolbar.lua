@@ -39,7 +39,7 @@ function core.OpenMenu(win, which, owner)
     end
     if core.TrackerActive() then add("mode:kicktracker", L["KickTracker"], modeKey == "kicktracker") end
   end
-  if modeKey ~= "kicktracker" and (all or which == "segment") then
+  if modeKey ~= "threat" and modeKey ~= "kicktracker" and (all or which == "segment") then
     header(L["Segment"])
     for _, segment in ipairs(Meter.SEGMENTS) do add("seg:" .. segment.key, L[segment.label], cfg.segment == segment.key) end
   end
@@ -50,7 +50,7 @@ function core.OpenMenu(win, which, owner)
     add("lock", cfg.locked and L["Unlock"] or L["Lock"])
     if #core.list > 1 then add("close", L["Close window"]) end
     add("settings", L["Open settings"])
-    if all then add("reset", modeKey == "kicktracker" and L["Clear all counts"] or L["Reset meter"]) end
+    if all and modeKey ~= "threat" then add("reset", modeKey == "kicktracker" and L["Clear all counts"] or L["Reset meter"]) end
   end
   UI.OpenDropDown(owner, choices, nil, function(key) core.MenuPick(win, key) end, 190)
 end
@@ -85,8 +85,9 @@ function core.BuildToolbar(win)
   win.titleText:SetPoint("RIGHT", win.clockText, "LEFT", -3, 0)
 end
 
-function core.TrackerToolbar(win, active)
-  win.segmentButton:SetShown(not active)
+function core.ModeToolbar(win, active, threat)
+  win.segmentButton:SetShown(not active and not threat)
+  win.resetButton:SetShown(not threat)
   tip(win.resetButton, active and L["Clear all counts"] or L["Reset meter"])
 end
 

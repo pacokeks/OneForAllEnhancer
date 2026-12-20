@@ -34,6 +34,8 @@ end
 local function refresh()
   if not (CharacterFrame and CharacterFrame:IsShown()) then return end
   local onSlots, onEnchants = Q.Get("gearScoreSlots"), Q.Get("gearScoreEnchants")
+  local showLevel = onSlots and Q.Get("gsSlotLevel")
+  local showScore = onSlots and Q.Get("gsSlotScore")
   for _, slot in ipairs(SLOTS) do
     local button = _G["Character" .. slot[1] .. "Slot"]
     if button then
@@ -46,10 +48,10 @@ local function refresh()
       local link = GetInventoryItemLink("player", button:GetID())
       l.enchant:SetText(onEnchants and GS.Enchant("player", button:GetID()) or "")
       local score, level, quality
-      if onSlots then score, level, quality = GS.Item(link) end
+      if showLevel or showScore then score, level, quality = GS.Item(link) end
       local c = score and ITEM_QUALITY_COLORS[quality] or ITEM_QUALITY_COLORS[1]
-      l.level:SetText(score and level or "")
-      l.score:SetText(score or "")
+      l.level:SetText(showLevel and score and level or "")
+      l.score:SetText(showScore and score or "")
       l.score:SetTextColor(c.r, c.g, c.b)
     end
   end
@@ -68,9 +70,9 @@ local function refresh()
   total.level:ClearAllPoints(); total.level:SetPoint("CENTER", mainHand, "LEFT", x, -24)
   local on = Q.Get("gearScoreTotal")
   local score, level = GS.Unit("player")
-  total.score:SetText(on and WrapTextInColorCode(L["GS"], LABEL_COLOR) .. "  " .. score or "") -- the label keeps its own colour, the number takes the tier's
+  total.score:SetText(on and Q.Get("gsTotalScore") and WrapTextInColorCode(L["GS"], LABEL_COLOR) .. "  " .. score or "") -- the label keeps its own colour, the number takes the tier's
   total.score:SetTextColor(GS.Color(score))
-  total.level:SetText(on and WrapTextInColorCode(L["iLvl"], LABEL_COLOR) .. "  " .. level or "")
+  total.level:SetText(on and Q.Get("gsTotalLevel") and WrapTextInColorCode(L["iLvl"], LABEL_COLOR) .. "  " .. level or "")
 end
 
 local events = CreateFrame("Frame")
@@ -82,5 +84,9 @@ events:SetScript("OnEvent", function(_, event)
   refresh()
 end)
 Q.On("gearScoreSlots", refresh)
+Q.On("gsSlotLevel", refresh)
+Q.On("gsSlotScore", refresh)
 Q.On("gearScoreTotal", refresh)
+Q.On("gsTotalLevel", refresh)
+Q.On("gsTotalScore", refresh)
 Q.On("gearScoreEnchants", refresh)

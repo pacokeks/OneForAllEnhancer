@@ -8,18 +8,20 @@
 ## Dependencies: OneForAllEnhancer
 ## OptionalDeps: PallyPower
 ## DefaultState: enabled
-## Version: 1.2.8
+## Version: 1.2.9
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
 Init.lua
 Data\BufferSpells.lua
 Modules\Buffer\Buffer.lua
+Modules\Buffer\BufferCustom.lua
 Modules\Buffer\BufferScan.lua
 Modules\Buffer\BufferCast.lua
 Modules\Buffer\BufferReminder.lua
 Modules\Buffer\PaladinAssign.lua
 Modules\Buffer\PallyPowerSync.lua
 Modules\Buffer\PaladinAssignView.lua
+Modules\Buffer\BufferCustomView.lua
 Modules\Buffer\BufferListView.lua
 Settings\BufferPage.lua

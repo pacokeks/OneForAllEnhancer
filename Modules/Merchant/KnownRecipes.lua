@@ -19,6 +19,26 @@ local tooltip
 local pending = {}
 local events = CreateFrame("Frame")
 
+-- Localized tooltips can number their format arguments.
+local function requirementPattern(template)
+  local pattern = template:gsub("%%[12]%$", "%%"):gsub("([().+*?%[%]^-])", "%%%1")
+  return "^" .. pattern:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)") .. "$"
+end
+local skillPattern = requirementPattern(ITEM_MIN_SKILL or "Requires %s (%d)")
+local professionPattern = requirementPattern(ITEM_REQ_SKILL or "Requires %s")
+
+local function belowRank(name, needed, red)
+  if not (GetProfessions and GetProfessionInfo) then return red end
+  local professions = { GetProfessions() }
+  for slot = 1, 6 do
+    if professions[slot] then
+      local profession, _, rank, _, _, _, _, bonus = GetProfessionInfo(professions[slot])
+      if profession == name and rank then return rank + (bonus or 0) < tonumber(needed) end
+    end
+  end
+  return red
+end
+
 local function inspect(link, checkRequirements)
   if not tooltip then
     tooltip = CreateFrame("GameTooltip", "OneForAllEnhancerKnownRecipeTooltip", UIParent, "GameTooltipTemplate")
@@ -26,6 +46,7 @@ local function inspect(link, checkRequirements)
   tooltip:SetOwner(UIParent, "ANCHOR_NONE")
   tooltip:ClearLines()
   tooltip:SetHyperlink(link)
+  local skillOnly = checkRequirements and Q.Get("recipeUseSkill")
   local required
   for i = 2, tooltip:NumLines() do
     local line = _G[tooltip:GetName() .. "TextLeft" .. i]
@@ -33,7 +54,16 @@ local function inspect(link, checkRequirements)
     if text == ITEM_SPELL_KNOWN then return true end
     if checkRequirements and text then
       local r, g, b = line:GetTextColor()
-      if r > 0.8 and g < 0.3 and b < 0.3 then
+      local red = r > 0.8 and g < 0.3 and b < 0.3
+      if skillOnly then
+        text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        local name, needed = text:match(skillPattern)
+        if name then
+          if belowRank(name, needed, red) then required = needed end
+        elseif red and not text:find("%d") and text:match(professionPattern) then
+          required = required or ""
+        end
+      elseif red then
         text = text:gsub("|c%x%x%x%x%x%x%x%x", "")
         required = text:match("%((%d+)%)") or text:match("%d+") or required or ""
       end
@@ -170,6 +200,7 @@ hooksecurefunc("MerchantFrame_UpdateMerchantInfo", markRecipes)
 if MerchantFrame_UpdateBuybackInfo then hooksecurefunc("MerchantFrame_UpdateBuybackInfo", clearMarkers) end
 Q.On(key, refresh)
 Q.On(blockedKey, refresh)
+Q.On("recipeUseSkill", refresh)
 Q.On("recipeSwapSides", refresh)
 applyBags()
 events:RegisterEvent("BAG_UPDATE_DELAYED")

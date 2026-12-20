@@ -9,7 +9,7 @@ if not (FLT and spawns and spawns.npc and CreateMacro and EditMacro and DeleteMa
 -- this map (the nearest ones when they don't all fit). Pressing it targets a rare in range, and RareAlerts'
 -- PLAYER_TARGET_CHANGED alerts. Action buttons holding the macro glow while a rare's spawn spot is near.
 local Q, L = FLT.QoL, FLT.L
-local MACRO, ICON = "OFAE Rares", "Interface\\Icons\\INV_Misc_Spyglass_02"
+local MACRO, ICON = "Rares OFAE", "Interface\\Icons\\INV_Misc_Spyglass_02"
 local RANGE, TICK, MAX_BODY, LOGIN_DELAY = 140, 2, 255, 5
 local events = CreateFrame("Frame")
 local byMap, glows, gameNames, retries = {}, {}, {}, {}
@@ -122,6 +122,10 @@ local function say(text) DEFAULT_CHAT_FRAME:AddMessage("OneForAll Enhancer: " ..
 
 local function ensureMacro()
   if GetMacroInfo(MACRO) then return true end
+  if GetMacroInfo("OFAE Rares") then
+    EditMacro("OFAE Rares", MACRO, nil, nil)
+    return GetMacroInfo(MACRO) ~= nil
+  end
   if (GetNumMacros() or 0) >= (MAX_ACCOUNT_MACROS or 120) then return false end
   local icon = GetFileIDFromPath and GetFileIDFromPath(ICON) or ICON
   if not pcall(CreateMacro, MACRO, icon, "", false) or not GetMacroInfo(MACRO) then return false end

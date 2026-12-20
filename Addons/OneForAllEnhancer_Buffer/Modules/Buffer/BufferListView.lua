@@ -48,7 +48,9 @@ local function showTooltip(owner)
   local entry = owner.entry
   if dragging or not entry then return end
   GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
-  if entry.items then
+  if entry.custom then
+    GameTooltip:SetSpellByID(entry[1])
+  elseif entry.items then
     GameTooltip:SetItemByID(B.BestItem(entry) or entry.items[1])
   else
     GameTooltip:SetSpellByID(B.Rank(entry) or entry[1])
@@ -67,6 +69,12 @@ local function attachTooltip(owner)
 end
 
 -- Right side: a header, then the target checkboxes of the selected buff.
+local function changed(entry)
+  selected = entry
+  B.RefreshList()
+  if B.Refresh then B.Refresh() end
+end
+
 local function makeDetail()
   detail = CreateFrame("Frame", nil, frame)
   detail:SetPoint("TOPLEFT", LIST_WIDTH + 30, -78)
@@ -121,6 +129,27 @@ local function makeDetail()
     editing = nil
     self:ClearFocus()
   end)
+  detail.custom = CreateFrame("Frame", nil, detail)
+  detail.custom:SetSize(280, 100)
+  detail.custom:SetPoint("TOPLEFT", 12, -105)
+  detail.source = FLT.NewFS(detail.custom, nil, "OVERLAY", "GameFontHighlightSmall")
+  detail.source:SetPoint("TOPLEFT")
+  detail.source:SetWidth(270)
+  local edit = UI.GoldButton(detail.custom, L["Edit"], 110, 22, nil, 11)
+  edit:SetPoint("TOPLEFT", 0, -46)
+  edit:SetScript("OnClick", function() B.EditCustom(frame, selected, template, changed) end)
+  local remove = UI.GoldButton(detail.custom, L["Delete"], 150, 22, nil, 11)
+  remove:SetPoint("LEFT", edit, "RIGHT", 8, 0)
+  remove:SetScript("OnClick", function()
+    if detail.confirm == selected then
+      B.RemoveCustom(selected)
+      changed(nil)
+    else
+      detail.confirm = selected
+      remove:SetLabel(L["Delete buff?"])
+    end
+  end)
+  detail.remove = remove
   detail.boxes = {}
   -- one checkbox with an optional class icon; read and write get the selected buff's options
   local function add(key, text, x, y, read, write, coords)
@@ -171,6 +200,13 @@ local function refreshDetail()
   if editing and editing ~= selected then field:ClearFocus() end
   detail.timer:SetShown(selected and B.CanSetRebuffTime(selected) or false)
   if not editing then showRebuffTime(field, selected) end
+  detail.custom:SetShown(selected and selected.custom or false)
+  detail.confirm = nil
+  detail.remove:SetLabel(L["Delete"])
+  if selected and selected.custom then
+    detail.source:SetText(selected.item and (B.CustomItem(selected.item) or ("item:" .. selected.item))
+      or selected.spell and (B.SpellName(selected.spell) or ("spell:" .. selected.spell)) or L["Reminder only"])
+  end
   if not selected then
     detail.icon:SetTexture(nil)
     detail.name:SetText(L["Select a buff on the left."])
@@ -190,7 +226,7 @@ local function refreshDetail()
   combatBox:SetPoint("TOPLEFT", 10, detail.combatTop[group and "group" or items and "items" or "other"])
   for key, box in pairs(detail.boxes) do
     local hand = key == "mh" or key == "oh"
-    local show = (items and hand) or (group and not hand and key ~= "combat") or (key == "combat" and o and true)
+    local show = (items and hand) or (group and not hand and key ~= "combat") or (key == "combat" and not selected.custom and o and true)
     box:SetShown(show)
     if show then
       box:SetChecked(box.read(o) and true or false)
@@ -341,6 +377,9 @@ local function create()
   end, function() return child end)
   frame.picker:SetPoint("LEFT", label, "RIGHT", 10, 0)
 
+  local add = UI.GoldButton(frame, L["+ Add buff"], 165, 22, nil, 11)
+  add:SetPoint("TOPRIGHT", -16, -45)
+  add:SetScript("OnClick", function() B.EditCustom(frame, nil, template, changed) end)
   local scroll = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", 12, -78)
   scroll:SetPoint("BOTTOMLEFT", 12, 48)

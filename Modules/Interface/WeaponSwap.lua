@@ -17,7 +17,7 @@ local HANDS = { main = MAIN, off = OFF }
 
 local function say(text) DEFAULT_CHAT_FRAME:AddMessage("OneForAll Enhancer: " .. text, 1, 1, 1) end
 local function marker(n) return "#set" .. n end
-local function macroName(n) return "OFA Set " .. n end
+local function macroName(n) return "Set " .. n .. " OFAE" end
 local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 
 -- OneForAllCharDB.enhancerWeaponSwap = { count = 2..5, sets = { [n] = { main = item, off = item } }, filled = true,
@@ -128,7 +128,7 @@ local function swapMacros(count)
       local name, _, body = GetMacroInfo(index)
       local n = markerSet(body)
       if not n and perChar and name then
-        local byName = tonumber(name:match("^OFA Set (%d)$"))
+        local byName = tonumber(name:match("^Set (%d) OFAE$") or name:match("^OFAE? Set (%d)$"))
         if byName and byName <= count then n = byName end
       end
       if name and n then found[#found + 1] = { index = index, name = name, set = n } end
@@ -477,7 +477,7 @@ enhancer.WeaponSwap = {
     db.sets[db.count] = {}
     changed()
   end,
-  -- Only the last set goes, so the others keep their numbers. Our OFA Set N macro goes with it while it holds only
+  -- Only the last set goes, so the others keep their numbers. Our Set N OFAE macro goes with it while it holds only
   -- our lines; a macro the player wrote the #setN line into is theirs: they take the line out first.
   removeSet = function()
     local db = store()

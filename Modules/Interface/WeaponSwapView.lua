@@ -161,7 +161,7 @@ function enhancer.WeaponSwapEditor(parent, onResize)
   create:SetScript("OnClick", swap.createMacros)
   create:SetScript("OnEnter", function(self)
     tip(self, L["Create swap macros"], swap.charMacrosFull() and L["Your character macros are full. Delete one to make room."]
-      or L["Creates the missing \"OFA Set\" macros as character macros."])
+      or L["Creates the missing \"Set N OFAE\" macros as character macros."])
   end)
   create:SetScript("OnLeave", hideTip)
   local add = UI.GoldButton(box, L["Add set"], 90, 22, nil, 11)
@@ -170,7 +170,7 @@ function enhancer.WeaponSwapEditor(parent, onResize)
   add:SetScript("OnLeave", hideTip)
   local remove = UI.GoldButton(box, "", 110, 22, nil, 11)
   remove:SetScript("OnClick", swap.removeSet)
-  remove:SetScript("OnEnter", function(self) tip(self, self._label:GetText(), L["Its \"OFA Set\" macro is deleted with it."]) end)
+  remove:SetScript("OnEnter", function(self) tip(self, self._label:GetText(), L["Its \"Set N OFAE\" macro is deleted with it."]) end)
   remove:SetScript("OnLeave", hideTip)
   local footer = { create, add, remove }
 

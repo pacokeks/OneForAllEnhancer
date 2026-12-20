@@ -35,6 +35,7 @@ local MODES = {
   { key = "deaths", label = N"Deaths", type = TYPE.Deaths, kind = "death" },
   { key = "kills", label = N"Kills", log = "kills", kind = "count", spells = true },
 }
+MODES[#MODES + 1] = { key = "threat", label = N"Threat", kind = "threat" }
 Meter.MODES = {}
 Meter.MODE = {}
 local tracker = { key = "kicktracker", label = N"KickTracker" }
@@ -71,7 +72,7 @@ function core.Mode(cfg)
   return Meter.MODES[1]
 end
 for _, mode in ipairs(MODES) do
-  if mode.type or mode.log then
+  if mode.type or mode.log or (mode.kind == "threat" and UnitDetailedThreatSituation) then
     Meter.MODES[#Meter.MODES + 1] = mode
     Meter.MODE[mode.key] = mode
   end
@@ -139,7 +140,8 @@ end
 
 -- Rows of a mode and segment: list of { name, class, icon, guid, total, perSecond, deathRecapID, deathTime },
 -- the largest total (for the bar length) and the segment's seconds.
-function Meter.Rows(modeKey, segment)
+function Meter.Rows(modeKey, segment, fit)
+  if modeKey == "threat" then return core.ThreatRows(fit) end
   if modeKey == tracker.key and core.TrackerActive() then
     local rows = enhancer.KickTracker.Rows()
     return rows, rows[1] and rows[1].total or 0
@@ -181,6 +183,9 @@ end
 
 -- Right-hand text of a row: "total (per second)".
 function Meter.RightText(mode, row)
+  if mode.kind == "threat" then
+    return ("%s%s (%.1f%%)"):format(row.plus and "+" or "", Meter.Short(row.amount), row.percent or row.total)
+  end
   if mode.kind == "death" then return Meter.Clock(row.deathTime) end
   if mode.kind == "count" then return Meter.Short(row.total) end
   if mode.perSecondFirst then return ("%s (%s)"):format(Meter.Short(row.perSecond), Meter.Short(row.total)) end

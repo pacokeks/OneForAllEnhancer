@@ -240,7 +240,7 @@ function Settings.pages.bars(page)
     for _, refresh in ipairs(page.refreshers) do refresh() end
   end
   general(page, refreshAll)
-  page:macro("OFA Bars", "/ofabars settings", "INV_Misc_Book_09")
+  page:macro("Bars OFAE", "/ofabars settings", "INV_Misc_Book_09")
   -- moving
   local moveRow = page:row("Move bars", nil, nil, "Drag a bar by its green box. Bars snap to each other and to the screen edges; hold Shift for a free place. Also /ofae bars unlock. Not in combat.")
   local open = UI.GoldButton(moveRow, L["Open settings"], 180, 22, nil, 11)

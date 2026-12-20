@@ -124,7 +124,7 @@ function Settings.pages.buffer(page)
   local edit = UI.GoldButton(listRow, L["Edit"], 90, 22, nil, 11)
   edit:SetPoint("RIGHT", -10, 0)
   edit:SetScript("OnClick", function() if B.ToggleList then B.ToggleList() end end)
-  page:macro("Buffer", "/buffer", "Spell_Holy_WordFortitude")
+  page:macro("Buffer OFAE", "/buffer", "Spell_Holy_WordFortitude")
   page:opacity("bufferBgAlpha")
   finish()
 end

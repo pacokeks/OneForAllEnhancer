@@ -53,7 +53,7 @@ function Settings.pages.rolls(page)
   local open = UI.GoldButton(openRow, L["Open roll window"], 150, 22, nil, 11)
   open:SetPoint("RIGHT", -10, 0)
   open:SetScript("OnClick", function() RT.Show() end)
-  page:macro("RollTracker", "/rt", "INV_Misc_Dice_01")
+  page:macro("RollTracker OFAE", "/rt", "INV_Misc_Dice_01")
   option(page, "rollTrackerAutoOpen", N"Open when someone rolls", N"Opens the roll window as soon as a group member rolls.")
 
   page:heading("When to track")

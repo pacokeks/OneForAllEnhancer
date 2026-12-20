@@ -33,7 +33,9 @@ end
 
 local function icon(cast)
   local texture
-  if cast.item then
+  if cast.custom then
+    texture = cast.custom.icon
+  elseif cast.item then
     texture = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(cast.item)
   else
     texture = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(cast.spell)
@@ -43,7 +45,7 @@ end
 
 function B.ReminderText(cast)
   local target, name
-  if cast.item then
+  if cast.slot then
     target = cast.slot == 17 and L["Off hand"] or L["Main hand"]
     name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(cast.item) or ("item:" .. cast.item)
   else

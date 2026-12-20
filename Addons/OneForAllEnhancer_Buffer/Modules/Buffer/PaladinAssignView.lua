@@ -173,6 +173,7 @@ function PA.Show()
   if not frame then create() end
   frame:Show()
   frame:Raise()
+  PA.RequestMissing()
   PA.Refresh()
 end
 

@@ -40,6 +40,7 @@ local function closeWindow(win)
     if cfg == win.cfg then table.remove(core.list, i); break end
   end
   windows[win.cfg.id] = nil
+  core.SyncThreat()
   win.frame:Hide()
   core.PlaceAll()
   core.Save()
@@ -70,6 +71,7 @@ function core.MenuPick(win, key)
     if #core.list > 1 then closeWindow(win) end
     return
   elseif key == "reset" then
+    if core.Mode(win.cfg).key == "threat" then return end
     if core.Mode(win.cfg).key == "kicktracker" then
       if Q.Get("meterKickTrackerSkipConfirm") or not (StaticPopupDialogs and StaticPopup_Show) then
         resetTracker()
@@ -83,6 +85,7 @@ function core.MenuPick(win, key)
   elseif key == "settings" then Meter.OpenSettings(); return
   end
   core.Save()
+  core.SyncThreat()
   win:Refresh()
 end
 
@@ -106,6 +109,7 @@ function Meter.SetAllLocked(on)
 end
 
 function Meter.Refresh()
+  core.SyncThreat()
   if not shown() then return end
   -- OneForAll defers setting callbacks in combat, but the saved toggle changes immediately.
   if InCombatLockdown and InCombatLockdown() and not Q.Get("meterKickTracker") then closeTrackers(false) end
@@ -165,9 +169,16 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:RegisterEvent("PLAYER_TARGET_CHANGED")
+events:RegisterEvent("PLAYER_FOCUS_CHANGED")
+events:RegisterEvent("GROUP_ROSTER_UPDATE")
+events:RegisterEvent("UNIT_PET")
 events:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then load()
+  elseif event ~= "PLAYER_REGEN_ENABLED" then core.SyncThreat(true)
   elseif C_Timer and C_Timer.After then
+    core.SyncThreat(true)
     -- after a fight the server drops the secrecy a moment later; then the effective-time numbers can be worked out
     C_Timer.After(1, Meter.Refresh)
     C_Timer.After(3, Meter.Refresh)

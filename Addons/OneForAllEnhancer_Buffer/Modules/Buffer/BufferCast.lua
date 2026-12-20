@@ -53,6 +53,9 @@ local function prepare(cast)
   if cast.kind == "track" then
     local set = C_Minimap and C_Minimap.SetTracking or SetTracking
     if set then pcall(set, cast.track, true) end
+  elseif cast.customItem then
+    setMacro("/use [@player] item:" .. cast.item)
+    B.ItemAttempt(cast)
   elseif cast.kind == "item" then
     -- the popup asks before an enchant replaces another one
     setMacro("/use item:" .. cast.item .. "\n/use " .. cast.slot .. "\n/click StaticPopup1Button1")

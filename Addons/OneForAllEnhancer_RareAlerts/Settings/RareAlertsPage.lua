@@ -12,7 +12,7 @@ function Settings.pages.rares(page)
   page:option("rareAlertContainers", "Alert for treasure chests", "Alerts when a treasure chest is nearby. Chests you already opened stay silent.", 16)
   page:option("rareAlertEvents", "Alert for events", "Alerts when an event marker appears nearby.", 16)
   page:option("rareScanWorldMap", "Scan world map markers", "Also alerts for markers on the world map, not only on the minimap.", 16)
-  page:option("rareScanMacro", "Scan macro", "Keeps a macro \"OFAE Rares\" that targets the rares spawning near you. Press it while you travel to find rares that have no nameplate yet.", 16,
+  page:option("rareScanMacro", "Scan macro", "Keeps a macro \"Rares OFAE\" that targets the rares spawning near you. Press it while you travel to find rares that have no nameplate yet.", 16,
     "Put it on an action bar. Its button glows while a rare's spawn spot is within 140 yards. Turning this off deletes the macro.")
   page:option("rareScanSoftInteract", "Soft-interact scan", "Also checks what the game marks for interaction in front of you, up to 30 yards, so chests without a nameplate alert too. Changes three interaction settings of the game and restores them when turned off.", 16)
   page:option("rareAlertSound", "Alert sound", "Plays a sound with each alert.", 16)

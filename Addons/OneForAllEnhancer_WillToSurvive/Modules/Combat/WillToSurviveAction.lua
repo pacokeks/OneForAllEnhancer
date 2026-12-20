@@ -12,17 +12,18 @@ local bindingProblem, macroProblem
 local hooked
 local inert = "#showtooltip\n/stopmacro"
 -- One macro only, always under this name; an existing one is updated in place.
-local macroName = "Will to Survive"
+local macroName, prefixedName, oldName = "Survival OFAE", "OFAE Survival", "Will to Survive"
 
 -- Character macros first, then account macros.
-local function lookup()
+local function lookup(name)
+  name = name or macroName
   if not GetMacroInfo then return end
   local account = MAX_ACCOUNT_MACROS or 120
   for index = account + 1, account + (MAX_CHARACTER_MACROS or 18) do
-    if read(GetMacroInfo, index) == macroName then return index end
+    if read(GetMacroInfo, index) == name then return index end
   end
   for index = 1, account do
-    if read(GetMacroInfo, index) == macroName then return index end
+    if read(GetMacroInfo, index) == name then return index end
   end
 end
 
@@ -36,6 +37,17 @@ end
 
 local function saveMacro(body)
   W.Save("macro", { name = macroName, body = body })
+end
+
+local function migrateMacro(macro)
+  if type(macro) ~= "table" or (macro.name ~= oldName and macro.name ~= prefixedName) or lookup() then return end
+  local index = lookup(macro.name)
+  if not index or read(GetMacroBody, index) ~= macro.body then return end
+  index = read(EditMacro, index, macroName, nil, nil) or index
+  if read(GetMacroInfo, index) == macroName then
+    saveMacro(macro.body)
+    return true
+  end
 end
 
 local function syncMacro(profile, body)
@@ -96,6 +108,7 @@ local function rebuild()
   local rows, body
   if enabled then rows, body = W.Build(profile) else rows, body = {}, inert end
   macroProblem = nil
+  if migrateMacro(profile.macro) then profile = W.Character() end
   if activeBody ~= body or (type(profile.macro) == "table" and profile.macro.body ~= body) then
     syncMacro(profile, body)
   end
@@ -132,17 +145,19 @@ function W.SetKey(key)
   W.Save("key", key)
 end
 
--- An explicit request rewrites the "Will to Survive" macro, also one the player edited or an old one.
+-- An explicit save also reuses an edited legacy macro.
 local function storeMacro()
   rebuild()
-  local index = lookup()
+  local index = lookup() or lookup(prefixedName) or lookup(oldName)
   if index then
-    if read(GetMacroBody, index) ~= activeBody then read(EditMacro, index, nil, nil, activeBody) end
+    if read(GetMacroInfo, index) ~= macroName or read(GetMacroBody, index) ~= activeBody then
+      index = read(EditMacro, index, macroName, nil, activeBody) or index
+    end
   else
     read(CreateMacro, macroName, 134400, activeBody, true)
     index = lookup()
   end
-  if index and read(GetMacroBody, index) == activeBody then
+  if index and read(GetMacroInfo, index) == macroName and read(GetMacroBody, index) == activeBody then
     saveMacro(activeBody)
     return index
   end

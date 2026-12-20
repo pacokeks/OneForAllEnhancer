@@ -102,7 +102,8 @@ local function rowEnter(bar)
   GameTooltip:SetOwner(bar, "ANCHOR_NONE")
   GameTooltip:ClearAllPoints()
   GameTooltip:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 2)
-  GameTooltip:AddLine(Meter.DisplayName(row.name), classColor(row.class))
+  local name = mode.kind == "threat" and not row.rank and row.name or Meter.DisplayName(row.name)
+  GameTooltip:AddLine(name, classColor(row.class))
   if mode.kind == "death" then deathTooltip(row)
   elseif mode.type or mode.spells then spellTooltip(win, row, mode)
   else GameTooltip:AddDoubleLine(L[mode.label], Meter.RightText(mode, row), 1, 1, 1, 1, 1, 1) end
@@ -248,26 +249,43 @@ local function layoutCounts(bar, width)
   bar.left:SetPoint("RIGHT", bar, "RIGHT", -3 * width, 0)
 end
 
+function core.ThreatColor(row)
+  if row.mine and Q.Get("meterThreatHighlight") then
+    local c = Q.Get("meterThreatColor")
+    if type(c) == "table" then return c[1], c[2], c[3] end
+  end
+  if row.rank and Q.Get("meterThreatClasses") then return classColor(row.class) end
+  if row.risk then
+    local risk = row.risk / 100
+    return math.min(1, risk), math.min(1, math.abs(1 - risk)), 0
+  end
+  local danger = math.min(2, row.total / 50)
+  return math.min(1, danger), math.min(1, 2 - danger), 0
+end
+
 function Window:Refresh()
   local cfg = self.cfg
   local mode = core.Mode(cfg)
   if not mode then return end
-  local rows, top, duration = Meter.Rows(mode.key, cfg.segment)
+  local threat = mode.key == "threat"
+  local fit = threat and core.RowsThatFit(self.frame:GetHeight())
+  local rows, top, duration = Meter.Rows(mode.key, cfg.segment, fit)
   local title = L[mode.label]
   local tracker = mode.key == "kicktracker"
-  if tracker ~= (self.tracker or false) then
+  if tracker ~= (self.tracker or false) or threat ~= (self.threat or false) then
+    self.threat = threat
     self.tracker = tracker
-    core.TrackerToolbar(self, tracker)
-    if not tracker then
+    core.ModeToolbar(self, tracker, threat)
+    if not tracker and self.heads then
       self.headerWidth = nil
       for _, head in ipairs(self.heads) do head:Hide() end
     end
   end
-  if not tracker and cfg.segment == "overall" then title = title .. " - " .. L["Overall"] end
+  if not threat and not tracker and cfg.segment == "overall" then title = title .. " - " .. L["Overall"] end
   local clock = Meter.Clock(duration)
   self.titleText:SetText(title)
   self.clockText:SetText(clock ~= "" and ("[" .. clock .. "]") or "")
-  local fit = core.RowsThatFit(self.frame:GetHeight())
+  fit = fit or core.RowsThatFit(self.frame:GetHeight())
   local width, offset = nil, 0
   if tracker then
     width = math.min(40, math.floor((self.frame:GetWidth() - 32) / 4))
@@ -284,10 +302,16 @@ function Window:Refresh()
       self.rows[i] = bar
       bar.data = row
       bar:SetMinMaxValues(0, top)
-      bar:SetValue(row.total)
-      bar:SetStatusBarColor(classColor(row.class))
+      bar:SetValue(row.fill or row.total)
+      if threat then bar:SetStatusBarColor(core.ThreatColor(row)) else bar:SetStatusBarColor(classColor(row.class)) end
       setIcon(bar.icon, row)
-      bar.left:SetText(("%d. %s"):format(i, Meter.DisplayName(row.name)))
+      if threat and not row.rank then
+        bar.left:SetText(row.name)
+      else
+        local name = Meter.DisplayName(row.name)
+        if row.pet then name = L["%s (pet)"]:format(name) end
+        bar.left:SetText(("%d. %s"):format(row.rank or i, name))
+      end
       if bar.countWidth ~= width or (bar.offset or 0) ~= offset then
         bar.countWidth, bar.offset = width, offset
         local y = -(i - 1) * (ROW_H + GAP) - offset

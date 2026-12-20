@@ -21,8 +21,7 @@ end
 local CLASS_NUM, BLESS_ID, AURA_ID = index(CLASS_ID, 9), index(BLESS_KEY, 6), index(AURA_KEY, 8)
 
 local function on() return Q.Get("buffer") and Q.Get("bufferPallyPower") end
-local function shortName(name) return name and (name:match("^([^%-]+)") or name) end
-local function isMe(name) return PA.NamesMatch(name, PA.Me()) end
+local isMe = PA.IsMe
 local function digit(text, i) return tonumber(text:sub(i, i)) or 0 end
 local function knownAt(numbers, i) local c = numbers:sub(i * 2 - 1, i * 2 - 1); return (c ~= "" and c ~= "n") or nil end
 
@@ -45,7 +44,7 @@ local function isLeader(name)
   local function check(unit)
     if not UnitExists(unit) then return false end
     local unitName = GetUnitName and GetUnitName(unit, true) or UnitName(unit)
-    return PA.NamesMatch(shortName(unitName), name)
+    return PA.Identity(unitName) == name
       and (UnitIsGroupLeader(unit) or (IsInRaid() and UnitIsGroupAssistant(unit))) or false
   end
   if check("player") then return true end
@@ -103,27 +102,24 @@ PA.OnSetOther = function(owner, kind, class, value)
 end
 
 local function record(name)
-  local found = PA.Cache(name)
-  if not found then
-    found = { blessings = {}, known = {} }
-    PA.Store(name, found)
-  end
-  found.blessings, found.known = found.blessings or {}, found.known or {}
-  found.pp, found.wire = true, found.wire or name
+  local found, key = PA.Peer(name)
+  found.pp, found.wire = true, key
   return found
 end
 
 function PP.OnMessage(text, sender)
   if type(text) ~= "string" or not sender then return end
   local raw = sender
-  sender = shortName(sender)
-  if isMe(sender) then return end
+  sender = PA.Identity(sender)
+  if not sender or isMe(sender) then return end
   local mineChanged
   -- apply a change to the paladin it names, if the sender may change that paladin
   local function change(name, fn)
+    name = PA.Identity(name)
+    if not name then return end
     local mine = isMe(name)
     local rec = mine and PA.Mine() or record(name)
-    if not (isLeader(sender) or not rec.lock) then return end
+    if rec.lock and sender ~= name and not isLeader(sender) then return end
     fn(rec)
     mineChanged = mineChanged or mine
   end
@@ -136,6 +132,7 @@ function PP.OnMessage(text, sender)
     if not numbers then return end
     local rec = record(sender)
     for i, key in ipairs(BLESS_KEY) do rec.known[key] = knownAt(numbers, i) end
+    rec.received = true
     rec.blessings = {}
     for i, class in ipairs(CLASS_ID) do rec.blessings[class] = BLESS_KEY[digit(assign, i)] end
   elseif text:find("^ASELF ") then
@@ -180,18 +177,10 @@ end
 
 local events = CreateFrame("Frame")
 if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
-local wasInGroup = false
+function PA.RequestPP(target)
+  send("REQ", target and "WHISPER", target)
+end
 events:SetScript("OnEvent", function(_, event, prefix, text, _, sender)
-  if not on() then return end
-  if event == "CHAT_MSG_ADDON" then
-    if prefix == PREFIX then PP.OnMessage(text, sender) end
-    return
-  end
-  local inGroup = IsInGroup()
-  -- joining: ask the PallyPower paladins for their state
-  if inGroup and not wasInGroup then C_Timer.After(2, function() send("REQ") end) end
-  wasInGroup = inGroup
+  if on() and prefix == PREFIX then PP.OnMessage(text, sender) end
 end)
 events:RegisterEvent("CHAT_MSG_ADDON")
-events:RegisterEvent("GROUP_ROSTER_UPDATE")
-events:RegisterEvent("PLAYER_ENTERING_WORLD")

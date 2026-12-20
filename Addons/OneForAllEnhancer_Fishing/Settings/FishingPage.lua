@@ -187,7 +187,7 @@ function Settings.pages.fishing(page)
   local journal = page:row("Fishing journal", "Fish, zones, lures and gear with numbers and prices.", nil,
     "Also opens with /ofafishing and from the session window.")
   button(journal, 110, L["Open"]):SetScript("OnClick", function() if F.ToggleJournal then F.ToggleJournal() end end)
-  page:macro("Fishing journal", "/ofafishing", "Trade_Fishing")
+  page:macro("Fishing OFAE", "/ofafishing", "Trade_Fishing")
   page:option("fishingJournal", "Button on the Fishing window", "Opens the journal beside it.", 16)
   page:option("fishingProfessionList", "Fish in the Fishing window's list", "Caught fish, lures and gear below the recipes.", 16,
     "Click an entry there to open it in the journal.")

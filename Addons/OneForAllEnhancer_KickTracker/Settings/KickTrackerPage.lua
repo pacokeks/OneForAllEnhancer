@@ -14,7 +14,7 @@ function Settings.pages.kicks(page)
     end)
   local finish = page:collapsible(function() return Q.Get("kickTracker") end)
   page:option("kickTrackerAutoOpen", "Open on login and reload", "Automatically opens the KickTracker window after login or /reload.")
-  page:macro("KickTracker", "/kt", "Ability_Kick")
+  page:macro("KickTracker OFAE", "/kt", "Ability_Kick")
   page:checkbox("Detailed tooltip", "Shows targets and interrupted casts when you hover a name.",
     nil, function() return Q.Get("kickTrackerDetailed") end, function(value) Q.Set("kickTrackerDetailed", value) end,
     "Hovering a name also shows which mobs or players each spell hit, which casts were interrupted and how often. Interrupted casts are seen only on units you can see (target, focus, nameplates).")

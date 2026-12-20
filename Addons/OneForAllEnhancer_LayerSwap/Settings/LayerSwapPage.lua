@@ -26,6 +26,6 @@ function Settings.pages.layers(page)
   local open = FLT.UI.GoldButton(row, L["Open"], 74, 22)
   open:SetPoint("RIGHT", reset, "LEFT", -6, 0)
   open:SetScript("OnClick", S.Toggle)
-  page:macro("LayerSwap", "/layer", "Spell_Arcane_PortalStormWind")
+  page:macro("LayerSwap OFAE", "/layer", "Spell_Arcane_PortalStormWind")
   page:opacity("layerBgAlpha")
 end

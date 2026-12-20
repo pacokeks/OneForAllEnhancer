@@ -91,5 +91,21 @@ function Settings.pages.meter(page)
     "Only when the dungeon or raid differs from the last one: dying and running back in keeps the numbers.")
   local now = page:row("Reset meter", "Clears all meter data. This also clears Details.")
   button(now, "Reset meter", 110, function() Meter.ConfirmReset() end)
+  if Meter.MODE.threat then
+    page:heading("Threat")
+    local speed = page:row("Threat update interval", "Seconds between updates.")
+    page:slider(speed, 0.2, 3, function() return Q.Get("meterThreatSpeed") or 1 end,
+      function(value) Q.Set("meterThreatSpeed", value) end, 0.2)
+    page:option("meterThreatFocus", "Prefer focus over target")
+    page:option("meterThreatAbsolute", "Absolute threat", "Rank by amount and compare with the tank.")
+    page:option("meterThreatPull", "Show aggro thresholds")
+    page:option("meterThreatPets", "Show party pets")
+    page:option("meterThreatSubgroup", "Only my raid subgroup")
+    page:option("meterThreatGouge", "Gouge mode", "Show the off-tank threshold on bosses that disable the tank.")
+    page:option("meterThreatSound", "High threat warning", "Play a sound at 90% threat unless you are tanking.")
+    page:option("meterThreatClasses", "Use class colors for threat")
+    page:option("meterThreatHighlight", "Highlight my threat bar")
+    colourSwatch(page, N"My threat color", nil, "meterThreatColor", { 1, 1, 1 })
+  end
   finish()
 end
