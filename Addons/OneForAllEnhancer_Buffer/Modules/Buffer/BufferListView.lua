@@ -106,6 +106,7 @@ local function makeDetail()
   field:SetSize(55, 22)
   field:SetPoint("RIGHT", -2, 10)
   field:SetAutoFocus(false)
+  enhancer.Settings.Hint(field, L["Rebuff time"], L["Seconds. Leave blank for the global setting."])
   field:SetNumeric(true)
   detail.rebuffTime = field
   local hint = FLT.NewFS(timer, nil, "OVERLAY", "GameFontDisableSmall")
@@ -137,9 +138,11 @@ local function makeDetail()
   detail.source:SetWidth(270)
   local edit = UI.GoldButton(detail.custom, L["Edit"], 110, 22, nil, 11)
   edit:SetPoint("TOPLEFT", 0, -46)
+  enhancer.Settings.Hint(edit, nil, L["Add or edit a custom buff. Save to keep the changes or cancel to discard them."])
   edit:SetScript("OnClick", function() B.EditCustom(frame, selected, template, changed) end)
   local remove = UI.GoldButton(detail.custom, L["Delete"], 150, 22, nil, 11)
   remove:SetPoint("LEFT", edit, "RIGHT", 8, 0)
+  enhancer.Settings.Hint(remove, nil, L["Click twice to remove the selected custom buff from the list."])
   remove:SetScript("OnClick", function()
     if detail.confirm == selected then
       B.RemoveCustom(selected)
@@ -169,6 +172,9 @@ local function makeDetail()
       if selected then write(options(selected), self:GetChecked() and true or false) end
       B.RefreshList()
     end)
+    local hint = (key == "mh" or key == "oh") and L["Choose which weapon should receive this effect. Both hands can be selected."]
+      or key == "combat" and L["At the start of combat, the wheel can cast the first missing buff marked for combat once. It then returns to zooming."] or L["Only me overrides class and role filters. Enable By role to choose individual roles."]
+    enhancer.Settings.Hint(box, text, hint)
     detail.boxes[key] = box
   end
   add("self", L[N"Only me"], 10, -66, function(o) return o.selfOnly end, function(o, v) o.selfOnly = v end)
@@ -289,6 +295,8 @@ local function makeRow(index)
   row.card = UI.CardRow(row)
   row.assigned = false
   row.check = checkbox(row, 20)
+  local hint = L["Select a buff to edit its targets. The checkbox enables it for the selected template."]
+  enhancer.Settings.Hint(row.check, L["Buffs"], hint)
   row.check:SetPoint("LEFT", 2, 0)
   row.check:SetScript("OnClick", function(self)
     options(row.entry).on = self:GetChecked() and true or false
@@ -374,11 +382,12 @@ local function create()
   frame.picker = enhancer.PopupDropdown(frame, 140, options, function() return template end, function(key)
     template = key
     B.RefreshList()
-  end, function() return child end)
+  end, function() return child end, L["Select a buff to edit its targets. The checkbox enables it for the selected template."])
   frame.picker:SetPoint("LEFT", label, "RIGHT", 10, 0)
 
   local add = UI.GoldButton(frame, L["+ Add buff"], 165, 22, nil, 11)
   add:SetPoint("TOPRIGHT", -16, -45)
+  enhancer.Settings.Hint(add, nil, L["Add or edit a custom buff. Save to keep the changes or cancel to discard them."])
   add:SetScript("OnClick", function() B.EditCustom(frame, nil, template, changed) end)
   local scroll = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", 12, -78)
@@ -402,6 +411,7 @@ local function create()
   if PA and PA.Active() and PA.Toggle then
     local blessings = UI.GoldButton(frame, L["Blessings..."], 120, 22, nil, 11)
     blessings:SetPoint("BOTTOMLEFT", 14, 14)
+    enhancer.Settings.Hint(blessings, nil, L["Choose a blessing for each class and your aura. Synced with the other paladins in your group."])
     blessings:SetScript("OnClick", PA.Toggle)
   end
   frame:SetScript("OnShow", B.RefreshList)

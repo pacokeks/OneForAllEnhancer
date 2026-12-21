@@ -57,6 +57,7 @@ function S.Search(guild)
   if not target and not S.current then
     return S.Status(L["Reading your layer first: target or mouse over an NPC."])
   end
+  if not guild and InCombatLockdown() then return S.Status(L["Try again after combat."]) end
   S.searchedAt = GetTime()
   local r = { guild = guild, sent = {}, replied = {}, hosts = {}, queue = {}, rounds = 0, count = 0,
     want = target and target.key, text = S.RequestText(target and target.id) }

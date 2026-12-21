@@ -19,22 +19,33 @@ end
 -- One switch: label, the settings page's description below it and a green tag on recommended rows. Returns its
 -- refresh function and its height.
 local function switchRow(parent, row, y)
-  local check = FLT.SkinBlizz(CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate"))
+  local holder = CreateFrame("Frame", nil, parent)
+  holder:SetPoint("TOPLEFT", 20, y)
+  holder:SetPoint("TOPRIGHT", -20, y)
+  holder:EnableMouseMotion(true)
+  local check = FLT.SkinBlizz(CreateFrame("CheckButton", nil, holder, "UICheckButtonTemplate"))
   check:SetSize(24, 24)
-  check:SetPoint("TOPLEFT", 20, y)
+  check:SetPoint("TOPLEFT")
   check:SetScript("OnClick", function(self) Setup.Set(row, self:GetChecked() and true or false) end)
-  local label = text(parent, "GameFontHighlight", L[row[2]])
+  local label = text(holder, "GameFontHighlight", L[row[2]])
   label:SetPoint("TOPLEFT", check, "TOPRIGHT", 4, -1)
-  local about = text(parent, "GameFontDisableSmall", L[row[3]])
+  local about = text(holder, "GameFontDisableSmall", L[row[3]])
   about:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -2)
   about:SetWidth(W - 100)
   about:SetJustifyH("LEFT")
   if row.rec then
-    local tag = text(parent, "GameFontNormalSmall", L["Recommended"])
+    local tag = text(holder, "GameFontNormalSmall", L["Recommended"])
     tag:SetPoint("LEFT", label, "RIGHT", 8, 0)
     tag:SetTextColor(0.45, 0.85, 0.40)
   end
-  return function() check:SetChecked(Setup.Get(row)) end, 30 + (about:GetStringHeight() or 11)
+  local height = 30 + (about:GetStringHeight() or 11)
+  holder:SetHeight(height - 2)
+  holder.title, holder.subtitle = label, about
+  holder.helpText = L[row.tip or enhancer.Settings.setupTips[row[1]] or row[3]]
+  local builder = enhancer.Settings.Builder
+  builder:shareHelp(holder, holder)
+  builder:shareHelp(holder, check)
+  return function() check:SetChecked(Setup.Get(row)) end, height
 end
 
 local function optionPage(parent, page, rows)
@@ -100,14 +111,15 @@ local function create()
   body:SetPoint("BOTTOMRIGHT", -10, 52)
   views = { textPage(body, L["Welcome to OneForAll Enhancer"],
     L["A short tour through the most notable Enhancer options, one topic per page."] .. "\n\n"
-      .. L["%s switches on what the Enhancer suggests. You can also skip this: everything can be changed later in OneForAll > Quality of Life > Enhancer."]
+      .. L["Changes are saved immediately. %s turns on the marked options. You can skip setup and return with /ofae setup."]
         :format(GOLD .. L["Recommended settings"] .. "|r")) }
   for _, page in ipairs(Setup.pages) do
     local rows = Setup.Rows(page)
     if #rows > 0 then views[#views + 1] = optionPage(body, page, rows) end -- a page whose sub-addons are all off is left out
   end
   views[#views + 1] = textPage(body, L["All set!"],
-    L["Everything here and much more is in OneForAll > Quality of Life > Enhancer and the (Enh.) pages below it. Some options need a UI reload (/reload)."]
+    (enhancer.Standalone and L["Open Enhancer settings with /ofae. Some options need a UI reload (/reload)."]
+      or L["Everything here and much more is in OneForAll > Quality of Life > Enhancer and the (Enh.) pages below it. Some options need a UI reload (/reload)."])
       .. "\n\n" .. L["Open this setup again with /ofae setup or on the Enhancer page."])
 
   local back = UI.GoldButton(f, L["Back"], 160, 26, nil, 13)
@@ -141,20 +153,23 @@ local function create()
     settings:SetShown(last)
     nextButton:SetLabel(last and L["Done"] or L["Next"])
   end
+  enhancer.Settings.Hint(back, nil, L["Move between setup pages. Changes to checkboxes apply immediately and are kept when you close setup."])
   back:SetScript("OnClick", function() current = math.max(1, current - 1); refresh() end)
+  enhancer.Settings.Hint(nextButton, nil, L["Move between setup pages. Changes to checkboxes apply immediately and are kept when you close setup."])
   nextButton:SetScript("OnClick", function()
     if current == #views then f:Hide() else current = current + 1; refresh() end
   end)
+  enhancer.Settings.Hint(skip, nil, L["Close setup without applying the recommended settings."])
   skip:SetScript("OnClick", function() f:Hide() end)
   recommended:SetScript("OnClick", function()
     Setup.Recommended()
     if current == 1 then current = #views end -- straight to the closing page
     refresh()
   end)
+  enhancer.Settings.Hint(settings, nil, L["Open the full settings window to search for options and customize individual modules."])
   settings:SetScript("OnClick", function()
     f:Hide()
-    FLT:OpenPanel("qol")
-    if enhancer.settingsAttached then UI.QoLSelect("enhancer") end
+    Setup.OpenSettings()
   end)
   return f
 end

@@ -91,7 +91,7 @@ local function names(mode)
 end
 
 local function designPicker(page, label, mode, get, set, text)
-  local row = page:row(label, nil, -50)
+  local row = page:row(label, nil, -50, mode == "default" and N"Choose the design used by characters that follow the default." or N"Choose the layout to copy, then enter a new profile name and press Enter.")
   local picker, show = dropdown(row, 248, function() return names(mode) end,
     function(name) return get() == name end, set, text or get)
   picker:SetPoint("RIGHT", -10, 0)
@@ -120,6 +120,7 @@ local function profiles(page, refresh, compact)
     showProfile()
     remove:SetEnabled(not P.IsPreset(P.Active()))
   end)
+  Settings.Hint(remove, L["Delete"], L["After confirmation, deletes the shared profile and this character’s edits to it. If it was the default, Default takes its place."])
   remove:SetScript("OnClick", function()
     local name = P.Active()
     if P.IsPreset(name) then return end
@@ -160,7 +161,7 @@ local function profiles(page, refresh, compact)
   local add = UI.GoldButton(newRow, L["Save as"], 118, 22, nil, 11)
   add:SetPoint("TOPRIGHT", -10, -27)
   add:SetScript("OnClick", create)
-  local actions = page:row("Profile", nil, -50)
+  local actions = page:row("Profile", nil, -50, "Save overwrites the shared design. Reset discards your character’s unsaved changes.")
   local save = UI.GoldButton(actions, L["Save"], 128, 22, nil, 11)
   save:SetPoint("RIGHT", -10, 0)
   local reset = UI.GoldButton(actions, L["Reset"], 128, 22, nil, 11)
@@ -213,24 +214,24 @@ local function controls(page, kind)
       page:checkbox("Show hotkeys", nil, nil, get("hotkeys"), set("hotkeys"), "Shows the key bound to each button.")
       page:checkbox("Show macro names", nil, nil, get("macros"), set("macros"), "Shows the name of a macro on its button.")
     end
-    holder = page:row("Buttons")
+    holder = page:row("Buttons", nil, nil, "Choose how many buttons to display and how many rows to spread them across. More rows make a narrower bar.")
     slider(holder, 1, 12, get("buttons"), set("buttons"))
-    holder = page:row("Rows")
+    holder = page:row("Rows", nil, nil, "Choose how many buttons to display and how many rows to spread them across. More rows make a narrower bar.")
     slider(holder, 1, 12, get("rows"), set("rows"))
-    holder = page:row("Gap between buttons")
+    holder = page:row("Gap between buttons", nil, nil, "Zero places buttons edge to edge. Negative spacing can overlap them.")
     slider(holder, -5, 20, get("padding"), set("padding"))
   elseif kind == "bags" then
     oneBag(page)
   elseif kind == "micro" then
-    holder = page:row("Gap between buttons")
+    holder = page:row("Gap between buttons", nil, nil, "Zero places buttons edge to edge. Negative spacing can overlap them.")
     slider(holder, -5, 20, get("padding"), set("padding"))
   elseif kind == "xp" then
     holder = page:row("Status bar width", nil, nil, "Width of the experience and reputation bars.")
     slider(holder, 200, 1600, get("width"), set("width"))
   end
-  holder = page:row("Size in percent")
+  holder = page:row("Size in percent", nil, nil, "100 keeps the original size of the selected bar. Increasing it also enlarges its buttons.")
   slider(holder, 50, 200, percent("scale"))
-  holder = page:row("Opacity in percent")
+  holder = page:row("Opacity in percent", nil, nil, "Zero makes the bar invisible. To disable it, use the bar’s visibility switch.")
   slider(holder, 0, 100, percent("alpha"))
 end
 
@@ -281,7 +282,7 @@ Bars.BuildSettings = function(page, kind, refresh)
     page:checkbox("Move in Blizzard Edit Mode", nil, nil, function() return P.Option("barsEditMode") ~= false end,
       function(on) P.SetOption("barsEditMode", on) end, "Opening Edit Mode unlocks these bars. Click a bar to open its settings.")
     oneBag(page)
-    snap(page)
+    snap(page, N"Bars snap to each other and to the screen edges. Hold Shift to move freely.")
     page:checkbox("Snap while dragging", nil, nil, function() return P.Option("barsSnapLive") end,
       function(on) P.SetOption("barsSnapLive", on) end, "Bars jump into place while you drag them, not only when you let go.")
     local distance = page:row("Snap distance (UI units)", nil, -50, "How close a bar must come to another bar or the screen edge before it snaps.")

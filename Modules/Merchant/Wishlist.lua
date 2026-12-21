@@ -170,6 +170,7 @@ function UI.CreateGearPlanner(parent)
   end
   if not wishTab then return frame end
   local button = UI.GoldButton(right, L["Overview"], 96, 20, nil, 11)
+  enhancer.Settings.Hint(button, L["Wishlist"], L["Shows all wishlist entries together. Group by source to sort them by dungeon or profession."])
   button:SetPoint("TOPRIGHT", -32, -76)
   button:Hide()
   button:SetScript("OnClick", function()

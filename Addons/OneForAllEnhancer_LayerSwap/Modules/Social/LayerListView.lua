@@ -21,6 +21,7 @@ function S.BuildList(parent)
   for i = 1, 7 do
     local b = UI.GoldButton(list, "", 228, 24)
     b:SetPoint("TOPLEFT", 0, -(i - 1) * 27)
+    enhancer.Settings.Hint(b, L["Layer Swap"], L["Choose a destination before searching. A previously seen layer may have no host now."])
     b:SetScript("OnClick", choose)
     buttons[i] = b
   end

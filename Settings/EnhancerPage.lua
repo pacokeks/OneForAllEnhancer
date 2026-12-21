@@ -7,6 +7,25 @@ local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
 -- rows of features that extend OneForAll's own windows or data: left out when Enhancer runs without OneForAll
 local withOneForAll = not enhancer.Standalone
 
+-- Also used by the setup wizard before this page is opened.
+local tips = {
+  easyItemDestroy = N"For valuable items the game asks you to type a word; the Enhancer fills it in. The confirmation window still appears, so one slip destroys nothing.",
+  merchantKnownRecipes = N"A green recipe is already in your profession book, so you don't buy it twice.",
+  trainerTrainAll = N"Hover the button to see how many skills it learns and what they cost in total.",
+  questRewardVendorPrices = N"Helps when no reward is an upgrade: take the one that sells for the most.",
+  corpseGlow = N"Press the interact key to loot the highlighted corpse. Interact settings the Enhancer changed are restored when you turn this off.",
+  questObjectGlow = N"Shows which plant, crate or other object belongs to one of your quests. Interact settings the Enhancer changed are restored when you turn this off.",
+  chatScrollback = N"Saves the last lines of each chat tab when you log out or reload and shows them again afterwards.",
+  groupSearchFilter = N"Look for the Filter button in the group browser. Only solo players are filtered; groups are always shown.",
+  dungeonTimes = N"In OneForAll's run history, the Times archive button shows the recorded times for this character or all characters.",
+  mapSpiritHealers = N"Helps you find the nearest Spirit Healer when you run back as a ghost.",
+  playerTooltipTalents = N"Talents are read by inspecting, so the player must be close enough to inspect.",
+  gatheringSkillRequirements = N"If your skill is too low, it also shows how many points you are missing.",
+  keepOrTossTooltip = N"Without Questie this option does nothing.",
+  learnedSpellBar = N"For each new ability a window asks whether to put it in a free slot of your main action bar. Not in combat or while a trainer window is open.",
+}
+Settings.setupTips = tips
+
 -- Main Enhancer page. Sections follow the folder layout under Modules\.
 function Settings.pages.enhancer(page)
   page:heading("Interface")
@@ -34,7 +53,7 @@ function Settings.pages.enhancer(page)
   page:option("dungeonGroupLoot", "Group Loot in dungeons", "Switch to Group Loot when you enter a dungeon as party leader or become leader inside.")
   page:option("hearthstoneCooldown", "Hearthstone cooldown", "Show the remaining cooldown on the Hearthstone icon in Blizzard bags and Bagnon.")
   page:option("easyItemDestroy", "Easy item destroy", "Skip typing the confirmation text when destroying items. You still confirm with a click.", nil,
-    "For valuable items the game asks you to type a word; the Enhancer fills it in. The confirmation window still appears, so one slip destroys nothing.")
+    tips.easyItemDestroy)
   page:option("autoCollectMail", "Collect mail automatically", "Takes gold and items from all mails when you open the mailbox. Cash-on-delivery mails are left alone.", nil,
     "Stops when your bags are full or the game reports another error, until you open the mailbox again.")
   if withOneForAll then
@@ -68,7 +87,7 @@ function Settings.pages.enhancer(page)
 
   page:heading("NPCs & Vendors")
   page:option("merchantKnownRecipes", "Highlight learned recipes", "Marks recipes you already know in green at merchants.", nil,
-    "A green recipe is already in your profession book, so you don't buy it twice.")
+    tips.merchantKnownRecipes)
   page:option("merchantBlockedRecipes", "Mark recipes you can't learn yet", "Shows a red X and the required skill or level at vendors, in bags and in the bank.")
   page:option("recipeUseSkill", "Compare profession skill", "Turn off to use the crafted item’s required level instead.", 16)
   page:option("recipeSwapSides", "Swap X and level", "Puts the red X on the left and the level on the right.", 16)
@@ -80,15 +99,15 @@ function Settings.pages.enhancer(page)
     page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
   end
   page:option("trainerTrainAll", "Train All button", "Adds a button to learn all available skills at class and profession trainers.", nil,
-    "Hover the button to see how many skills it learns and what they cost in total.")
+    tips.trainerTrainAll)
   page:option("questRewardVendorPrices", "Quest reward vendor prices", "Shows the vendor price per item on quest rewards.", nil,
-    "Helps when no reward is an upgrade: take the one that sells for the most.")
+    tips.questRewardVendorPrices)
 
   page:heading("Sparkles")
   page:checkbox("Sparkles on lootable corpses", "Highlights your nearby lootable interaction target. Enables the interact key.", nil,
     function() return Q.Get("corpseGlow") end,
     function(value) Q.Set("corpseGlow", value); page.refreshLayout() end,
-    "Press the interact key to loot the highlighted corpse. Interact settings the Enhancer changed are restored when you turn this off.")
+    tips.corpseGlow)
   local finishCorpses = page:collapsible(function() return Q.Get("corpseGlow") end)
   page:option("corpseGlowAll", "All lootable corpses", "Also highlights every corpse you can loot that still has a nameplate.", 16,
     "Without this, only the corpse you would loot with the interact key sparkles.")
@@ -111,7 +130,7 @@ function Settings.pages.enhancer(page)
   page:option("enemyGlowQuestOnly", "Quest enemies only", "Only highlights enemies you still need to kill or loot for a quest.", 16)
   finishEnemies()
   page:option("questObjectGlow", "Sparkles on quest objects", "Highlights one nearby quest object at a time. Enables the interact key and object icons.", nil,
-    "Shows which plant, crate or other object belongs to one of your quests. Interact settings the Enhancer changed are restored when you turn this off.")
+    tips.questObjectGlow)
 
   page:heading("Group & Chat")
   page:option("shareGroupLanguage", "Share game language", "Share your WoW client language with your current party or raid, including matched groups.", nil,
@@ -119,7 +138,7 @@ function Settings.pages.enhancer(page)
   page:option("showGroupLanguage", "Show game language in tooltips", "Show the WoW client language shared by group members in their tooltips.", nil,
     "Only shown for members who use the Enhancer and share their language.")
   page:option("chatScrollback", "Chat history", "Restores chat after reloading or logging in.", nil,
-    "Saves the last lines of each chat tab when you log out or reload and shows them again afterwards.")
+    tips.chatScrollback)
   local historyRow = page:row("Lines to keep per chat tab", nil, 16,
     "Prat or ForeverPlus controls restoration while its chat history is enabled.")
   page:slider(historyRow, 1, 1000, function() return enhancer.ChatHistoryLimit() end,
@@ -175,10 +194,10 @@ function Settings.pages.enhancer(page)
     "Leave this off to keep your manual choice after /reload.")
   finishRoles()
   page:option("groupSearchFilter", "Group finder filters", "Adds a menu to filter solo players by role and class in the group browser.", nil,
-    "Look for the Filter button in the group browser. Only solo players are filtered; groups are always shown.")
+    tips.groupSearchFilter)
   if withOneForAll then
     page:option("dungeonTimes", "Dungeon times", "Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.", nil,
-    "In OneForAll's run history, the Times archive button shows the recorded times for this character or all characters.")
+    tips.dungeonTimes)
     page:option("dungeonQuestLinks", "Dungeon boss quest links", "Adds boss quest markers and links to the dungeon quest list. Requires a UI reload.", nil,
     "Bosses that drop or finish one of your quests get a mark in OneForAll's dungeon view. The dungeon tracker settings get a switch to hide them.")
   end
@@ -188,11 +207,13 @@ function Settings.pages.enhancer(page)
     page:option("mapQuestPinPriority", "Quest icons in front", "Draws overlapping OneForAll and Enhancer markers behind quest icons.", nil,
     "Quest givers and turn-ins stay clickable when another marker sits on the same spot.")
     page:option("mapSpiritHealers", "Spirit Healers on the world map", "Shows Spirit Healer locations on supported zone maps.", nil,
-    "Helps you find the nearest Spirit Healer when you run back as a ghost.")
+    tips.mapSpiritHealers)
   end
   page:option("mapFishingLevels", "Fishing skill on the world map", "Shows the minimum fishing skill when hovering over a zone and at the top right of its map.")
   page:option("mapWowheadLinks", "Wowhead quest links", "Shows a copyable Wowhead link for the selected quest at the top of the world map.", nil,
     "Click the link, press Ctrl+C and paste it into your browser.")
+  page:option("minimapArrowOnTop", "Player arrow on top", "Shows your minimap arrow above quest icons.")
+  page:option("minimapGroupOnTop", "Group members on top", "Shows party and raid members above quest icons on the minimap.")
   local getTrackingOptions = enhancer.GetTrackingOptions
   if getTrackingOptions then
     local refreshTracking
@@ -347,26 +368,27 @@ function Settings.pages.enhancer(page)
     page:option("tipMouseNoUnitFrames", "Keep unit frame tooltips in their usual position", "Keeps party, raid, and other unit frame tooltips away from the mouse.", nil,
     "Only matters while OneForAll shows tooltips at the mouse.")
     page:option("playerTooltipTalents", "Player talent summary", "Shows the main talent tree and points spent in each tree on player tooltips.", nil,
-    "Talents are read by inspecting, so the player must be close enough to inspect.")
-    page:option("talentLayout", "Alternative talent design", nil, 16)
-    page:option("talentIcons", "Talent tree icons", nil, 16)
+    tips.playerTooltipTalents)
+    page:option("talentLayout", "Alternative talent design", nil, 16, "Moves the point totals below the main talent tree so the name has its own line.")
+    page:option("talentIcons", "Talent tree icons", nil, 16, "Adds an icon before each tree’s points when the class has artwork available.")
     page:option("gatheringSkillRequirements", "Gathering skill requirements", "Shows required and current skill on herb and ore tooltips.", nil,
-    "If your skill is too low, it also shows how many points you are missing.")
+    tips.gatheringSkillRequirements)
     page:option("skinningSkillRequirements", "Skinning skill requirements", "Shows required and current Skinning skill on beast, dragonkin and skinnable corpse tooltips.")
   end
   page:option("keepOrTossTooltip", "Keep or Toss", "Shows on item tooltips which quests need the item and whether you can toss it. Needs Questie (QuestieDB).", nil,
-    "Without Questie this option does nothing.")
+    tips.keepOrTossTooltip)
   page:option("keepOrTossQuestItemsOnly", "Only quest items", "Only shows it on quest items, not on trade goods or other items a quest asks for.", 16)
   page:option("keepOrTossActiveOnly", "Only active quests", "Only lists quests in your quest log, and shows nothing when none of them need the item.", 16)
 
   Settings.TooltipOptions(page)
 
   page:heading("Combat & Healing")
+  page:option("fishingPoleWarning", "Fishing pole warning", "Warns on screen and in chat if you enter combat with a fishing pole equipped.")
   page:option("autoAcceptResurrect", "Accept resurrection automatically", "Accepts resurrections at once, unless the caster is in combat.")
   page:option("healBotLowRank", "Check HealBot spell ranks", "Offers the highest known rank for HealBot click bindings.", nil,
     "After you learn a new rank, you are asked whether to raise your HealBot bindings to it. Nothing changes without your confirmation.")
   page:option("learnedSpellBar", "Offer new spells for the action bar", "Asks to add newly learned abilities to the action bar.", nil,
-    "For each new ability a window asks whether to put it in a free slot of your main action bar. Not in combat or while a trainer window is open.")
+    tips.learnedSpellBar)
   page:option("castTicks", "CastTicks", "Adds channel ticks and a spell queue zone to the default player cast bar.")
   page:option("castTicksChannel", "Channel ticks", "Marks recurring channel ticks and flashes as each tick is reached.", 16)
   page:option("castTicksQueue", "Spell queue zone", "Shows the spell queue window at the end of normal casts.", 16,

@@ -52,7 +52,12 @@ end
 
 function S.WhoRelease(r)
   if r and S.inFlight ~= r then return end
+  local pending = S.inFlight
   S.inFlight = nil
+  if pending and pending.population and pending.snapshot == S.populationToken and S.zoneCounts and not S.zoneCounts.ready then
+    S.zoneCounts.failed = true
+    S.PaintPopulation()
+  end
   while quiet[1] do
     local f = table.remove(quiet)
     pcall(f.RegisterEvent, f, EVENT)
@@ -118,7 +123,7 @@ function S.WhoAsk(r)
   end
   C_Timer.After(5, function()
     if S.inFlight ~= r then return end
-    -- Give the visible counter until just before the retry. Keep normal host search timing.
+    -- Allow a late zone reply without delaying host searches.
     if r.population and not r.host and S.zoneCounts and r.snapshot == S.populationToken then
       C_Timer.After(4, timeout)
     else

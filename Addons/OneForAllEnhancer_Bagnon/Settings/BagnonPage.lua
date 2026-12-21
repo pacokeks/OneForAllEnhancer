@@ -5,6 +5,8 @@ local Settings = enhancer.Settings
 if not (FLT and Settings) then return end
 local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
 
+local function N(s) return s end
+
 local function bagnonSortSettings(page)
   local key = "bagnonBlizzardStyleSort"
   local refresh
@@ -28,7 +30,7 @@ local function bagnonSortSettings(page)
   end
   local function editorRow()
     local blank = ""
-    local row = page:row(blank, nil, 16)
+    local row = page:row(blank, nil, 16, "Reorder groups and free slots for the next Bagnon sort.")
     -- The editor's changing labels are reached via the searchable Sort order row.
     page.rows[#page.rows] = nil
     return row
@@ -45,6 +47,7 @@ local function bagnonSortSettings(page)
   end
   local resetRow = editorRow()
   local reset = UI.GoldButton(resetRow, L["Restore default order"], 190, 22)
+  Settings.Hint(reset, L["Restore default order"], L["Restores the default group order immediately. Bag contents move only on the next sort."])
   reset:SetPoint("RIGHT", -10, 0)
   reset:SetScript("OnClick", function()
     Q.Set("bagnonSortOrder", {})
@@ -86,13 +89,13 @@ local function itemSettings(page)
     page:row("Bagnon_ItemInfo is active", "Disable Bagnon_ItemInfo and type /reload to use Enhancer's item labels and junk effects.")
     return
   end
-  local function toggle(key)
+  local function toggle(key, tip)
     return function() return Q.Get(key) end, function(value)
       Q.Set(key, value)
       page.refreshLayout()
-    end
+    end, tip
   end
-  page:checkbox("Show item levels and bag capacity", nil, nil, toggle("bagnonItemLevel"))
+  page:checkbox("Show item levels and bag capacity", nil, nil, toggle("bagnonItemLevel", N"Use the same minimum for equipment level and bag slots. For example, 16 hides labels on bags with fewer than 16 slots."))
   local finish = page:collapsible(function() return Q.Get("bagnonItemLevel") end)
   local minimum = page:row("Minimum item level", "Also applies to bag capacity.")
   page:slider(minimum, 1, 60,
@@ -100,15 +103,15 @@ local function itemSettings(page)
   finish()
   page:checkbox("Show unbound items", "Mark items that bind on equip (BoE) or use (BoU).", nil, toggle("bagnonItemBind"))
   finish = page:collapsible(function() return Q.Get("bagnonItemLevel") or Q.Get("bagnonItemBind") end)
-  page:option("bagnonRarity", "Color labels by item quality")
+  page:option("bagnonRarity", "Color labels by item quality", nil, nil, "Colors item labels by rarity. Enable item numbers or binding labels first.")
   finish()
-  page:checkbox("Highlight junk items", nil, nil, toggle("bagnonJunk"))
+  page:checkbox("Highlight junk items", nil, nil, toggle("bagnonJunk", N"Enable this to choose greyscale, darkening or both for poor-quality items."))
   finish = page:collapsible(function() return Q.Get("bagnonJunk") end)
-  page:option("bagnonJunkGray", "Desaturate junk items")
-  page:checkbox("Darken junk items", nil, nil, toggle("bagnonJunkDark"))
+  page:option("bagnonJunkGray", "Desaturate junk items", nil, nil, "Greyscale removes color. Darkening reduces brightness by the chosen amount. Both effects skip locked items.")
+  page:checkbox("Darken junk items", nil, nil, toggle("bagnonJunkDark", N"Greyscale removes color. Darkening reduces brightness by the chosen amount. Both effects skip locked items."))
   finish()
   finish = page:collapsible(function() return Q.Get("bagnonJunk") and Q.Get("bagnonJunkDark") end)
-  local intensity = page:row("Darkening intensity (%)")
+  local intensity = page:row("Darkening intensity (%)", nil, nil, "Greyscale removes color. Darkening reduces brightness by the chosen amount. Both effects skip locked items.")
   page:slider(intensity, 10, 100,
     function() return Q.Get("bagnonJunkIntensity") end, function(v) Q.Set("bagnonJunkIntensity", v) end, 5)
   finish()

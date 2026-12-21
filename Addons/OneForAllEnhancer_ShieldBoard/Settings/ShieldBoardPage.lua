@@ -7,13 +7,46 @@ local SB = enhancer.ShieldBoard
 local function N(s) return s end -- marks a text that is translated where it is shown
 
 -- The "ShieldBoard (Enh.)" tab. Its rows collapse (page:collapsible) when ShieldBoard is off.
+local help = {
+  minShield = N"Hides small remaining absorbs below this amount. Lower it if shields disappear too soon.",
+  flashHit = N"The affected arc flashes for a quarter of a second when the event occurs.",
+  warnLow = N"Warns at a quarter of the shield remaining. Ice Barrier, Fire Ward and Frost Ward skip this visual warning.",
+  showNumber = N"Amount and duration are independent. Enable the timer to see the last five seconds in red.",
+  numSize = N"Adjusts the number on the main arc. Positive offsets move it right or up.",
+  mainScale = N"100 uses the original arc size. Each arc has its own scale.",
+  curveAngle = N"Curve reaches a full circle at 150. Rotation turns the arc in degrees without changing its span.",
+  segmentCount = N"The segments follow the chosen direction. More segments give finer steps along the same arc.",
+  mainX = N"Positive offsets move the main arc right or up. Negative offsets move it left or down.",
+  wsTimer = N"Shows how many seconds of Weakened Soul remain, separately from the shield duration.",
+  showIF = N"The secondary arc tracks Inner Fire charges. The combat filter hides it outside combat. Time appears only in the final minute.",
+  ifWarn = N"Triggers at or below the selected charge count. The sound alert has its own switch.",
+  ifUnlock = N"Shows a full secondary arc for positioning. Drag it into place and lock it again to resume tracking.",
+  ifDebug = N"Writes diagnostic messages to chat. Turn off after testing to avoid repeated messages in combat.",
+  fixRemoveAura = N"Checks auras again after 0.1 seconds. Try this if a removed shield stays visible.",
+}
+help.flashIF = help.flashHit
+help.showTime = help.showNumber
+help.redSeconds = help.showNumber
+help.numX = help.numSize
+help.numY = help.numSize
+help.ifScale = help.mainScale
+help.rotationOffset = help.curveAngle
+help.direction = help.segmentCount
+help.mainY = help.mainX
+help.ifCombatOnly = help.showIF
+help.ifShowCharges = help.showIF
+help.ifChargesSize = help.showIF
+help.ifShowTime = help.showIF
+help.ifWarnAt = help.ifWarn
+help.debugEnabled = help.ifDebug
+
 function Settings.pages.shieldboard(page)
-  local function toggle(key, label, description)
-    page:checkbox(label, description, nil, function() return SB.Get(key) end,
-      function(value) SB.Set(key, value) end)
+  local function toggle(key, label, tip)
+    page:checkbox(label, nil, nil, function() return SB.Get(key) end,
+      function(value) SB.Set(key, value) end, tip or help[key])
   end
   local function edit(key, label, minimum, maximum, step, description)
-    local holder = page:row(label, description)
+    local holder = page:row(label, description, nil, help[key])
     if minimum then
       page:slider(holder, minimum, maximum, function() return SB.Get(key) end, function(value) SB.Set(key, value) end, step)
       return
@@ -34,8 +67,9 @@ function Settings.pages.shieldboard(page)
     page:addRefresher(refresh)
   end
   local function chooseColor(key, label)
-    local holder = page:row(label)
+    local holder = page:row(label, nil, nil, "Click the swatch to choose a color. Gradient colors apply only when the corresponding gradient is enabled.")
     local button = UI.GoldButton(holder, "", 50, 22, nil, 11)
+    page:shareHelp(holder, button)
     button:SetPoint("RIGHT", -10, 0)
     local swatch = button:CreateTexture(nil, "OVERLAY")
     swatch:SetSize(30, 12)
@@ -70,19 +104,20 @@ function Settings.pages.shieldboard(page)
     end
   end
   page:heading("Colors and gradients")
-  toggle("ownColor", N"Use the configured shield color")
+  toggle("ownColor", N"Use the configured shield color", N"Uses the regular shield color for Shadow Ward instead of its default purple.")
   for _, color in ipairs(SB.colors) do
     local key, label = color[1], L[color[2]]
     chooseColor(key .. "Color", label .. " " .. L["color"])
-    toggle(key .. "Grad", label .. " " .. L["gradient"])
+    toggle(key .. "Grad", label .. " " .. L["gradient"], N"Blends this arc’s base color with its gradient color. Choose both using the adjacent swatches.")
     chooseColor(key .. "GradColor", label .. " " .. L["gradient color"])
   end
   page:heading("Sound alerts")
   for _, alert in ipairs(SB.alerts) do
     local key = alert[1]
-    toggle(key, alert[2])
-    local holder = page:row("Sound")
+    toggle(key, alert[2], N"Plays the sound selected below when this event occurs. Use Preview to check it before combat.")
+    local holder = page:row("Sound", nil, nil, "Choose a sound for this alert, then click Preview to hear it.")
     local preview = UI.GoldButton(holder, L["Preview"], 68, 22, nil, 11)
+    page:shareHelp(holder, preview)
     preview:SetPoint("RIGHT", -10, 0)
     preview:SetScript("OnClick", function() SB.Preview(key) end)
     local picker = FLT.SkinBlizz(CreateFrame("DropdownButton", nil, holder, "WowStyle1DropdownTemplate"))

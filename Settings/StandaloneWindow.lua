@@ -85,6 +85,7 @@ if type(blizzard) == "table" and blizzard.RegisterCanvasLayoutCategory and blizz
   text:SetJustifyH("LEFT")
   text:SetText(L["Without OneForAll, Enhancer's settings open in their own window. Also with /ofae."])
   local open = UI.GoldButton(canvas, L["Open Enhancer settings"], 200, 26)
+  Settings.Hint(open, L["Open Enhancer settings"], L["Without OneForAll, Enhancer's settings open in their own window. Also with /ofae."])
   open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -12)
   open:SetScript("OnClick", function()
     if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then HideUIPanel(SettingsPanel) end

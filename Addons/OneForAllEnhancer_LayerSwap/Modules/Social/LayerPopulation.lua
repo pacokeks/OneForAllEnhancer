@@ -109,21 +109,16 @@ function S.CountWho(r, n, total)
   S.PaintPopulation()
 end
 
-local function ask(token, attempt)
-  if snapshot ~= token or not S.zoneCounts or S.zoneCounts.ready then return end
-  if attempt > 2 then
-    S.zoneCounts.failed = true
-    S.PaintPopulation()
-    return
-  end
-  local wait = 10 - (GetTime() - (S.lastWho or -10))
-  if S.run or S.inFlight or S.WhoVisible() or wait > 0 then
-    C_Timer.After(math.max(1, wait), function() ask(token, attempt) end)
-    return
-  end
-  -- One retry without the map filter if the server times out or returns no other players.
-  S.WhoAsk({ population = true, textOnly = attempt == 2 })
-  C_Timer.After(attempt == 1 and 10 or 9.5, function() ask(token, attempt + 1) end)
+-- SendWho needs a player click, including retries after a timeout.
+function S.RequestPopulation()
+  local zone = S.zoneCounts
+  if not zone or S.run or S.inFlight or S.WhoVisible() then return end
+  if InCombatLockdown() then return S.Status(FLT.L["Try again after combat."]) end
+  if GetTime() - (S.lastWho or -10) < 10 then return S.Status(FLT.L["Wait a moment before searching again."]) end
+  local retry = zone.failed
+  S.zoneCounts = {}
+  if not S.WhoAsk({ population = true, textOnly = retry }) then S.zoneCounts.failed = true end
+  S.PaintPopulation()
 end
 
 function S.ResetPopulation(transfer)
@@ -136,8 +131,6 @@ function S.ResetPopulation(transfer)
   if S.Enabled() and S.zone then
     S.zoneCounts = {}
     S.StartWhoTrace()
-    local token = snapshot
-    C_Timer.After(transfer and 1 or 0.3, function() ask(token, 1) end)
     if Q.Get("layerNearby") then
       S.nearby = {}
       if transfer then S.QueueNearby() else nearby(true) end

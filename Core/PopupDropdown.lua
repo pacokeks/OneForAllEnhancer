@@ -4,8 +4,9 @@ local FLT = enhancer.OneForAll
 local UI = FLT and FLT.UI
 if not (UI and UI.GoldButton and UI.FramedPanel and FLT.SetTex) then return end
 
-function enhancer.PopupDropdown(frame, width, options, get, choose, content)
+function enhancer.PopupDropdown(frame, width, options, get, choose, content, help)
   local button = UI.GoldButton(frame, "", width, 22, nil, 11)
+  if help then enhancer.Settings.Hint(button, nil, help) end
   local arrow = button:CreateTexture(nil, "OVERLAY")
   arrow:SetSize(14, 14)
   arrow:SetPoint("RIGHT", -8, 0)
@@ -33,6 +34,7 @@ function enhancer.PopupDropdown(frame, width, options, get, choose, content)
   local checks = {}
   for index, option in ipairs(options) do
     local entry = UI.GoldButton(menu, option.label, menuWidth - 12, 22, nil, 11)
+    if help then enhancer.Settings.Hint(entry, option.label, help) end
     entry:SetPoint("TOPLEFT", 6, -6 - (index - 1) * 24)
     entry:SetScript("OnClick", function() close(); choose(option.key) end)
     local check = entry:CreateTexture(nil, "OVERLAY")

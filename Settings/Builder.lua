@@ -15,6 +15,35 @@ function Builder.New(parent)
   return setmetatable({ parent = parent, content = content, rowParent = content, y = -4, refreshers = {}, checks = {}, rows = {} }, Builder)
 end
 
+local function showHelp(owner)
+  local row = owner.helpRow or owner
+  local text = row.helpText
+  if text and row.subtitle and text == row.subtitle:GetText() then text = nil end
+  local toggle = not row.helpText and row.helpChecked
+  if not (text or row.helpInstruction or toggle) then return end
+  GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+  GameTooltip:ClearAllPoints()
+  GameTooltip:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 56, 2)
+  local title = row.title:GetText()
+  if title and title ~= "" then GameTooltip:AddLine(title, 1, 0.82, 0) end
+  if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
+  if row.helpInstruction then GameTooltip:AddLine(row.helpInstruction, .8, .8, .8, true) end
+  if toggle then
+    GameTooltip:AddLine(toggle() and L["Click anywhere on this row to turn it off."] or L["Click anywhere on this row to turn it on."], 1, 1, 1, true)
+  end
+  GameTooltip:Show()
+end
+
+local function hideHelp(owner)
+  if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+end
+
+function Builder:shareHelp(row, control)
+  control.helpRow = row
+  control:HookScript("OnEnter", showHelp)
+  control:HookScript("OnLeave", hideHelp)
+end
+
 function Builder:row(label, description, indent, tip)
   local holder = CreateFrame("Button", nil, self.rowParent)
   holder:SetPoint("TOPLEFT", 0, self.y)
@@ -35,6 +64,9 @@ function Builder:row(label, description, indent, tip)
   for _, text in ipairs({ label, description or "", tip or "", self.section or "" }) do
     words[#words + 1] = text; words[#words + 1] = L[text]
   end
+  -- Dynamic rows may be omitted from search before the page is laid out.
+  self.pendingHelp = self.pendingHelp or {}
+  self.pendingHelp[#self.pendingHelp + 1] = holder
   self.rows[#self.rows + 1] = { holder = holder, label = label, section = self.section,
     find = table.concat(words, " "):lower() }
   local subtitle = FLT.NewFS(holder, nil, "OVERLAY", "GameFontDisableSmall")
@@ -47,17 +79,9 @@ function Builder:row(label, description, indent, tip)
     self.previewed[label] = true
     self:preview(holder, function() settings.ShowPreview(label) end, N"A picture of how it looks in the game.")
   end
-  if tip then
-    holder:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_NONE")
-      GameTooltip:ClearAllPoints()
-      GameTooltip:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 56, 2)
-      GameTooltip:AddLine(L[label], 1, 0.82, 0)
-      GameTooltip:AddLine(L[tip], 1, 1, 1, true)
-      GameTooltip:Show()
-    end)
-    holder:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  end
+  if tip or description then holder.helpText = L[tip or description] end
+  holder:SetScript("OnEnter", showHelp)
+  holder:SetScript("OnLeave", hideHelp)
   return holder
 end
 
@@ -88,6 +112,7 @@ function Builder:macro(name, body, icon)
   local holder = self:row("Macro for %s", "Puts the macro on your cursor: drop it on an action bar.")
   holder.title:SetText(L["Macro for %s"]:format(body))
   local copy = UI.GoldButton(holder, L["Copy Macro"], 150, 22, nil, 11)
+  self:shareHelp(holder, copy)
   copy:SetPoint("RIGHT", -10, 0)
   copy:SetScript("OnClick", function() if enhancer.CopyMacro then enhancer.CopyMacro(name, body, icon) end end)
   return holder
@@ -111,6 +136,8 @@ end
 function Builder:checkbox(label, description, indent, get, set, tip)
   local holder = self:row(label, description, indent, tip)
   local check = FLT.SkinBlizz(CreateFrame("CheckButton", nil, holder, "UICheckButtonTemplate"))
+  holder.helpChecked = get
+  self:shareHelp(holder, check)
   check:SetSize(24, 24)
   check:SetPoint("LEFT", 8 + (indent or 0), 0)
   -- every checkbox counts towards the "on/all" number on the page's button in the side list, like OneForAll's own
@@ -119,6 +146,10 @@ function Builder:checkbox(label, description, indent, get, set, tip)
   local function toggle(value)
     check:SetChecked(value)
     set(value)
+    if not holder.helpText and GameTooltip then
+      if GameTooltip:IsOwned(check) then showHelp(check)
+      elseif GameTooltip:IsOwned(holder) then showHelp(holder) end
+    end
     if page.onChange then page.onChange() end
   end
   check:SetScript("OnClick", function(self) toggle(self:GetChecked() and true or false) end)
@@ -153,6 +184,9 @@ function Builder:slider(holder, lo, hi, get, set, step)
     box:SetText(tostring(value))
     if value ~= get() then set(value) end
   end)
+  holder.helpInstruction = L["Drag the slider or enter a value from %s to %s. Press Enter to apply or Esc to cancel typing."]:format(lo, hi)
+  self:shareHelp(holder, slider)
+  self:shareHelp(holder, box)
   slider:EnableMouseWheel(false)
   slider:SetPoint("RIGHT", box, "LEFT", enhancer.NativeSkin and -24 or -14, 0)
   local function show()
@@ -180,6 +214,17 @@ function Builder:addRefresher(refresh)
 end
 
 function Builder:resize(height)
+  -- Custom fields and pickers are added after the row is built. Keep their own hover handlers.
+  for _, row in ipairs(self.pendingHelp or {}) do
+    for _, child in ipairs({ row:GetChildren() }) do
+      local kind = child:GetObjectType()
+      if (kind == "Button" or kind == "DropdownButton" or kind == "CheckButton" or kind == "EditBox")
+          and not child.helpRow and not child.hasSettingsHint and not child:GetScript("OnEnter") then
+        self:shareHelp(row, child)
+      end
+    end
+  end
+  self.pendingHelp = nil
   self.content:SetHeight(height)
   self.parent:SetHeight(height + 8)
 end
@@ -218,3 +263,15 @@ end
 
 -- pages[category](builder) fills one settings page; Panel.lua decides which page to show.
 enhancer.Settings = { Builder = Builder, pages = {} }
+
+function enhancer.Settings.Hint(button, title, text)
+  button.hasSettingsHint = true
+  button:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    local label = title or (self._label or self):GetText()
+    if label and label ~= "" then GameTooltip:AddLine(label, 1, .82, 0) end
+    GameTooltip:AddLine(text, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  button:HookScript("OnLeave", hideHelp)
+end

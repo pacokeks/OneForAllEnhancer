@@ -172,8 +172,11 @@ local function buildRolls(pane)
   rolls.upper:SetPoint("BOTTOMLEFT", rolls.lower, "TOPLEFT", 0, 4)
   rolls.upper:SetPoint("BOTTOMRIGHT", rolls.lower, "TOPRIGHT", 0, 4)
   rolls.roll = V.Button(rolls.lower, V.Icon(RT.ICON_DICE) .. " " .. L["Roll"], RT.Roll)
+  enhancer.Settings.Hint(rolls.roll, nil, L["Rolls from 1 to 100. In main and off spec mode this is a main spec roll."])
   rolls.offSpec = V.Button(rolls.lower, V.Icon("Interface\\Buttons\\UI-GroupLoot-Coin-Up") .. " " .. L["Off Spec"], RT.OffSpec)
+  enhancer.Settings.Hint(rolls.offSpec, nil, L["Rolls from 1 to 99 for your secondary specialization."])
   rolls.pass = V.Button(rolls.lower, V.Icon("Interface\\Buttons\\UI-GroupLoot-Pass-Up") .. " " .. L["Pass"], RT.Pass)
+  enhancer.Settings.Hint(rolls.pass, nil, L["Tells the group in chat that you pass on this roll."])
   rolls.announce = V.Button(rolls.upper, L["Announce"], function(_, button)
     if button == "RightButton" then RT.StartCountdown() else RT.AnnounceButton() end
   end)
@@ -186,7 +189,9 @@ local function buildRolls(pane)
   end)
   rolls.announce:SetScript("OnLeave", function() GameTooltip:Hide() end)
   rolls.notRolled = V.Button(rolls.upper, L["Not rolled"], RT.NotRolled)
+  enhancer.Settings.Hint(rolls.notRolled, nil, L["A button that posts in chat who still has to roll or pass."])
   rolls.clear = V.Button(rolls.upper, L["Clear"], RT.ClearButton)
+  enhancer.Settings.Hint(rolls.clear, nil, L["Clears the current rolls. You can undo this while the list is empty."])
   local scroll
   scroll, rolls.child = V.Scroll(pane)
   scroll:SetPoint("TOPLEFT", 0, 0)
@@ -285,8 +290,15 @@ local function create()
   grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
   grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
   grip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing(); saveSize(frame) end)
+  local hints = {
+    rolls = L["Collects the group's /roll results in a window, sorts them and announces the winner. Open it with /rt or /rolltracker."],
+    lootRolls = L["Lists every Need and Greed roll of your group with its winner, also outside dungeons."],
+    loot = L["Records who looted what and adds the Loot tab."],
+    csv = L["Adds a tab with the tracked loot as CSV text to copy."],
+  }
   for index, spec in ipairs(V.specs) do
     local tab = (UI.TabButton or UI.GoldButton)(frame, L[spec.label], 70, 22) -- the Native UI skin removes UI.TabButton
+    enhancer.Settings.Hint(tab, L[spec.label], hints[spec.key])
     tab:SetLabel(L[spec.label])
     tab:SetScript("OnClick", function() selectTab(index) end)
     V.tabs[index] = tab

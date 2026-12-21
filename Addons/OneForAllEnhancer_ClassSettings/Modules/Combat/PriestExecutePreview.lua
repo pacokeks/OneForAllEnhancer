@@ -21,11 +21,11 @@ function P.Preview(parent)
   end
   local page = enhancer.Settings.Builder.New(parent)
   page.content:SetPoint("TOPLEFT", 0, -58)
-  local row = page:row("Preview health (%)")
+  local row = page:row("Preview health (%)", nil, nil, "Lower the sample health to test both thresholds. The preview assumes Shadowform and 400 base damage.")
   page:slider(row, 1, 100, function() return health end,
     function(value) health = value; draw() end)
   page:checkbox("Simulate cooldown", nil, 0, function() return cooling end,
-    function(value) cooling = value; draw() end)
+    function(value) cooling = value; draw() end, "Lower preview health until the icon appears, then toggle this to test hiding or the cooldown sweep.")
   page:resize(-page.y)
   for _, refresh in ipairs(page.refreshers) do refresh() end
   return function(useTarget)

@@ -46,6 +46,7 @@ local function categoryRow(page, entry, native, index, remove)
     N"Automatic uses the highest usable tier and prefers supplies you already carry in that tier. Ammo matches your ranged weapon. Visit merchants to add items to the list.")
   -- the icon stands where a checkbox would; off is saved as <kind>Off and the number stays as it is
   local toggle = CreateFrame("Button", nil, holder)
+  Settings.Hint(toggle, L[label], L["Click this icon to pause or resume purchases without losing the target quantity."])
   toggle:SetSize(24, 24); toggle:SetPoint("LEFT", 8 + INDENT, 0)
   local icon = toggle:CreateTexture(nil, "ARTWORK")
   icon:SetAllPoints()
@@ -74,6 +75,8 @@ local function categoryRow(page, entry, native, index, remove)
     quantity = FLT.SkinBlizz(CreateFrame("EditBox", nil, box, "InputBoxTemplate"))
     quantity:SetAllPoints()
   end
+  holder.helpInstruction = L["Use the mouse wheel to change the target by one. Hold Shift for steps of ten. Enter saves the typed amount and Esc cancels."]
+  page:shareHelp(holder, quantity)
   quantity:SetAutoFocus(false)
   quantity:SetNumeric(true)
   quantity:SetMaxLetters(5)
@@ -90,6 +93,7 @@ local function categoryRow(page, entry, native, index, remove)
   end
   for _, side in ipairs(native and { { "Left", -1 }, { "Right", 1 } } or {}) do
     local arrow = CreateFrame("Button", nil, box)
+    page:shareHelp(holder, arrow)
     arrow:SetSize(16, 16)
     if side[2] < 0 then arrow:SetPoint("RIGHT", box, "LEFT", 0, 0) else arrow:SetPoint("LEFT", box, "RIGHT", 3, 0) end
     arrow:SetNormalTexture("Interface\\MoneyFrame\\Arrow-" .. side[1] .. "-Up")
@@ -164,6 +168,7 @@ local function categoryRow(page, entry, native, index, remove)
   local function refresh() showQuantity(); showSelection(); showToggle() end
   if index then
     local minus = CreateFrame("Button", nil, holder, "UIPanelButtonTemplate")
+    Settings.Hint(minus, L[label], L["Removes this item target immediately. Items in your bags are unaffected."])
     minus:SetSize(24, 22)
     minus:SetPoint("RIGHT", -10, 0)
     minus:SetText("-")

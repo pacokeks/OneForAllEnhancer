@@ -64,6 +64,7 @@ local function refreshLoot()
 end
 local function buildLoot(pane)
   loot.status, loot.clear = footer(pane, L["Clear"], function() if LT.CanUndo() then LT.Undo() else LT.Clear() end end)
+  enhancer.Settings.Hint(loot.clear, nil, L["Clears recorded loot. You can undo it until new loot is added."])
   local messages = CreateFrame("ScrollingMessageFrame", nil, pane)
   messages:SetPoint("TOPLEFT", 0, 0)
   messages:SetPoint("BOTTOMRIGHT", loot.clear, "TOPRIGHT", 0, 4)
@@ -185,6 +186,7 @@ local function buildRolls(pane)
     V.Refresh()
   end)
   local scroll
+  enhancer.Settings.Hint(rollsTab.clear, nil, L["Deletes the recorded Need and Greed rolls from this list."])
   scroll, rollsTab.child = V.Scroll(pane)
   scroll:SetPoint("TOPLEFT", 0, 0)
   scroll:SetPoint("BOTTOMRIGHT", rollsTab.clear, "TOPRIGHT", -22, 4)
@@ -215,6 +217,7 @@ local function buildCSV(pane)
   box:SetScript("OnEscapePressed", box.ClearFocus)
   box:SetScript("OnTextChanged", function(self, user) if user then refreshCSV() end end) -- read only
   scroll:SetScript("OnSizeChanged", function(_, width) box:SetWidth(math.max(1, width)) end)
+  enhancer.Settings.Hint(csv.select, nil, L["Selects the export text. Press Ctrl+C to copy it into a spreadsheet."])
   csv.box = box
 end
 

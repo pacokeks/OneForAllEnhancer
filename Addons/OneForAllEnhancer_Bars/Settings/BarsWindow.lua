@@ -21,8 +21,10 @@ local function create()
   local title = FLT.NewFS(frame, nil, "OVERLAY", "GameFontNormalLarge")
   title:SetPoint("TOPLEFT", 18, -17)
   local unlock = UI.GoldButton(frame, L["Unlock"], 136, 24, nil, 12)
+  enhancer.Settings.Hint(unlock, nil, L["Drag a bar by its green box. Bars snap to each other and to the screen edges; hold Shift for a free place. Also /ofae bars unlock. Not in combat."])
   unlock:SetPoint("TOPRIGHT", -48, -12)
   local keybind = UI.GoldButton(frame, L["Bind keys"], 136, 24, nil, 12)
+  enhancer.Settings.Hint(keybind, nil, L["Start binding, hover an action button and press a key. Press Escape over a button to clear its binding."])
   keybind:SetPoint("RIGHT", unlock, "LEFT", -6, 0)
   keybind:SetScript("OnClick", function() Bars.SetKeybinding(not Bars.IsKeybinding()) end)
   if not Bars.SetKeybinding then keybind:Hide() end
@@ -99,6 +101,9 @@ local function create()
   local y = 0
   local function item(id, label)
     local button = UI.GoldButton(list, label, 158, 25, nil, 11)
+    enhancer.Settings.Hint(button, label, id == "general" and L["Manage action locks, dragging, snapping and artwork across your bars."]
+      or id == "profiles" and L["Choose a shared design, save your edits or copy the current layout into a new profile."]
+      or L["Change visibility, scale and opacity for this bar. Enable action bars first."])
     button:SetPoint("TOPLEFT", 0, -y)
     button.caption, buttons[id] = label, button
     button:SetScript("OnClick", function() choose(id) end)

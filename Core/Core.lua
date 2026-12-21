@@ -241,10 +241,13 @@ local defaults = {
   actionButtonTint = false,
   quickCinematicSkip = false,
   autoCollectMail = false,
+  fishingPoleWarning = true,
   autoAcceptResurrect = false,
   enhancerSetupSeen = false,
   enhancedMinimapCollector = true,
   standaloneMinimapButton = true, standaloneMinimapAngle = 225, -- only without OneForAll
+  minimapArrowOnTop = false,
+  minimapGroupOnTop = false,
   autoMinimapTracking = false, autoMinimapTrackingSpell = 2383,
   russianContentNames = true,
   uiSkin = "oneforall",

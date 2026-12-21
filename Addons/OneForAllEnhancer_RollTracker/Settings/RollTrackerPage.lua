@@ -6,12 +6,12 @@ local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
 local function N(s) return s end -- marks a text that is translated where it is shown
 
 -- On/off row that also redraws an open roll window.
-local function option(page, key, label, description)
-  page:checkbox(label, description, nil, function() return Q.Get(key) end, function(value) Q.Set(key, value); RT.Refresh() end)
+local function option(page, key, label, description, tip)
+  page:checkbox(label, description, nil, function() return Q.Get(key) end, function(value) Q.Set(key, value); RT.Refresh() end, tip)
 end
 
-local function sliderRow(page, label, description, key, lo, hi, step)
-  page:slider(page:row(label, description), lo, hi, function() return Q.Get(key) end,
+local function sliderRow(page, label, description, key, lo, hi, step, tip)
+  page:slider(page:row(label, description, nil, tip), lo, hi, function() return Q.Get(key) end,
     function(value) Q.Set(key, value); RT.Refresh() end, step)
 end
 
@@ -38,7 +38,7 @@ local function setRow(page, label, key, entry)
     for k, v in pairs(Q.Get(key) or {}) do copy[k] = v end
     copy[entry] = value or nil
     Q.Set(key, copy)
-  end)
+  end, "Loot is recorded if its quality, type or item ID matches any selected filter. Clearing one filter may still leave a match.")
 end
 
 function Settings.pages.rolls(page)
@@ -57,10 +57,10 @@ function Settings.pages.rolls(page)
   option(page, "rollTrackerAutoOpen", N"Open when someone rolls", N"Opens the roll window as soon as a group member rolls.")
 
   page:heading("When to track")
-  option(page, "rollWorld", N"In the open world")
-  option(page, "rollDungeon", N"In dungeons")
-  option(page, "rollRaid", N"In raids")
-  option(page, "rollPvP", N"In battlegrounds and arenas")
+  option(page, "rollWorld", N"In the open world", nil, N"Controls where group /roll results are collected. Loot tracking has separate group filters.")
+  option(page, "rollDungeon", N"In dungeons", nil, N"Controls where group /roll results are collected. Loot tracking has separate group filters.")
+  option(page, "rollRaid", N"In raids", nil, N"Controls where group /roll results are collected. Loot tracking has separate group filters.")
+  option(page, "rollPvP", N"In battlegrounds and arenas", nil, N"Controls where group /roll results are collected. Loot tracking has separate group filters.")
 
   page:heading("Rolls")
   option(page, "rollIgnoreDouble", N"Ignore double rolls", N"Only the first roll of each player counts.")
@@ -68,26 +68,26 @@ function Settings.pages.rolls(page)
   option(page, "rollPromote69", N"Treat 69 as 101", N"A 69 beats every normal roll.")
   option(page, "rollMainOff", N"Main spec and off spec", N"/roll counts for main spec, /roll 99 for off spec.")
   option(page, "rollShowNotRolled", N"Show the Not rolled button", N"A button that posts in chat who still has to roll or pass.")
-  option(page, "rollClassColors", N"Color names by class")
-  option(page, "rollClassIcons", N"Show class icons")
-  option(page, "rollGuildRank", N"Show guild rank")
+  option(page, "rollClassColors", N"Color names by class", nil, N"Adds details to the roll list when group data is available. These details do not affect ranking.")
+  option(page, "rollClassIcons", N"Show class icons", nil, N"Adds details to the roll list when group data is available. These details do not affect ranking.")
+  option(page, "rollGuildRank", N"Show guild rank", nil, N"Adds details to the roll list when group data is available. These details do not affect ranking.")
 
   page:heading("Window")
   page:opacity("rollBgAlpha")
   option(page, "rollClearOnDungeon", N"Clear rolls on dungeon entry",
     N"Clears /roll, Need/Greed and loot history when entering a dungeon. Keeps player notes.")
-  option(page, "rollClearOnClose", N"Clear rolls when closing")
-  option(page, "rollClearOnAnnounce", N"Clear rolls after announcing")
-  option(page, "rollCloseOnAnnounce", N"Close after announcing")
-  option(page, "rollCloseOnClear", N"Close after clearing")
+  option(page, "rollClearOnClose", N"Clear rolls when closing", nil, N"The corresponding window button clears the current /roll list. Loot history stays intact.")
+  option(page, "rollClearOnAnnounce", N"Clear rolls after announcing", nil, N"The corresponding window button clears the current /roll list. Loot history stays intact.")
+  option(page, "rollCloseOnAnnounce", N"Close after announcing", nil, N"Closes the window after manual and automatic winner announcements. Clearing rolls is a separate option.")
+  option(page, "rollCloseOnClear", N"Close after clearing", nil, N"Closes the window when you clear a nonempty roll list with the Clear button.")
   option(page, "rollClearOnStart", N"Clear when someone starts a new roll", N"Reacts to /rt start of other Roll Tracker users.")
   option(page, "rollOpenOnStart", N"Open when someone starts a new roll", N"Reacts to /rt start of other Roll Tracker users.")
 
   page:heading("Announce")
-  option(page, "rollAutoAnnounce", N"Announce automatically when everyone rolled")
-  sliderRow(page, N"Rolls listed in the announcement", nil, "rollAnnounceList", 1, 10)
-  option(page, "rollAnnounceIgnoreDouble", N"Ignore double rolls when announcing")
-  option(page, "rollAnnounceRejectBounds", N"Ignore rolls other than 1-100 when announcing")
+  option(page, "rollAutoAnnounce", N"Announce automatically when everyone rolled", nil, N"Posts the result to group chat once every group member has rolled or passed.")
+  sliderRow(page, N"Rolls listed in the announcement", nil, "rollAnnounceList", 1, 10, nil, N"At 1 only the winner is announced. Higher values also list the top rolls.")
+  option(page, "rollAnnounceIgnoreDouble", N"Ignore double rolls when announcing", nil, N"Only each player’s first roll qualifies for the announcement. Later rolls can still appear in the window.")
+  option(page, "rollAnnounceRejectBounds", N"Ignore rolls other than 1-100 when announcing", nil, N"Filters the normal announcement to rolls from 1 to 100. Main and off spec mode handles /roll 99 separately.")
   option(page, "rollAutoCountdown", N"Start a countdown with /rt start [item]", N"When /rt start names an item, the countdown starts right away.")
   sliderRow(page, N"Countdown in seconds", N"Right-click Announce or type /rt cd to start it.", "rollCountdown", 1, 60)
   sliderRow(page, N"Seconds added after a roll", N"A roll during the countdown extends it to at least this many seconds.",
@@ -99,18 +99,18 @@ function Settings.pages.rolls(page)
   page:heading("Loot tracker")
   option(page, "rollLoot", N"Track loot", N"Records who looted what and adds the Loot tab.")
   option(page, "rollCsvTab", N"CSV tab", N"Adds a tab with the tracked loot as CSV text to copy.")
-  option(page, "rollLootSolo", N"While solo")
-  option(page, "rollLootParty", N"In a party")
-  option(page, "rollLootSmallRaid", N"In raids up to 10 players")
-  option(page, "rollLootBigRaid", N"In raids with 11 or more players")
-  option(page, "rollLootSmallFont", N"Small font")
+  option(page, "rollLootSolo", N"While solo", nil, N"Allows loot recording for this group size. The raid cutoff uses the current member count, regardless of instance size.")
+  option(page, "rollLootParty", N"In a party", nil, N"Allows loot recording for this group size. The raid cutoff uses the current member count, regardless of instance size.")
+  option(page, "rollLootSmallRaid", N"In raids up to 10 players", nil, N"Allows loot recording for this group size. The raid cutoff uses the current member count, regardless of instance size.")
+  option(page, "rollLootBigRaid", N"In raids with 11 or more players", nil, N"Allows loot recording for this group size. The raid cutoff uses the current member count, regardless of instance size.")
+  option(page, "rollLootSmallFont", N"Small font", nil, N"Changes how loot entries look in the window. Saved entries are kept.")
   option(page, "rollLootShort", N"Short lines", N"Leaves out the date and time.")
-  option(page, "rollLootEuropean", N"European date (15.12.26)")
-  option(page, "rollLootHideYear", N"Hide the year")
-  option(page, "rollLootHideDate", N"Hide the date")
-  option(page, "rollLootHideTime", N"Hide the time")
-  option(page, "rollLootFirstName", N"Show first names only")
-  option(page, "rollLootIcons", N"Show item icons")
+  option(page, "rollLootEuropean", N"European date (15.12.26)", nil, N"Turn off short lines to see dates and times. Hiding the date also hides the year.")
+  option(page, "rollLootHideYear", N"Hide the year", nil, N"Turn off short lines to see dates and times. Hiding the date also hides the year.")
+  option(page, "rollLootHideDate", N"Hide the date", nil, N"Turn off short lines to see dates and times. Hiding the date also hides the year.")
+  option(page, "rollLootHideTime", N"Hide the time", nil, N"Turn off short lines to see dates and times. Hiding the date also hides the year.")
+  option(page, "rollLootFirstName", N"Show first names only", nil, N"Changes how loot entries look in the window. Saved entries are kept.")
+  option(page, "rollLootIcons", N"Show item icons", nil, N"Changes how loot entries look in the window. Saved entries are kept.")
   sliderRow(page, N"Loot entries to keep", N"When the list is full, the oldest entry is removed.", "rollLootMax", 50, 5000, 50)
   textRow(page, N"Always track these item IDs", N"Separate item IDs with commas.", "rollLootWhitelist", 160)
   textRow(page, N"CSV format", N"One line per loot entry. Hover for the placeholders.", "rollLootCSV", 240,

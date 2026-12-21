@@ -22,6 +22,7 @@ end
 -- A button that opens a drop-down; options() gives { key, label } entries, current() the chosen key.
 local function dropdown(page, holder, width, options, current, pick)
   local b = button(holder, width)
+  page:shareHelp(holder, b)
   local function show()
     for _, option in ipairs(options()) do
       if option.key == current() then b:SetLabel(option.label) return end
@@ -82,7 +83,7 @@ local function rememberedText()
 end
 
 local function setRow(page, label, field)
-  local holder = page:row(label, "Exists.", 16)
+  local holder = page:row(label, "Exists.", 16, "Choose an equipment set or save what you are wearing outside combat. Equip a pole before saving the fishing set.")
   local save = button(holder, 110, L["Save current gear"])
   save:SetScript("OnClick", function() F.SaveSet(field) end)
   local choose = dropdown(page, holder, 130, function()
@@ -115,7 +116,7 @@ function Settings.pages.fishing(page)
   page:heading("Casting")
   page:option("fishingDoubleClick", "Double right-click", "Casts; while the line is out it reels in.", nil,
     "A double right-click into the world casts. While your line is out, a double right-click anywhere in the world reels in the catch. Only out of combat and not on NPCs or players.")
-  page:slider(page:row(N"Maximum click interval", "In milliseconds.", 16), 200, 800,
+  page:slider(page:row(N"Maximum click interval", "In milliseconds.", 16, N"Sets the time between two right clicks. Increase it if slower double clicks fail. 400 ms is 0.4 seconds."), 200, 800,
     function() return Q.Get("fishingDoubleClickTime") or 400 end, function(value) Q.Set("fishingDoubleClickTime", value) end, 50)
   dropdown(page, page:row("Hold for double-click", "Only while this key is held.", 16), 110, function()
     local options = {}
@@ -142,7 +143,7 @@ function Settings.pages.fishing(page)
   page:heading("Lures")
   page:option("fishingAutoLure", "Auto-bait the hook", "Without a lure, the next cast applies one first.")
   page:option("fishingLureWarn", "Warn when no lure is left", "One chat message per session.", 16)
-  dropdown(page, page:row("Lure", nil, 16), 200, function()
+  dropdown(page, page:row("Lure", nil, 16, "Choose a specific lure for automatic baiting or let the addon select the strongest one in your bags."), 200, function()
     local options = { { key = 0, label = L["Best one in your bags"] } }
     for _, lure in ipairs(F.LURES) do options[#options + 1] = { key = lure[1], label = ("+%d  %s"):format(lure[2], F.ItemName(lure[1])) } end
     return options
@@ -163,9 +164,9 @@ function Settings.pages.fishing(page)
   page:addRefresher(showRemembered)
   F.OnChange(function() if remembered:IsVisible() then showRemembered() end end)
   page:option("fishingAutoEquip", "Put on fishing gear when casting", "Remembers your weapons and checks bag space.")
-  page:option("fishingSwapArmor", "Include hat, gloves and boots", nil, 16)
+  page:option("fishingSwapArmor", "Include hat, gloves and boots", nil, 16, "Swaps the remembered fishing armor with your pole. Leave off to change only weapons.")
   page:option("fishingRestoreWalking", "Weapons back after walking away", "Back to your normal gear away from the spot.")
-  page:slider(page:row(N"Walk-away distance", "In yards.", 16), 3, 30,
+  page:slider(page:row(N"Walk-away distance", "In yards.", 16, N"Enable gear restoration after walking away. A larger distance lets you move farther from your fishing spot before changing back."), 3, 30,
     function() return Q.Get("fishingRestoreDistance") or 5 end, function(value) Q.Set("fishingRestoreDistance", value) end)
   page:option("fishingWeaponsOnCombat", "Weapons back when combat starts", "Armor follows after combat.")
   local now = page:row("Swap now", "Fishing gear on, or weapons and normal gear back.")
@@ -218,16 +219,16 @@ function Settings.pages.fishing(page)
   page:heading("On screen")
   page:option("fishingSession", "Session window", "Time, catches, value and value per hour.", nil,
     "Click its title to switch between this session and today. Drag it to move it.")
-  page:option("fishingSessionPoleOnly", "Only while a pole is in hand", nil, 16)
-  page:slider(page:row("New session after a pause", "In minutes.", 16), 1, 60,
+  page:option("fishingSessionPoleOnly", "Only while a pole is in hand", nil, 16, "Hides the session window when you put the pole away. The window also requires catch logging.")
+  page:slider(page:row("New session after a pause", "In minutes.", 16, N"After a longer break, the next log entry starts a fresh session. The daily total is tracked separately."), 1, 60,
     function() return Q.Get("fishingSessionPause") or 10 end, function(value) Q.Set("fishingSessionPause", value) end)
   page:opacity("fishingBgAlpha")
   page:option("fishingHud", "Line display", "While the line is out, below the middle of the screen.", nil,
     "It does not take clicks, so a double-click on the bobber still reaches it.")
-  page:option("fishingHudTimer", "Time until the line comes in", "As a bar.", 16)
-  page:option("fishingHudLure", "Lure time left", nil, 16)
-  page:option("fishingHudZone", "Catches in this zone", nil, 16)
-  page:slider(page:row("Height on screen", "Distance from the middle.", 16), -400, 300,
+  page:option("fishingHudTimer", "Time until the line comes in", "As a bar.", 16, "The bar drains as the cast runs out. It cannot predict when a fish will bite.")
+  page:option("fishingHudLure", "Lure time left", nil, 16, "While casting, remaining minutes are rounded up. A missing lure is shown explicitly.")
+  page:option("fishingHudZone", "Catches in this zone", nil, 16, "Reads catches / casts from the zone log. The line appears after the first recorded cast.")
+  page:slider(page:row("Height on screen", "Distance from the middle.", 16, N"Zero centers the display vertically. Negative values move it down and positive values move it up."), -400, 300,
     function() return Q.Get("fishingHudY") or -140 end, function(value) Q.Set("fishingHudY", value) end, 10)
 
   page:heading("Other")

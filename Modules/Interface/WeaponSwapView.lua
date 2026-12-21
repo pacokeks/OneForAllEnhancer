@@ -133,6 +133,7 @@ local function setRow(parent, n)
   clear:SetScript("OnLeave", hideTip)
   local use = UI.GoldButton(row, L["Use equipped"], 110, 22, nil, 11)
   use:SetPoint("RIGHT", clear, "LEFT", -6, 0)
+  enhancer.Settings.Hint(use, L["Use equipped"], L["Copies your equipped weapons into this set, replacing its previous selection."])
   use:SetScript("OnClick", function() swap.useEquipped(n) end)
   function row:Refresh(macros)
     local mine

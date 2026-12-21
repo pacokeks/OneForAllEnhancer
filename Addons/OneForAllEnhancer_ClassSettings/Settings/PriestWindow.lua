@@ -4,9 +4,10 @@ if not (FLT and P and enhancer.Settings and FLT.UI) then return end
 local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
 local function N(s) return s end
 
-local function color(page, key, label)
-  local row = page:row(label)
+local function color(page, key, label, tip)
+  local row = page:row(label, nil, nil, tip)
   local swatch = CreateFrame("Button", nil, row)
+  page:shareHelp(row, swatch)
   swatch:SetSize(48, 20)
   swatch:SetPoint("RIGHT", -12, 0)
   local sample = swatch:CreateTexture(nil, "ARTWORK")
@@ -28,8 +29,8 @@ local function build(page, id)
   local function option(key, label, tip)
     page:checkbox(label, nil, 0, function() return Q.Get(key) end, function(value) P.Set(key, value) end, tip)
   end
-  local function slider(key, label, low, high)
-    local row = page:row(label)
+  local function slider(key, label, low, high, tip)
+    local row = page:row(label, nil, nil, tip)
     local widget = page:slider(row, low, high, function() return Q.Get(key) end,
       function(value) P.Set(key, value) end)
     row.title:SetPoint("RIGHT", widget, "LEFT", -10, 0)
@@ -46,72 +47,72 @@ local function build(page, id)
     return plates() and Q.Get("priestIcon") or target() and Q.Get("priestTargetIcon")
   end
   local function sizing(prefix)
-    slider(prefix.."Size", N"Icon size", 12, 64)
-    slider(prefix.."X", N"Horizontal offset", -100, 100)
-    slider(prefix.."Y", N"Vertical offset", -100, 100)
+    slider(prefix.."Size", N"Icon size", 12, 64, N"Resizes the icon and its glow together on this display only.")
+    slider(prefix.."X", N"Horizontal offset", -100, 100, N"Zero places the icon at the right edge of the bar. Negative values move it left.")
+    slider(prefix.."Y", N"Vertical offset", -100, 100, N"Positive values move the icon up, negative values move it down.")
   end
   if id == 1 then
-    slider("priestMargin", N"Safety margin (%)", 0, 50)
-    option("priestCombat", N"Only in combat")
-    option("priestForm", N"Require active Shadowform")
-    option("priestInstances", N"Hide in dungeons and raids")
+    slider("priestMargin", N"Safety margin (%)", 0, 50, N"A margin of 10 lowers both damage estimates by 10%. Increase it if enemies often survive.")
+    option("priestCombat", N"Only in combat", N"Hide all execute markers while you are out of combat.")
+    option("priestForm", N"Require active Shadowform", N"Hide the markers outside Shadowform. Without this restriction, critical damage is estimated at 150% outside the form and 200% in it.")
+    option("priestInstances", N"Hide in dungeons and raids", N"Hide markers on both displays inside dungeon and raid instances.")
     option("priestWeaving", N"Assume five Shadow Weaving stacks", N"Adds 10% to the estimate even if stacks are missing.")
   elseif id == 2 or id == 3 then
     local isTarget = id == 3
     local enabled = isTarget and target or plates
     local prefix = isTarget and "priestTarget" or "priest"
-    option(isTarget and "priestTarget" or "priestPlates", isTarget and N"Target frame" or N"Enemy nameplates")
+    option(isTarget and "priestTarget" or "priestPlates", isTarget and N"Target frame" or N"Enemy nameplates", isTarget and N"Show markers on your current enemy’s health bar, independently of nameplates." or N"Enable enemy nameplates in WoW to see markers above enemies. Configure their icons under Kill indicator.")
     when(enabled, function()
-      option(prefix.."Zone", N"Execute zone")
-      option(prefix.."Line", N"Execute threshold line")
-      if isTarget then option("priestTargetIcon", N"Kill indicator")
-      else option("priestHighlight", N"Highlight lethal nameplates") end
+      option(prefix.."Zone", N"Execute zone", N"Shades the health range where a normal hit is estimated to kill.")
+      option(prefix.."Line", N"Execute threshold line", N"Marks the upper edge of the normal hit range, even when shading is off.")
+      if isTarget then option("priestTargetIcon", N"Kill indicator", N"Shows the spell icon when a normal hit should kill. Critical-only kills have a separate switch.")
+      else option("priestHighlight", N"Highlight lethal nameplates", N"Outlines the bar within normal hit range, even while the icon is hidden on cooldown.") end
     end)
     if isTarget then
       when(function() return target() and Q.Get("priestTargetIcon") end, function() sizing(prefix) end)
     else
       when(function() return plates() and Q.Get("priestHighlight") end, function()
-        slider("priestThickness", N"Highlight thickness", 1, 6)
+        slider("priestThickness", N"Highlight thickness", 1, 6, N"Adjusts the nameplate outline. Its color follows the glow color.")
       end)
     end
   elseif id == 4 then
-    when(plates, function() option("priestIcon", N"Nameplate kill indicator") end)
+    when(plates, function() option("priestIcon", N"Nameplate kill indicator", N"Shows the spell icon when a normal hit should kill. Critical-only kills have a separate switch.") end)
     when(function() return plates() and Q.Get("priestIcon") end, function() sizing("priest") end)
     when(icons, function()
-      option("priestGlow", N"Icon glow")
-      option("priestHideCooldown", N"Hide icon during cooldown")
+      option("priestGlow", N"Icon glow", N"Adds a glow to both displays’ icons. Critical-only icons use the critical hit color.")
+      option("priestHideCooldown", N"Hide icon during cooldown", N"Hides only the icon while the spell recharges. Turn this off to use the cooldown sweep.")
     end)
     when(function() return icons() and not Q.Get("priestHideCooldown") end, function()
-      option("priestCooldown", N"Show cooldown sweep")
+      option("priestCooldown", N"Show cooldown sweep", N"Keeps the icon visible and shows the remaining cooldown over it.")
     end)
     when(function() return icons() and Q.Get("priestGlow") end, function()
-      option("priestPulse", N"Pulse glow")
-      slider("priestIntensity", N"Glow intensity (%)", 0, 100)
+      option("priestPulse", N"Pulse glow", N"Alternates between 35% and 100% of the selected intensity.")
+      slider("priestIntensity", N"Glow intensity (%)", 0, 100, N"Sets peak brightness. At zero the icon stays visible without a glow.")
     end)
     when(function() return icons() and Q.Get("priestGlow") and Q.Get("priestPulse") end, function()
-      slider("priestPulseSpeed", N"Pulse time (0.1 s)", 2, 20)
+      slider("priestPulseSpeed", N"Pulse time (0.1 s)", 2, 20, N"At 10 the glow takes one second to brighten. Lower values pulse faster.")
     end)
   elseif id == 5 then
-    option("priestCrit", N"Critical hit zone")
+    option("priestCrit", N"Critical hit zone", N"Shows the extra health range where only a critical hit should kill. This does not predict a critical hit.")
     when(function() return Q.Get("priestCrit") end, function()
-      slider("priestCritAlpha", N"Critical zone opacity (%)", 0, 100)
+      slider("priestCritAlpha", N"Critical zone opacity (%)", 0, 100, N"Zero hides the extra band without changing the critical-only icon.")
     end)
-    when(icons, function() option("priestCritIcon", N"Show icon for critical-only kills") end)
-    option("priestDemise", N"Early Demise marker at 20%")
+    when(icons, function() option("priestCritIcon", N"Show icon for critical-only kills", N"Adds a tinted icon above the normal threshold even if the critical zone is off.") end)
+    option("priestDemise", N"Early Demise marker at 20%", N"Marks 20% of maximum health. The safety margin never moves this line.")
   else
     when(function() return plates() and Q.Get("priestZone") or target() and Q.Get("priestTargetZone") end, function()
-      slider("priestZoneAlpha", N"Execute zone opacity (%)", 0, 100)
-      color(page, "priestZoneColor", N"Execute color")
+      slider("priestZoneAlpha", N"Execute zone opacity (%)", 0, 100, N"Zero hides the normal hit shading but leaves the threshold line unchanged.")
+      color(page, "priestZoneColor", N"Execute color", N"Click the swatch to change normal hit shading on both displays.")
     end)
     when(function() return plates() and Q.Get("priestLine") or target() and Q.Get("priestTargetLine") end, function()
-      slider("priestLineWidth", N"Threshold thickness", 1, 6)
-      color(page, "priestLineColor", N"Threshold color")
+      slider("priestLineWidth", N"Threshold thickness", 1, 6, N"Changes the normal hit line on both displays, leaving the 20% marker unchanged.")
+      color(page, "priestLineColor", N"Threshold color", N"Click to change the normal hit line on both displays.")
     end)
     when(function() return icons() and Q.Get("priestGlow") or plates() and Q.Get("priestHighlight") end, function()
-      color(page, "priestGlowColor", N"Glow color")
+      color(page, "priestGlowColor", N"Glow color", N"Click to change the normal icon glow and the lethal nameplate outline together.")
     end)
     when(function() return Q.Get("priestCrit") or icons() and Q.Get("priestCritIcon") end, function()
-      color(page, "priestCritColor", N"Critical hit color")
+      color(page, "priestCritColor", N"Critical hit color", N"Click to change the critical zone, critical-only icon and its glow together.")
     end)
     page:opacity("priestOpacity", true)
   end
@@ -170,8 +171,17 @@ local function create()
     for i, button in ipairs(buttons) do button:SetAlpha(i == id and 1 or .65) end
     P.RefreshWindow()
   end
+  local hints = {
+    L["Set the safety margin and choose when execute markers are shown."],
+    L["Choose which health markers and borders appear above enemies. The spell icon has its own tab."],
+    L["Configure markers and icon position for the target frame independently of nameplates."],
+    L["Enable nameplates or the target icon first. Adjust nameplate icons, glow and cooldown behavior here."],
+    L["Set up the extra range for critical hits and the fixed 20% marker separately."],
+    L["Enable a marker first to reveal its color and thickness or opacity controls."],
+  }
   for i, label in ipairs({N"General", N"Nameplates", N"Target frame", N"Kill indicator", N"Critical hits", N"Appearance"}) do
     local b = UI.GoldButton(f, L[label], 176, 26, nil, 11)
+    enhancer.Settings.Hint(b, L[label], hints[i])
     b:SetPoint("TOPLEFT", 14, -52 - 30 * (i - 1))
     b:SetScript("OnClick", function() choose(i) end)
     buttons[i] = b

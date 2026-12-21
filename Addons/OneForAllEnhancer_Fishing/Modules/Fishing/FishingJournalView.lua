@@ -342,11 +342,13 @@ local function build()
   for i, t in ipairs(TABS) do
     local b = UI.GoldButton(frame, L[t.label], 64, 22, nil, 11)
     b:SetPoint("TOPLEFT", 12 + (i - 1) * 68, -50)
+    enhancer.Settings.Hint(b, L[t.label], L["Select an entry to see its details. The search field filters the current journal tab."])
     b.key = t.key
     b:SetScript("OnClick", function() tab, selected = t.key, nil; F.RefreshJournal() end)
     frame.tabs[i] = b
   end
   frame.search = FLT.SkinBlizz(CreateFrame("EditBox", nil, frame, "InputBoxTemplate"))
+  enhancer.Settings.Hint(frame.search, L["Search"], L["Select an entry to see its details. The search field filters the current journal tab."])
   frame.search:SetSize(LIST_W - 116, 20)
   frame.search:SetPoint("TOPLEFT", 18, -80)
   frame.search:SetAutoFocus(false)
@@ -354,6 +356,7 @@ local function build()
   frame.search:SetScript("OnEscapePressed", frame.search.ClearFocus)
   frame.sort = UI.GoldButton(frame, "", 106, 20, nil, 10)
   frame.sort:SetPoint("LEFT", frame.search, "RIGHT", 6, 0)
+  enhancer.Settings.Hint(frame.sort, L["Fish"], L["Sort fish by catch count, value, most recent catch or name."])
   frame.sort:SetScript("OnClick", function(self)
     local options = {}
     for _, s in ipairs(SORTS) do options[#options + 1] = { key = s.key, label = L[s.label] } end
@@ -448,6 +451,7 @@ local function updateButton()
   if not button then
     if not shown then return end
     button = UI.GoldButton(pf, L["Journal"], 90, 22, nil, 11)
+    enhancer.Settings.Hint(button, nil, L["Fish, zones, lures and gear with numbers and prices."])
     button:SetPoint("TOPRIGHT", pf, "TOPRIGHT", -32, -28)
     button:SetScript("OnClick", F.ToggleJournal)
   end

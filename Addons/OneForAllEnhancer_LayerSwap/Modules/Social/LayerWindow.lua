@@ -44,7 +44,8 @@ function S.PaintPopulation()
   if zone and zone.total ~= nil and not zone.Alliance and not zone.Horde then
     zoneText = L["Zone"] .. "  " .. zone.total .. (zone.truncated and "+" or "")
   elseif zone and not zone.ready then
-    zoneText = L["Zone"] .. (zone.failed and "  —" or "  …")
+    local pending = S.inFlight and S.inFlight.population and S.inFlight.snapshot == S.populationToken
+    zoneText = L["Zone"] .. (pending and "  …" or zone.failed and "  —" or "  |cff80cfff/who|r")
   end
   if near and zone then
     totals:SetText(line(near, L["Nearby"]) .. "\n" .. (zoneText or line(zone, L["Zone"])))
@@ -129,7 +130,8 @@ local function build()
   end
   counter:SetScript("OnLeave", hideTip)
   counter:SetScript("OnHide", hideTip)
-  population = CreateFrame("Frame", nil, frame)
+  population = CreateFrame("Button", nil, frame)
+  population:SetScript("OnClick", S.RequestPopulation)
   population:SetPoint("BOTTOMRIGHT", -16, 3)
   population:SetSize(168, 22)
   population:SetFrameLevel(frame:GetFrameLevel() + 5)
@@ -145,6 +147,7 @@ local function build()
     end
     if S.zoneCounts then
       GameTooltip:AddLine(L["Zone players across layers"], 1, 0.82, 0)
+      GameTooltip:AddLine(L["Click to refresh outside combat."], 1, 1, 1, true)
       if S.zoneCounts.failed then
         GameTooltip:AddLine(L["No usable /who reply. Type /layer debug for details."], 1, 0.65, 0.3, true)
       end
@@ -162,6 +165,7 @@ local function build()
   end
   local settings = UI.GoldButton(frame, "|TInterface\\Buttons\\UI-OptionsButton:14|t", 26, 22)
   settings:SetPoint("TOPRIGHT", -40, -8)
+  enhancer.Settings.Hint(settings, L["Layer Swap"], L["Open with /layer or /ofalayer. Searches share your zone and rounded map position."])
   settings:SetScript("OnClick", function()
     FLT:OpenPanel("qol")
     if UI.QoLSelect then UI.QoLSelect("layers") end
@@ -173,6 +177,10 @@ local function build()
   end)
   host = button(132, 148, 112, function() Q.Set("layerHost", not Q.Get("layerHost")) end)
   guild = button(16, 180, INNER, function() S.Search(true) end)
+  enhancer.Settings.Hint(selectLayer, L["Layer Swap"], L["Choose a destination before searching. A previously seen layer may have no host now."])
+  enhancer.Settings.Hint(host, L["Layer Swap"], L["Invite matching players while solo."])
+  enhancer.Settings.Hint(guild, L["Layer Swap"], L["Posts a layer request in guild chat. The search stops after two minutes without an invitation."])
+  enhancer.Settings.Hint(swap, L["Layer Swap"], L["Starts or cancels the host search. Requests include your zone and approximate position."])
   list:SetScript("OnHide", layout)
   list:HookScript("OnShow", layout)
   frame:SetScript("OnHide", function() S.PopulationOpen(false) list:Hide() end)

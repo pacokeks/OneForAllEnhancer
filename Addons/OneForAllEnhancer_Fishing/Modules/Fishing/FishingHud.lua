@@ -64,6 +64,7 @@ local function build()
   if F.ToggleJournal then
     local journal = UI.GoldButton(window, L["Journal"], 58, 16, nil, 10)
     journal:SetPoint("TOPRIGHT", -6, -6)
+    enhancer.Settings.Hint(journal, nil, L["Fish, zones, lures and gear with numbers and prices."])
     journal:SetScript("OnClick", F.ToggleJournal)
   end
   window.rows = {}

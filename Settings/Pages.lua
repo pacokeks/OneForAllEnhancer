@@ -121,6 +121,8 @@ function Settings.PageSet(panel, body, content, search)
       b.path:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -3)
       b:SetScript("OnClick", function(self) open(self.target, self.row) end)
       b.switch = FLT.SkinBlizz(CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate"))
+      Settings.Builder:shareHelp(b, b)
+      Settings.Builder:shareHelp(b, b.switch)
       b.switch:SetSize(24, 24)
       b.switch:SetPoint("LEFT", 8, 0)
       b.switch:SetScript("OnClick", function(self)
@@ -140,6 +142,8 @@ function Settings.PageSet(panel, body, content, search)
         b:SetPoint("TOPLEFT", 4, top - (n - 1) * 36)
         b:SetPoint("TOPRIGHT", 0, top - (n - 1) * 36)
         b.target, b.row = target, row
+      b.helpText = target and row.holder.helpText or nil
+      b.helpInstruction = target and L["Click the title to jump to this option. A checkbox here changes it directly."] or nil
         b.check = row.toggle and b.switch or nil
         b.switch:SetShown(row.toggle ~= nil)
         if row.get then b.switch:SetChecked(row.get() and true or false) end
@@ -234,6 +238,7 @@ function Settings.PageSet(panel, body, content, search)
       settings:SetPoint("TOPLEFT", 4, -4)
       settings:Show()
       page.settings, page.builder = settings, b
+    Settings.Hint(page.header.box, L["Search"], L["Search all pages by option, section or help text. Hidden options appear once you enable their parent setting."])
       local count = FLT.NewFS(page.entry, nil, "OVERLAY", "GameFontDisableSmall")
       count:SetPoint("RIGHT", -5, 0)
       do local font, _, flags = count:GetFont(); if font then count:SetFont(font, 10, flags) end end
@@ -254,6 +259,7 @@ function Settings.PageSet(panel, body, content, search)
     entries = others
     for _, page in ipairs(pages) do
       page.entry, y = UI.NavEntry(tabList, y, L[page.label], page.icon)
+      Settings.Hint(page.entry, L[page.label], L[page.description])
       extra[page.key] = page
       build(page)
       page.body:Hide()
