@@ -1,11 +1,9 @@
 local _, enhancer = ...
 local FLT, S = enhancer.OneForAll, enhancer.LayerSwap
 if not (FLT and S) then return end
-local L, Q = FLT.L, FLT.QoL
+local L = FLT.L
 
--- A letter only for layers you stood on yourself, counted across zones (A, B, … then 27, 28).
 -- Host replies never add a layer; they only count on a layer you know in this zone.
--- shortcut: letters last for the session; keep them in a saved setting if they should survive a reload.
 local rows, hosts = {}, {}
 function S.ClearDirectory()
   hosts, S.target = {}, nil
@@ -17,6 +15,18 @@ local function find(key)
   end
 end
 
+-- Derive the letters from the key so visit order cannot change them.
+local function layerLabel(key, order)
+  local n, letters = tonumber(key), ""
+  if n == 0 then letters = "A" end
+  while n > 0 do
+    n = n - 1
+    letters = string.char(65 + n % 26) .. letters
+    n = math.floor(n / 26)
+  end
+  return L["Layer %s"]:format(order .. " (" .. letters .. " / " .. key .. ")")
+end
+
 function S.Remember(id, own)
   local key = S.Key(id)
   if not key or not S.zone then return end
@@ -26,9 +36,9 @@ function S.Remember(id, own)
     return row
   end
   if not own then return end
-  local n = #rows + 1
-  row = { key = key, id = id, zone = S.zone, label = L["Layer %s"]:format(n <= 26 and string.char(64 + n) or n) }
-  rows[n] = row
+  local order = #rows + 1
+  row = { key = key, id = id, zone = S.zone, label = layerLabel(key, order) }
+  rows[order] = row
   return row
 end
 

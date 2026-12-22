@@ -1,0 +1,385 @@
+local _, enhancer = ...
+local FLT, H = enhancer.OneForAll, enhancer.Healer
+if not (FLT and FLT.UI and H and enhancer.Settings and enhancer.PopupDropdown) then return end
+local Q, L, UI = FLT.QoL, FLT.L, FLT.UI
+local function N(s) return s end
+
+-- The rows of the Healer settings window, one builder function per tab (HealerWindow.lua makes the window).
+local Tabs = {}
+H.SettingsTabs = Tabs
+
+-- Row helpers bound to one page. Every row has a short description under its title (`desc`) and may have a longer
+-- tooltip (`tip`). Rows with a control on the right end their texts before it.
+local function helpers(page, window)
+  local h = {}
+  local function content() return window end
+  local function fit(row, widget)
+    for _, text in ipairs({ row.title, row.subtitle }) do
+      text:SetPoint("RIGHT", widget, "LEFT", -10, 0)
+      text:SetJustifyH("LEFT")
+    end
+  end
+  function h.option(key, label, desc, tip)
+    page:checkbox(label, desc, 0, function() return Q.Get(key) end, function(value) Q.Set(key, value) end, tip)
+  end
+  function h.slider(key, label, lo, hi, desc, tip, step, after)
+    local row = page:row(label, desc, nil, tip)
+    local widget = page:slider(row, lo, hi, function() return Q.Get(key) end,
+      function(value) Q.Set(key, value); if after then after() end end, step)
+    fit(row, widget)
+  end
+  function h.choice(key, label, options, desc, tip)
+    local row = page:row(label, desc, nil, tip)
+    local shown = {}
+    for i, o in ipairs(options) do shown[i] = { key = o.key, label = L[o.label] } end
+    local button = enhancer.PopupDropdown(row, 180, shown, function() return Q.Get(key) end,
+      function(value) Q.Set(key, value); page.refreshAll() end, content)
+    button:SetPoint("RIGHT", -10, 0)
+    page:shareHelp(row, button)
+    fit(row, button)
+    page:addRefresher(function()
+      for _, o in ipairs(shown) do if o.key == Q.Get(key) then button:SetLabel(o.label) end end
+    end)
+  end
+  function h.colour(key, label, desc, tip)
+    local row = page:row(label, desc, nil, tip)
+    local swatch = CreateFrame("Button", nil, row)
+    page:shareHelp(row, swatch)
+    swatch:SetSize(48, 20)
+    swatch:SetPoint("RIGHT", -12, 0)
+    local sample = swatch:CreateTexture(nil, "ARTWORK")
+    sample:SetAllPoints()
+    page:addRefresher(function() local c = Q.Get(key); sample:SetColorTexture(c[1], c[2], c[3]) end)
+    swatch:SetScript("OnClick", function()
+      local picker = ColorPickerFrame
+      if not (picker and picker.SetupColorPickerAndShow) then return end
+      local old = Q.Get(key)
+      local function set(r, g, b) Q.Set(key, { r, g, b, old[4] }); sample:SetColorTexture(r, g, b) end
+      picker:SetupColorPickerAndShow({ r = old[1], g = old[2], b = old[3],
+        swatchFunc = function() set(picker:GetColorRGB()) end,
+        cancelFunc = function() set(old[1], old[2], old[3]) end })
+    end)
+  end
+  function h.text(key, label, desc, tip)
+    local row = page:row(label, desc, nil, tip)
+    local box = FLT.SkinBlizz(CreateFrame("EditBox", nil, row, "InputBoxTemplate"))
+    box:SetSize(220, 20)
+    box:SetPoint("RIGHT", -12, 0)
+    box:SetAutoFocus(false)
+    page:shareHelp(row, box)
+    fit(row, box)
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEditFocusLost", function(self) Q.Set(key, self:GetText()) end)
+    box:SetScript("OnEscapePressed", function(self) self:SetText(Q.Get(key) or ""); self:ClearFocus() end)
+    page:addRefresher(function() box:SetText(Q.Get(key) or "") end)
+  end
+  function h.list(key, label, tip, helpful)
+    if H.SpellListRow then H.SpellListRow(page, key, label, tip, helpful, content) end
+  end
+  return h
+end
+
+-- Short descriptions of the unit sections (H.SECTIONS); a player shows only in the first section that is on.
+local SECTION_TEXT = {
+  healerSelf = { N"Your bar above all others, even before tanks and healers.",
+    N"Off: your bar moves into your group's section, below the tanks and healers shown." },
+  healerTanks = { N"Players with the tank role or the main tank mark.", N"Each player shows only once: in the first section from the top that is on." },
+  healerHealers = { N"Players with the healer role.", N"Each player shows only once: in the first section from the top that is on." },
+  healerGroup = { N"The others in your party or your raid group.", N"Each player shows only once: in the first section from the top that is on." },
+  healerRaid = { N"Everyone in the raid not shown above.", N"Each player shows only once: in the first section from the top that is on." },
+  healerPets = { N"Pets of the players, after all players." },
+  healerTarget = { N"A bar for your current target." },
+  healerTargetTarget = { N"Whoever your target is targeting." },
+  healerFocus = { N"A bar for your focus." },
+  healerFocusTarget = { N"Whoever your focus is targeting." },
+}
+
+local SECTION_LABELS = { healerSelf = N"Myself at the top", healerRaid = N"Rest of the raid" }
+
+Tabs[1] = { label = N"General", hint = N"Which units get a bar, their order, and the frame itself.", build = function(page, h)
+  page:heading(N"Who gets a bar")
+  for _, section in ipairs(H.SECTIONS) do
+    local text = SECTION_TEXT[section.key]
+    h.option(section.key, SECTION_LABELS[section.key] or section.label, text[1], text[2])
+  end
+  h.option("healerSolo", N"Show when not in a group", N"Shows the frame with your own bar while solo.")
+  page:heading(N"Order and columns")
+  h.choice("healerSort", N"Sort players by", { { key = "group", label = N"Raid group" }, { key = "name", label = N"Name" },
+    { key = "class", label = N"Class" } }, N"Order inside each section.")
+  h.option("healerPlayerFirst", N"Myself first", N"Your bar comes first in its section.")
+  h.option("healerGroupColumns", N"Columns by raid group", N"Each raid group, the pets and the target bars get their own column.",
+    N"Off: all bars are spread evenly over the number of columns below.")
+  h.slider("healerColumns", N"Number of columns", 1, 10, N"Only used without a column per section.")
+  page:heading(N"Frame")
+  h.option("healerLocked", N"Lock position", N"While unlocked, drag the frame by its background.")
+  h.option("healerOptionsButton", N"Options button", N"The text under the bars that opens this window.")
+  h.slider("healerScale", N"Frame scale (%)", 50, 200, N"Size of the whole frame; 100 is normal.")
+  h.colour("healerFrameColour", N"Frame background colour", N"The colour behind the bars.")
+  h.colour("healerFrameBorderColour", N"Frame edge colour", N"The thin line around the frame.")
+  page:heading(N"Settings window")
+  h.slider("healerBgAlpha", N"Window opacity (%)", 0, 100, N"Background of this settings window only.", nil, 5,
+    function() if enhancer.ApplyWindowOpacity then enhancer.ApplyWindowOpacity() end end)
+end }
+
+Tabs[2] = { label = N"Bars", hint = N"Size, spacing, colours and dimming of the bars.", build = function(page, h)
+  page:heading(N"Size")
+  h.slider("healerWidth", N"Bar width", 30, 300, N"Width of one bar in pixels.")
+  h.slider("healerHeight", N"Bar height", 10, 100, N"Height of one bar in pixels.")
+  h.slider("healerColGap", N"Space between columns", 0, 30, N"Pixels between two columns.")
+  h.slider("healerRowGap", N"Space between bars", 0, 30, N"Pixels between two bars of a column.")
+  page:heading(N"Colour")
+  h.choice("healerTexture", N"Bar texture", { { key = "smooth", label = N"Gradient" }, { key = "raid", label = N"Raid frames" },
+    { key = "blizzard", label = N"Blizzard" }, { key = "flat", label = N"Flat" } }, N"The surface pattern of the bars.")
+  h.choice("healerBarColour", N"Bar colour", { { key = "mix", label = N"Class, red when low" },
+    { key = "class", label = N"Class" }, { key = "health", label = N"Green to red by health" },
+    { key = "custom", label = N"Custom colour" } }, N"What decides the colour of the health.",
+    N"Class, red when low: class colour above 89% health, paler down to 64%, then from yellow to red.")
+  h.colour("healerCustomColour", N"Custom colour", N"Used when the bar colour is set to custom colour.")
+  h.option("healerDarkBack", N"Dark when offline or dead", N"Fills the bar of an offline or dead player dark, as HealBot does.")
+  page:heading(N"Border")
+  h.option("healerBorder", N"Border around each bar", N"A line in the border colour around every bar.")
+  h.slider("healerBorderSize", N"Border width", 0, 10, N"Pixels; 0: no line and no space.",
+    N"The space for the line stays even with the border off.")
+  h.slider("healerPadding", N"Space around the bars", 0, 30, N"Pixels between the bars and the frame edge.")
+  h.option("healerRounded", N"Rounded corners", N"Rounds the bars, their border and the frame.",
+    N"The frame's corners follow the bars' with the space around the bars added, so both curves line up.")
+  h.slider("healerRoundRadius", N"Corner radius", 1, 15, N"Pixels; at most half the bar height.")
+  h.colour("healerBorderColour", N"Border colour", N"Colour of the line around each bar.")
+  page:heading(N"Aggro and heals")
+  h.option("healerAggro", N"Aggro dots", N"Dots in the top corners of a player with aggro.",
+    N"2 dots: high threat, about to pull. 3 dots: the player is tanking. Shows only what the game reports.")
+  h.colour("healerAggroColour", N"Aggro dot colour", N"Colour of the aggro dots.")
+  h.option("healerIncomingHeals", N"Incoming heals", N"A light part after the health for heals on the way.",
+    N"Heals from every healer, as far as the game shares them.")
+  h.option("healerAbsorbs", N"Absorb shields", N"A blue part for shields after the health and incoming heals.")
+  page:heading(N"Fading")
+  h.slider("healerOORAlpha", N"Out of range opacity (%)", 0, 100, N"Bars of players out of reach fade to this.",
+    N"Names, numbers and icons stay at least 75% visible.")
+  h.option("healerDimHealthy", N"Fade healthy players", N"Fades bars of players above the healthy level below.",
+    N"A player with aggro or a debuff you can remove never fades.")
+  h.slider("healerDimAlpha", N"Healthy opacity (%)", 0, 100, N"How visible a faded healthy bar stays.")
+  h.slider("healerAlertOOC", N"Healthy level out of combat (%)", 50, 100, N"Above this health share a player counts as healthy.")
+  h.slider("healerAlertIC", N"Healthy level in combat (%)", 50, 100, N"The same, while you are in combat.")
+end }
+
+Tabs[3] = { label = N"Text", hint = N"Fonts, sizes and what the bars say.", build = function(page, h)
+  page:heading(N"Font")
+  h.choice("healerFont", N"Font", { { key = "roboto", label = N"Roboto" }, { key = "arial", label = N"Arial Narrow" },
+    { key = "friz", label = N"Friz Quadrata" } }, N"Typeface of names and numbers.")
+  h.option("healerOutline", N"Outlined text", N"A black outline instead of a soft shadow.")
+  page:heading(N"Name")
+  h.slider("healerNameSize", N"Name size", 6, 24, N"Font size of the names.")
+  h.slider("healerNameChars", N"Name length", 0, 20, N"Letters shown at most; 0 shows the full name.")
+  h.choice("healerNameColour", N"Name colour", { { key = "class", label = N"Class colour" }, { key = "white", label = N"White" } },
+    N"Colour of the names.")
+  page:heading(N"Health text")
+  h.choice("healerHealthText", N"Health text shows", { { key = "current", label = N"Current health" },
+    { key = "missing", label = N"Missing health" }, { key = "percent", label = N"Percent" }, { key = "none", label = N"Nothing" } },
+    N"The number under the name.")
+  h.slider("healerHealthSize", N"Health text size", 6, 24, N"Font size of the health number.")
+  h.choice("healerNumbers", N"Number format", { { key = "auto", label = N"Short (1.23K, 12.3K, 123K)" },
+    { key = "0", label = N"Short, no decimals" }, { key = "1", label = N"Short, 1 decimal" },
+    { key = "2", label = N"Short, 2 decimals" }, { key = "full", label = N"Full number" } }, N"How big numbers are shortened.")
+  h.choice("healerHealthColour", N"Health text colour", { { key = "class", label = N"Class colour" },
+    { key = "white", label = N"White" } }, N"Colour of the health number.")
+end }
+
+Tabs[4] = { label = N"Power", hint = N"A mana, rage or energy bar under the health.", build = function(page, h)
+  h.option("healerPower", N"Power bar", N"Mana, rage or energy at the bottom of each bar.")
+  h.slider("healerPowerHeight", N"Power bar height", 1, 20, N"Height of the power bar in pixels.")
+  h.option("healerPowerManaOnly", N"Only for mana users", N"No power bar for players with rage or energy.")
+  h.option("healerPowerHealersOnly", N"Only for healers", N"No power bar for players without the healer role.")
+end }
+
+Tabs[5] = { label = N"Auras", hint = N"Debuff and buff icons, their size, number and texts.", build = function(page, h)
+  page:heading(N"Debuffs")
+  h.option("healerDebuffColour", N"Colour bar by debuff", N"The bar takes the colour of a debuff you can remove.",
+    N"Magic blue, curse orange, disease purple, poison green.")
+  h.option("healerDebuffs", N"Debuff icons", N"Icons at the bottom left of the bar.",
+    N"Debuffs you can remove and boss debuffs, plus the always shown list below.")
+  h.option("healerDebuffAll", N"All debuffs", N"Every debuff, not only removable and boss ones.")
+  h.slider("healerDebuffScale", N"Icon size (% of bar height)", 10, 100, N"Size of the debuff icons.")
+  h.slider("healerDebuffMax", N"Icons at most", 1, 8, N"How many debuff icons a bar shows.")
+  h.option("healerDebuffDuration", N"Time left", N"Seconds left on the debuff icons.")
+  h.option("healerDebuffStacks", N"Stacks", N"Stack count on the debuff icons.")
+  h.slider("healerDebuffTextSize", N"Icon text size", 6, 20, N"Font size of time and stacks.")
+  h.list("healerDebuffExtra", N"Always show", N"Debuffs that always get an icon, even ones you cannot remove. Type a spell ID or name and press Add, or use Pick to choose a debuff on your target or yourself.", false)
+  h.list("healerDebuffHidden", N"Never show", N"Debuffs that never get an icon. Type a spell ID or name and press Add, or use Pick to choose a debuff on your target or yourself.", false)
+  page:heading(N"Buffs")
+  h.option("healerBuffs", N"Buff icons", N"Icons at the bottom right of the bar.",
+    N"Your heals over time, shields, class buffs and defensives, plus the always shown list below.")
+  h.slider("healerBuffScale", N"Icon size (% of bar height)", 10, 100, N"Size of the buff icons.")
+  h.slider("healerBuffMax", N"Icons at most", 1, 8, N"How many buff icons a bar shows.")
+  h.option("healerBuffDuration", N"Time left", N"Seconds left on the buff icons.")
+  h.option("healerBuffStacks", N"Stacks", N"Stack count on the buff icons.")
+  h.slider("healerBuffTextSize", N"Icon text size", 6, 20, N"Font size of time and stacks.")
+  h.list("healerBuffExtra", N"Always show", N"Buffs that always get an icon, from any caster. Type a spell ID or name and press Add, or use Pick to choose a buff on your target or yourself.", true)
+  h.list("healerBuffHidden", N"Never show", N"Buffs that never get an icon. Type a spell ID or name and press Add, or use Pick to choose a buff on your target or yourself.", true)
+  h.text("healerBuffWatch", N"Warn when missing", N"Buff names, separated by commas.",
+    N"Out of combat, a small icon on a bar shows that the player lacks one of these buffs.")
+  page:heading(N"Time left")
+  h.slider("healerDurationShow", N"Debuff time below (seconds)", 1, 60, N"The time shows only below this.")
+  h.slider("healerBuffDurationShow", N"Buff time below (seconds)", 1, 60, N"The time shows only below this.")
+  h.slider("healerDurationWarn", N"Warning colour below (seconds)", 0, 30, N"Red on debuffs, green on buffs.")
+end }
+
+-- Clicks: per modifier and mouse button, a kind (spell, item, macro, command) and what it casts.
+local KINDS = { { key = "", label = N"Nothing" }, { key = "spell", label = N"Spell" }, { key = "item", label = N"Item (ID)" },
+  { key = "macro", label = N"Macro text" } }
+for _, letter in ipairs({ "A", "B", "C", "D", "F" }) do
+  KINDS[#KINDS + 1] = { key = "C:" .. letter, label = H.COMMANDS[letter].label }
+end
+
+function Tabs.KindOf(stored)
+  if not stored or stored == "" then return "" end
+  if stored:match("^C:") then return stored end
+  if stored:match("^I:") then return "item" end
+  if stored:sub(1, 1) == "/" then return "macro" end
+  return "spell"
+end
+
+-- The stored value for a kind and the typed text; lookup(name) finds a spell ID (nil keeps the bare name).
+function Tabs.Store(kind, text, lookup)
+  text = (text or ""):match("^%s*(.-)%s*$")
+  if kind == "" then return nil end
+  if kind:match("^C:") then return kind end
+  if text == "" then return nil end
+  if kind == "item" then return tonumber(text) and ("I:" .. text) or nil end
+  if kind == "macro" then return text:sub(1, 1) == "/" and text or ("/" .. text) end
+  lookup = lookup or function(name)
+    return C_Spell and C_Spell.GetSpellIDForSpellIdentifier and C_Spell.GetSpellIDForSpellIdentifier(name)
+  end
+  local id = lookup(text)
+  return id and ("S:" .. id .. "^" .. text) or text
+end
+
+function Tabs.Editable(stored)
+  if not stored or stored:match("^C:") then return "" end
+  return stored:match("^I:(%d+)$") or stored:match("^S:%d*%^(.+)$") or stored
+end
+
+local BUTTON_LABELS = { Left = N"Left click", Right = N"Right click", Middle = N"Middle click", Button4 = N"Button 4",
+  Button5 = N"Button 5" }
+
+-- One block per modifier. With "healerClickTabs" a row of buttons on top picks the block to show; without, all blocks
+-- follow each other under their headings.
+local TAB_WIDTH, TAB_GAP, TAB_ROWS = 132, 6, 2
+local BAR_HEIGHT, HEAD_HEIGHT = 28 * TAB_ROWS + 4, 30
+
+local function bindingRows(page, mod, window, kinds)
+  for _, button in ipairs(H.BUTTONS) do
+    local key = mod .. button
+    local line = page:row(BUTTON_LABELS[button], nil, nil,
+      N"Choose what this click does: a spell (name), an item (ID), a macro text or a command.")
+    -- for spells: a list of the spellbook next to the text box
+    local spells = UI.GoldButton(line, "", 24, 22, nil, 11)
+    spells:SetPoint("RIGHT", -12, 0)
+    local arrow = spells:CreateTexture(nil, "OVERLAY")
+    arrow:SetSize(14, 14)
+    arrow:SetPoint("CENTER")
+    FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
+    arrow:SetTexCoord(0, .5, 0, 1)
+    enhancer.Settings.Hint(spells, L["Spellbook"], L["Pick one of your spells, with its rank."])
+    spells:SetScript("OnClick", function()
+      if not H.OpenSpellPicker then return end
+      H.OpenSpellPicker(spells, function(spell)
+        H.SetBind(key, H.SpellBind(spell))
+        page.refreshAll()
+      end)
+    end)
+    local box = FLT.SkinBlizz(CreateFrame("EditBox", nil, line, "InputBoxTemplate"))
+    box:SetSize(162, 20)
+    box:SetPoint("RIGHT", spells, "LEFT", -6, 0)
+    box:SetAutoFocus(false)
+    local kind = ""
+    local picker = enhancer.PopupDropdown(line, 130, kinds, function() return kind end, function(value)
+      kind = value
+      H.SetBind(key, Tabs.Store(kind, box:GetText()))
+      page.refreshAll()
+    end, function() return window end)
+    picker:SetPoint("RIGHT", box, "LEFT", -10, 0)
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEditFocusLost", function(self) H.SetBind(key, Tabs.Store(kind, self:GetText())) end)
+    page:addRefresher(function()
+      local stored = H.Binds()[key]
+      kind = Tabs.KindOf(stored)
+      for _, k in ipairs(kinds) do if k.key == kind then picker:SetLabel(k.label) end end
+      box:SetText(Tabs.Editable(stored))
+      box:SetShown(kind == "spell" or kind == "item" or kind == "macro")
+      spells:SetShown(kind == "spell")
+    end)
+  end
+end
+
+Tabs[6] = { label = N"Spells", hint = N"What each mouse button casts, with Shift, Ctrl and Alt.", build = function(page, h, window)
+  local row = page:row(N"Import from your old healing frames", nil, nil,
+    N"Takes over the click bindings and layout once more. Only works while that addon is loaded.")
+  local again = UI.GoldButton(row, L["Import"], 120, 22, nil, 11)
+  again:SetPoint("RIGHT", -10, 0)
+  page:shareHelp(row, again)
+  again:SetScript("OnClick", function() if H.Import and H.Import() then page.refreshAll() end end)
+  h.option("healerCastOnDown", N"Cast on key down", N"Casts when you press the button, not when you release it.")
+  h.option("healerClickTabs", N"Modifier buttons", N"A button per modifier at the top; shows one at a time.",
+    N"Off: all modifiers in one long list.")
+  h.option("healerAttackSpells", N"Attack spells in the spell list", N"Also lists spells that only harm, like Smite.",
+    N"Spells that can heal and harm, like Holy Shock, are always listed.")
+  local kinds = {}
+  for i, k in ipairs(KINDS) do kinds[i] = { key = k.key, label = L[k.label] } end
+  local parent, top = page.rowParent, page.y
+  local bar = CreateFrame("Frame", nil, parent)
+  bar:SetPoint("TOPLEFT", 0, top)
+  bar:SetPoint("TOPRIGHT", 0, top)
+  bar:SetHeight(BAR_HEIGHT)
+  local blocks, tabs, selected = {}, {}, 1
+  local layout
+  local perRow = math.ceil(#H.MODIFIERS / TAB_ROWS)
+  for i, mod in ipairs(H.MODIFIERS) do
+    local label = mod == "" and L["No modifier"] or mod
+    local tab = UI.GoldButton(bar, label, TAB_WIDTH, 24, nil, 11)
+    tab:SetPoint("TOPLEFT", 10 + ((i - 1) % perRow) * (TAB_WIDTH + TAB_GAP), -2 - math.floor((i - 1) / perRow) * 28)
+    tab:SetScript("OnClick", function() selected = i; layout() end)
+    tabs[i] = tab
+    local block = CreateFrame("Frame", nil, parent)
+    local heading = CreateFrame("Frame", nil, block)
+    heading:SetPoint("TOPLEFT")
+    heading:SetPoint("TOPRIGHT")
+    heading:SetHeight(HEAD_HEIGHT)
+    UI.SectionTitle(heading, label, 4, 0, -8)
+    local body = CreateFrame("Frame", nil, block)
+    page.rowParent, page.y = body, 0
+    bindingRows(page, mod, window, kinds)
+    blocks[i] = { frame = block, heading = heading, body = body, height = -page.y }
+    body:SetHeight(-page.y)
+  end
+  page.rowParent = parent
+  layout = function()
+    local tabbed = Q.Get("healerClickTabs") and true or false
+    bar:SetShown(tabbed)
+    local y = top - (tabbed and BAR_HEIGHT or 0)
+    for i, block in ipairs(blocks) do
+      local shown = not tabbed or i == selected
+      local head = tabbed and 0 or HEAD_HEIGHT -- tabbed: the button names the block, no heading
+      block.frame:SetShown(shown)
+      block.heading:SetShown(not tabbed)
+      block.frame:ClearAllPoints()
+      block.frame:SetPoint("TOPLEFT", 0, y)
+      block.frame:SetPoint("TOPRIGHT", 0, y)
+      block.frame:SetHeight(head + block.height)
+      block.body:ClearAllPoints()
+      block.body:SetPoint("TOPLEFT", 0, -head)
+      block.body:SetPoint("TOPRIGHT", 0, -head)
+      if shown then y = y - head - block.height end
+      tabs[i]:SetAlpha(i == selected and 1 or .65)
+    end
+    page.y = y
+    if page.resize and page.content then page:resize(-y + 8) end
+  end
+  layout()
+  page:addRefresher(layout)
+  Q.On("healerClickTabs", layout)
+end }
+
+function Tabs.Build(page, id, window)
+  function page.refreshAll() for _, refresh in ipairs(page.refreshers) do refresh() end end
+  Tabs[id].build(page, helpers(page, window), window)
+end

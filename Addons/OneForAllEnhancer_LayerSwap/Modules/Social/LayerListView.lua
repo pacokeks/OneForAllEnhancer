@@ -9,8 +9,9 @@ if not (UI and UI.GoldButton) then return end
 
 function S.BuildList(parent)
   local list = CreateFrame("Frame", nil, parent)
-  list:SetPoint("TOPLEFT", 16, -144)
-  list:SetSize(228, 189)
+  local width = 320
+  list:SetPoint("TOP", 0, -144)
+  list:SetSize(width, 189)
   list:Hide()
   local offset, buttons = 0, {}
   local function choose(self)
@@ -19,7 +20,7 @@ function S.BuildList(parent)
     S.Refresh()
   end
   for i = 1, 7 do
-    local b = UI.GoldButton(list, "", 228, 24)
+    local b = UI.GoldButton(list, "", width, 24)
     b:SetPoint("TOPLEFT", 0, -(i - 1) * 27)
     enhancer.Settings.Hint(b, L["Layer Swap"], L["Choose a destination before searching. A previously seen layer may have no host now."])
     b:SetScript("OnClick", choose)

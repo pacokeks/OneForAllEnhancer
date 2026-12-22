@@ -1,0 +1,159 @@
+local _, enhancer = ...
+local FLT, H = enhancer.OneForAll, enhancer.Healer
+if not (FLT and FLT.QoL and H) then return end
+
+-- Click casting: one action per modifier and mouse button, kept per character. Stored values:
+--   "S:<spellID>^<name>"  a spell (the name may carry a rank, "Flash Heal(Rank 6)")
+--   "I:<itemID>"          an item
+--   "C:<letter>"          a command from H.COMMANDS (target, assist, focus, menu, stop casting)
+--   "/..."                macro text; {unit} stands for the bar's unit ({unit}target, {unit}targettarget)
+--   anything else         a spell name
+
+H.DEFAULT_BINDS = { Left = "C:A", Right = "C:D" } -- target, menu
+
+local scratch
+function H.Binds()
+  local db = enhancer.Standalone and OneForAllEnhancerCharDB or OneForAllCharDB
+  local data = enhancer.CharData and enhancer.CharData(db, "enhancerHealer")
+  if not data then scratch = scratch or {}; data = scratch end
+  if type(data.binds) ~= "table" then
+    data.binds = {}
+    for key, value in pairs(H.DEFAULT_BINDS) do data.binds[key] = value end
+  end
+  return data.binds, data
+end
+
+local function spellName(id, api)
+  api = api or _G
+  if api.C_Spell and api.C_Spell.GetSpellName then return api.C_Spell.GetSpellName(id) end
+  return api.GetSpellInfo and (api.GetSpellInfo(id))
+end
+
+-- A stored value as { kind = "spell"|"item"|"macro"|<command kind>, value }.
+function H.ParseBind(stored, api)
+  if type(stored) ~= "string" or stored == "" then return nil end
+  local code, rest = stored:match("^(%u):(.*)$")
+  if code == "S" then
+    local id, name = rest:match("^(%d*)%^?(.*)$")
+    if name == "" then name = tonumber(id) and spellName(tonumber(id), api) end
+    return name and name ~= "" and { kind = "spell", value = name } or nil
+  elseif code == "I" then
+    return tonumber(rest) and { kind = "item", value = "item:" .. rest } or nil
+  elseif code == "C" then
+    local command = H.COMMANDS[rest]
+    return command and { kind = command.kind } or nil
+  elseif code == "E" then
+    return rest ~= "" and { kind = "macro", value = "/" .. rest:lower() } or nil
+  elseif stored:sub(1, 1) == "/" then
+    return { kind = "macro", value = stored }
+  end
+  return { kind = "spell", value = stored }
+end
+
+-- Attribute prefix and suffix of a key such as "Alt-ShiftRight": "alt-shift-", "2".
+local SUFFIX = { Left = "1", Right = "2", Middle = "3" }
+function H.SplitKey(key)
+  for _, button in ipairs(H.BUTTONS) do
+    local mod = key:sub(1, -#button - 1)
+    if key:sub(-#button) == button then
+      local valid = false
+      for _, known in ipairs(H.MODIFIERS) do if known == mod then valid = true end end
+      if valid then return mod == "" and "" or (mod:lower() .. "-"), SUFFIX[button] or button:match("%d+") end
+    end
+  end
+end
+
+local NAMES = { "type", "spell", "item", "macrotext" }
+
+-- Every click attribute of a bar for `binds` on `unit`. Unbound clicks map to false, so applying the table also
+-- clears what an earlier binding set.
+function H.ClickAttributes(binds, unit, api)
+  local attributes = {}
+  for _, mod in ipairs(H.MODIFIERS) do
+    for _, button in ipairs(H.BUTTONS) do
+      local prefix, suffix = H.SplitKey(mod .. button)
+      for _, name in ipairs(NAMES) do attributes[prefix .. name .. suffix] = false end
+      local action = H.ParseBind(binds[mod .. button], api)
+      if action then
+        local kind = action.kind
+        if kind == "spell" or kind == "item" then
+          attributes[prefix .. "type" .. suffix] = kind
+          attributes[prefix .. kind .. suffix] = action.value
+        elseif kind == "macro" or kind == "stop" then
+          attributes[prefix .. "type" .. suffix] = "macro"
+          attributes[prefix .. "macrotext" .. suffix] = kind == "stop" and "/stopcasting"
+            or (action.value:gsub("{unit}", unit))
+        else
+          attributes[prefix .. "type" .. suffix] = kind == "menu" and "togglemenu" or kind
+        end
+      end
+    end
+  end
+  return attributes
+end
+
+-- Sets a bar's click attributes. Secure buttons accept them only out of combat; HealerFrames calls this then.
+function H.ApplyBinds(button, unit)
+  local attributes, names = H.ClickAttributes(H.Binds(), unit), {}
+  for name in pairs(attributes) do names[#names + 1] = name end
+  table.sort(names) -- a fixed order keeps the golden trace stable
+  for _, name in ipairs(names) do button:SetAttribute(name, attributes[name] or nil) end
+end
+
+-- Changes one binding (value nil or "" clears it) and reapplies them to every bar once out of combat.
+function H.SetBind(key, value)
+  local binds = H.Binds()
+  binds[key] = value ~= "" and value or nil
+  if H.RefreshBinds then H.RefreshBinds() end
+end
+
+-- What the binding window shows for a stored value.
+function H.DescribeBind(stored)
+  local action = H.ParseBind(stored)
+  if not action then return "" end
+  if action.kind == "spell" or action.kind == "macro" then return action.value end
+  if action.kind == "item" then
+    local id = tonumber(action.value:match("%d+"))
+    local name = id and C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+    return name or action.value
+  end
+  for _, command in pairs(H.COMMANDS) do
+    if command.kind == action.kind then return FLT.L[command.label] end
+  end
+  return stored
+end
+
+-- The spells the click picker offers: every castable spell of the spellbook with each rank (Forever gives every rank
+-- its own spell ID), sorted by name and rank. Passive spells and those not learned yet stay out; with `noAttacks`
+-- also spells that only harm (Smite), not those that can do both (Holy Shock).
+function H.SpellbookSpells(api, noAttacks)
+  api = api or _G
+  local book, list = api.C_SpellBook, {}
+  local bank = api.Enum and api.Enum.SpellBookSpellBank and api.Enum.SpellBookSpellBank.Player
+  if not (book and book.GetSpellBookItemName and book.GetSpellBookItemType and bank) then return list end
+  local types, spell = api.Enum.SpellBookItemType or {}, api.C_Spell or {}
+  local passive = spell.IsSpellPassive or api.IsPassiveSpell
+  local function attack(id)
+    return noAttacks and spell.IsSpellHarmful and spell.IsSpellHarmful(id) == true
+      and not (spell.IsSpellHelpful and spell.IsSpellHelpful(id) == true)
+  end
+  for index = 1, 1000 do
+    local name, sub = book.GetSpellBookItemName(index, bank)
+    if not name then break end
+    local kind, id = book.GetSpellBookItemType(index, bank)
+    local future = kind == "FUTURESPELL" or kind == "FLYOUT" or (kind ~= nil and (kind == types.FutureSpell or kind == types.Flyout))
+    if id and type(name) == "string" and not future and not (passive and passive(id)) and not attack(id) then
+      sub = type(sub) == "string" and sub or ""
+      list[#list + 1] = { id = id, name = name, rank = tonumber(sub:match("(%d+)")) or 0,
+        text = sub ~= "" and (name .. "(" .. sub .. ")") or name, icon = spell.GetSpellTexture and spell.GetSpellTexture(id) }
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.rank < b.rank
+  end)
+  return list
+end
+
+-- The stored value for a picked spell (see the formats at the top).
+function H.SpellBind(spell) return "S:" .. spell.id .. "^" .. spell.text end

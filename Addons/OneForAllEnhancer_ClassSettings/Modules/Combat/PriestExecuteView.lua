@@ -187,6 +187,9 @@ end
 local function hostFor(unit)
   if unit == "target" then
     if not get("priestTarget") then return end
+    if EllesmereUIUnitFrames_Target and EllesmereUIUnitFrames_Target.Health then
+      return EllesmereUIUnitFrames_Target.Health
+    end
     local content = TargetFrame and TargetFrame.TargetFrameContent
     local main = content and content.TargetFrameContentMain
     return main and (main.HealthBarsContainer and main.HealthBarsContainer.HealthBar or main.HealthBar)
@@ -196,6 +199,9 @@ local function hostFor(unit)
   local plate = C_NamePlate.GetNamePlateForUnit(unit)
   if not plate or plate:IsForbidden() then return end
   if plate.PlateCanvasView then return plate.PlateCanvasView.health end
+  local plates = EllesmereNameplates_NS and EllesmereNameplates_NS.plates
+  local enemy = plates and plates[unit]
+  if enemy and enemy.nameplate == plate and enemy.health then return enemy.health end
   local plater = plate.unitFrame and plate.unitFrame.healthBar
   if plater and plater:IsShown() then return plater end
   local frame = plate.UnitFrame

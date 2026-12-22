@@ -1,0 +1,97 @@
+local _, enhancer = ...
+local FLT = enhancer.OneForAll
+if not (FLT and FLT.QoL) then return end
+
+-- Static data of the Healer frames: class, power and debuff colours, debuff priorities, unit sections, click keys.
+local H = {}
+enhancer.Healer = H
+
+H.CLASS_COLOURS = {
+  WARRIOR = { 0.78, 0.61, 0.43 }, PALADIN = { 0.96, 0.55, 0.73 }, HUNTER = { 0.67, 0.83, 0.45 },
+  ROGUE = { 1, 0.96, 0.41 }, PRIEST = { 1, 1, 1 }, SHAMAN = { 0.14, 0.35, 1 }, MAGE = { 0.41, 0.8, 0.94 },
+  WARLOCK = { 0.58, 0.51, 0.79 }, DRUID = { 1, 0.49, 0.04 }, DEATHKNIGHT = { 0.78, 0.04, 0.04 },
+}
+H.FALLBACK_CLASS = "WARRIOR" -- an unknown class (or a pet) gets this colour
+
+-- by UnitPowerType index
+H.POWER_COLOURS = { [0] = { 0, 0, 1 }, [1] = { 1, 0, 0 }, [2] = { 1, 0.5, 0.25 }, [3] = { 1, 1, 0 } }
+
+-- Debuff types: lower priority wins; colour tints the bar and the icon border.
+H.DEBUFFS = {
+  Magic = { priority = 5, colour = { 0.26, 0.33, 0.83 } },
+  Curse = { priority = 6, colour = { 0.83, 0.43, 0.09 } },
+  Disease = { priority = 7, colour = { 0.55, 0.19, 0.7 } },
+  Poison = { priority = 8, colour = { 0.12, 0.46, 0.24 } },
+  Bleed = { priority = 9, colour = { 0.58, 0.02, 0.02 } },
+}
+H.OTHER_DEBUFF_PRIORITY = 15 -- a debuff without a type, or one this class cannot remove
+
+-- Debuff types each class can remove (Classic spells).
+H.DISPELS = {
+  PRIEST = { Magic = true, Disease = true }, PALADIN = { Magic = true, Poison = true, Disease = true },
+  DRUID = { Curse = true, Poison = true }, MAGE = { Curse = true }, SHAMAN = { Poison = true, Disease = true },
+}
+
+-- Unit sections in display order. A member is shown in the first enabled section that holds them.
+local function N(s) return s end
+H.SECTIONS = {
+  { key = "healerSelf", label = N"Myself" },
+  { key = "healerTanks", label = N"Main tanks" },
+  { key = "healerHealers", label = N"Healers" },
+  { key = "healerGroup", label = N"My group" },
+  { key = "healerRaid", label = N"Raid" },
+  { key = "healerPets", label = N"Pets" },
+  { key = "healerTarget", label = N"Target" },
+  { key = "healerTargetTarget", label = N"Target of target" },
+  { key = "healerFocus", label = N"Focus" },
+  { key = "healerFocusTarget", label = N"Target of focus" },
+}
+
+-- Click binding keys: modifier .. button, e.g. "ShiftLeft".
+H.MODIFIERS = { "", "Shift", "Ctrl", "Alt", "Alt-Shift", "Ctrl-Shift", "Alt-Ctrl", "Alt-Ctrl-Shift" }
+H.BUTTONS = { "Left", "Right", "Middle", "Button4", "Button5" }
+-- Commands are stored as "C:<letter>".
+H.COMMANDS = {
+  A = { kind = "target", label = N"Target" },
+  B = { kind = "assist", label = N"Assist" },
+  C = { kind = "focus", label = N"Focus" },
+  D = { kind = "menu", label = N"Menu" },
+  F = { kind = "stop", label = N"Stop casting" },
+}
+
+-- Bar textures and fonts (Blizzard files only).
+H.TEXTURES = {
+  smooth = "Interface\\AddOns\\OneForAllEnhancer\\Assets\\HealerBar",
+  raid = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill",
+  blizzard = "Interface\\TargetingFrame\\UI-StatusBar",
+  flat = "Interface\\Buttons\\WHITE8X8",
+}
+H.FONTS = {
+  roboto = "Interface\\AddOns\\OneForAllEnhancer\\Assets\\Fonts\\Roboto-Medium.ttf", -- Apache 2.0, see its LICENSE
+  arial = "Fonts\\ARIALN.TTF",
+  friz = "Fonts\\FRIZQT__.TTF",
+}
+
+-- The buffs the buff row shows when you cast them: heals over time, shields, class buffs and defensive cooldowns,
+-- with every rank. Other buffs you cast (food, scrolls, elixirs) stay off the bars.
+H.WATCHED_BUFFS = {
+  -- Priest: Renew, Power Word: Shield, Power Word: Fortitude, Inner Fire, Shadow Protection, Divine Spirit, Fade
+  139, 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315,
+  17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901,
+  1243, 1244, 1245, 2791, 10937, 10938, 588, 602, 1006, 7128, 10951, 10952, 976, 10957, 10958,
+  14752, 14818, 14819, 27841, 586, 9578, 9579, 9592, 10941, 10942,
+  -- Priest: Fear Ward, Inner Focus, Power Infusion, Abolish Disease, Inspiration, Vampiric Embrace, Spirit of Redemption
+  6346, 14751, 10060, 552, 14893, 15357, 15359, 15286, 27827,
+  -- Druid: Rejuvenation, Regrowth, Frenzied Regeneration, Barkskin, Innervate
+  774, 1058, 1430, 2090, 2091, 3627, 8910, 9839, 9840, 9841, 25299,
+  8936, 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858, 22842, 22895, 22896, 22812, 29166,
+  -- Paladin: Flash of Light, Divine Shield, Divine Protection, Blessing of Freedom and Sacrifice, Divine Favor and
+  -- Intervention
+  19750, 19939, 19940, 19941, 19942, 19943, 642, 1020, 498, 5573, 1044, 6940, 20729, 20216, 19752,
+  -- Mage: armors, Ice Barrier, Mana Shield, Dampen Magic, Slow Fall, Evocation, Arcane Power
+  168, 7300, 7301, 7302, 7320, 10219, 10220, 6117, 22782, 22783, 11426, 13031, 13032, 13033,
+  1463, 8494, 8495, 10191, 10192, 10193, 604, 8450, 8451, 10173, 10174, 130, 12051, 12042,
+  -- Hunter: Mend Pet, Deterrence; Warrior: Shield Wall, Last Stand; Rogue: Vanish, Evasion, Feint; Stoneform
+  136, 3111, 3661, 3662, 13542, 13543, 13544, 19263, 871, 12975, 12976,
+  1856, 1857, 11327, 11329, 5277, 1966, 6768, 8637, 11303, 25302, 7020, 20594,
+}

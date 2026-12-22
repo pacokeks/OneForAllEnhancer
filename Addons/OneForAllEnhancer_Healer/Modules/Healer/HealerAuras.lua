@@ -1,0 +1,154 @@
+local _, enhancer = ...
+local FLT, H = enhancer.OneForAll, enhancer.Healer
+if not (FLT and FLT.QoL and H) then return end
+local Q = FLT.QoL
+
+-- What the aura rows of a bar show. The client keeps aura data from addons in combat, so the rows are Blizzard's
+-- AuraContainer widgets (HealerAuraView.lua): we only hand them filters, sizes and colour curves built here.
+
+H.DISPEL_INDEX = { Magic = 1, Curse = 2, Disease = 3, Poison = 4, Bleed = 9 } -- the client's dispel type numbers
+
+-- Debuff types the player can remove, most important (lowest priority number) first.
+function H.Removable(class)
+  local list = {}
+  for kind in pairs(H.DISPELS[class or ""] or {}) do list[#list + 1] = kind end
+  table.sort(list, function(a, b) return H.DEBUFFS[a].priority < H.DEBUFFS[b].priority end)
+  return list
+end
+
+-- Edge length of an aura icon: a share (percent) of the bar height, minus a 2 pixel gap.
+function H.IconSize(barHeight, scalePercent)
+  return math.max(4, math.floor(barHeight * scalePercent / 100 - 2 + 0.5))
+end
+
+-- The debuff groups of a row, in display order: { key, filter, candidateFilters }.
+-- Default: debuffs this class removes, then boss debuffs; with "all debuffs" every harmful aura. `shown` (always
+-- shown, first) and `hidden` (never shown) are spell ID sets from the debuff lists.
+function H.DebuffGroups(class, all, shown, hidden)
+  local skip, extra = {}, {}
+  for id in pairs(hidden or {}) do skip[id] = true end
+  for id in pairs(shown or {}) do if not skip[id] then extra[id] = true; skip[id] = true end end
+  skip = next(skip) and skip or nil
+  local groups = {}
+  if next(extra) then
+    groups[1] = { key = "OFAE_HealerDebuffsShown", filter = "HARMFUL", candidateFilters = { includeSpellIDs = extra } }
+  end
+  if all then
+    groups[#groups + 1] = { key = "OFAE_HealerDebuffs", filter = "HARMFUL", candidateFilters = skip and { excludeSpellIDs = skip } }
+    return groups
+  end
+  local types = {}
+  for _, kind in ipairs(H.Removable(class)) do types[kind] = true end
+  if next(types) then
+    groups[#groups + 1] = { key = "OFAE_HealerRemovable", filter = "HARMFUL",
+      candidateFilters = { includeDispelTypes = types, excludeSpellIDs = skip } }
+  end
+  groups[#groups + 1] = { key = "OFAE_HealerBoss", filter = "HARMFUL",
+    candidateFilters = { isBossOrRoleAura = true, excludeDispelTypes = next(types) and types or nil, excludeSpellIDs = skip } }
+  return groups
+end
+
+-- "Hidden buffs" setting: spell IDs or names, separated by commas. Names become the IDs `lookup` finds for them
+-- (GetSpellInfo by default; only spells the player knows resolve, which covers the player's own buffs).
+function H.HiddenSpellIDs(text, lookup)
+  lookup = lookup or function(name)
+    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
+    if info then return info.spellID end
+    return GetSpellInfo and select(7, GetSpellInfo(name))
+  end
+  local ids = {}
+  for word in tostring(text or ""):gmatch("[^,]+") do
+    word = word:match("^%s*(.-)%s*$")
+    local id = tonumber(word) or (word ~= "" and lookup(word))
+    if id then ids[id] = true end
+  end
+  return next(ids) and ids or nil
+end
+
+-- Your own buffs from the watch list (H.WATCHED_BUFFS), without the hidden ones and those of the "shown buffs" list
+-- (H.ExtraBuffGroup shows them from every caster).
+function H.BuffGroup(hiddenText, lookup, extraText)
+  local hidden, ids = H.HiddenSpellIDs(hiddenText or Q.Get("healerBuffHidden"), lookup) or {}, {}
+  local extra = H.HiddenSpellIDs(extraText or Q.Get("healerBuffExtra"), lookup) or {}
+  for _, id in ipairs(H.WATCHED_BUFFS or {}) do
+    if not hidden[id] and not extra[id] then ids[id] = true end
+  end
+  return { key = "OFAE_HealerBuffs", filter = "HELPFUL|PLAYER", candidateFilters = { includeSpellIDs = ids } }
+end
+
+-- The "shown buffs" list: these buffs show from any caster (nil when the list is empty).
+function H.ExtraBuffGroup(extraText, hiddenText, lookup)
+  local hidden, ids = H.HiddenSpellIDs(hiddenText or Q.Get("healerBuffHidden"), lookup) or {}, {}
+  for id in pairs(H.HiddenSpellIDs(extraText or Q.Get("healerBuffExtra"), lookup) or {}) do
+    if not hidden[id] then ids[id] = true end
+  end
+  if not next(ids) then return nil end
+  return { key = "OFAE_HealerBuffsShown", filter = "HELPFUL", candidateFilters = { includeSpellIDs = ids } }
+end
+
+-- Spell lists are stored as text, IDs (or older names) separated by commas. Adds the ID, or removes it when the list
+-- holds it already (as ID or as a name that `lookup` resolves to it).
+function H.ListToggle(text, id, lookup)
+  local kept, found = {}, false
+  for word in tostring(text or ""):gmatch("[^,]+") do
+    word = word:match("^%s*(.-)%s*$")
+    if word ~= "" then
+      local ids = H.HiddenSpellIDs(word, lookup)
+      if ids and ids[id] then found = true else kept[#kept + 1] = word end
+    end
+  end
+  if not found then kept[#kept + 1] = tostring(id) end
+  return table.concat(kept, ", ")
+end
+
+-- The entries of a stored list in order: { id = number or nil, word = text as stored }.
+function H.ListEntries(text, lookup)
+  local list = {}
+  for word in tostring(text or ""):gmatch("[^,]+") do
+    word = word:match("^%s*(.-)%s*$")
+    if word ~= "" then
+      local ids = H.HiddenSpellIDs(word, lookup)
+      list[#list + 1] = { id = ids and next(ids), word = word }
+    end
+  end
+  return list
+end
+
+-- Colour steps of a duration text over the remaining seconds: hidden above `show` seconds, white down to `warn`,
+-- then the warning colour (green on buffs, red on debuffs). A shown number is floor(remaining - 0.5), so a step for
+-- n seconds starts at n + 1.5. Returns { seconds, r, g, b, a } from 0 upwards.
+function H.DurationSteps(show, warn, helpful)
+  local r, g, b = 1, 0, 0
+  if helpful then r, g = 0, 1 end
+  local steps = { { 0, r, g, b, 1 } }
+  if warn < show then steps[#steps + 1] = { warn + 1.5, 1, 1, 1, 1 } end
+  steps[#steps + 1] = { show + 1.5, 1, 1, 1, 0 }
+  return steps
+end
+
+-- Buffs to watch for: names separated by commas. Out of combat, returns the first watched buff the unit lacks.
+function H.MissingBuff(unit, text, api)
+  api = api or _G
+  if not (api.C_UnitAuras and api.C_UnitAuras.GetAuraDataBySpellName) then return nil end
+  if api.C_Secrets and api.C_Secrets.ShouldAurasBeSecret and api.C_Secrets.ShouldAurasBeSecret() ~= false then return nil end
+  for word in tostring(text or ""):gmatch("[^,]+") do
+    local name = word:match("^%s*(.-)%s*$")
+    if name ~= "" and not api.C_UnitAuras.GetAuraDataBySpellName(unit, name, "HELPFUL") then return name end
+  end
+end
+
+-- Out of combat only: whether the unit carries a debuff the player's class removes (nil while auras are secret).
+function H.HasRemovableDebuff(unit, class, api)
+  api = api or _G
+  local auras = api.C_UnitAuras
+  if not (auras and auras.GetAuraDataByIndex) then return nil end
+  if api.C_Secrets and api.C_Secrets.ShouldAurasBeSecret and api.C_Secrets.ShouldAurasBeSecret() ~= false then return nil end
+  local types = H.DISPELS[class or ""]
+  if not types then return false end
+  for index = 1, 40 do
+    local aura = auras.GetAuraDataByIndex(unit, index, "HARMFUL")
+    if not aura then return false end
+    if aura.dispelName and types[aura.dispelName] then return true end
+  end
+  return false
+end

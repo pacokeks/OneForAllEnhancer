@@ -58,6 +58,8 @@ function Settings.PageSet(panel, body, content, search)
         description = N"Counts kicks, dispels and removed debuffs of your group." },
       { key = "decurse", label = N"Decurse (Enh.)", icon = "Interface\\Icons\\Spell_Holy_RemoveCurse",
         description = N"Shows group members with debuffs you can remove; click to cure." },
+      { key = "healer", label = N"Healer (Enh.)", icon = "Interface\\Icons\\Spell_Holy_FlashHeal",
+        description = N"Healing frames for your group: click to cast, debuffs, buffs and power." },
       { key = "fishing", label = N"Fishing (Enh.)", icon = "Interface\\Icons\\Trade_Fishing",
         description = N"Cast with a double right-click or a key, auto loot, lures and gear swapping." },
       { key = "classSettings", label = N"Class Settings (Enh.)", icon = "Interface\\Icons\\INV_Misc_Book_09",
