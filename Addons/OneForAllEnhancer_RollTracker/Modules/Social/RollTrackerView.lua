@@ -13,7 +13,7 @@ local V = { panes = {}, tabs = {} }
 enhancer.RollTrackerUI = V
 local MIN_W, MIN_H, ROW_H = 240, 220, 16
 local CLASS_ICONS = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
-local frame, current
+local frame, current, search
 
 function V.Icon(path) return "|T" .. path .. ":0|t" end
 function V.ClassColor(class)
@@ -122,7 +122,13 @@ end
 local function refreshRolls()
   local lines = {} -- { text, name }
   local _, members = RT.GroupList()
-  local function add(text, name) lines[#lines + 1] = { text, name } end
+  local heading
+  local function add(text, name)
+    if V.query and not name then heading = text; return end
+    if V.query and not name:lower():find(V.query, 1, true) then return end
+    if heading then lines[#lines + 1] = { heading }; heading = nil end
+    lines[#lines + 1] = { text, name }
+  end
   local sorted = RT.Sorted(true)
   if Q.Get("rollMainOff") then
     add("|cff999999" .. L["Main Spec"] .. "|r")
@@ -194,6 +200,7 @@ local function buildRolls(pane)
   enhancer.Settings.Hint(rolls.clear, nil, L["Clears the current rolls. You can undo this while the list is empty."])
   local scroll
   scroll, rolls.child = V.Scroll(pane)
+  pane.searchScroll = scroll
   scroll:SetPoint("TOPLEFT", 0, 0)
   scroll:SetPoint("BOTTOMRIGHT", rolls.upper, "TOPRIGHT", -22, 4)
   pane:SetScript("OnSizeChanged", function() if pane:IsVisible() then refreshRolls() end end)
@@ -240,6 +247,7 @@ function V.Refresh()
   if not (current and V.specs[current].shown()) then current = firstShown() end
   placeTabs()
   for index, pane in pairs(V.panes) do pane:SetShown(index == current) end
+  search:SetShown(V.specs[current].key ~= "csv")
   V.specs[current].refresh()
 end
 
@@ -281,6 +289,18 @@ local function create()
   local title = FLT.NewFS(frame, nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOPLEFT", 12, -11)
   title:SetText(V.Icon(RT.ICON_DICE) .. " " .. L["Roll Tracker"])
+  search = enhancer.Settings.SearchBox(frame, 94, function(text)
+    V.query = text ~= "" and text or nil
+    if current and frame:IsShown() then
+      local pane = V.panes[current]
+      if pane.searchScroll then pane.searchScroll:SetVerticalScroll(0) end
+      V.specs[current].refresh()
+    end
+  end)
+  search:SetPoint("TOPRIGHT", -40, -6)
+  title:SetPoint("RIGHT", search, "LEFT", -8, 0)
+  title:SetWordWrap(false)
+  title:SetJustifyH("LEFT")
   UI.CloseButton(frame, RT.CloseButton):SetPoint("TOPRIGHT", -8, -8)
   local grip = CreateFrame("Button", nil, frame)
   grip:SetSize(16, 16)

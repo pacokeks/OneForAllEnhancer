@@ -59,6 +59,14 @@ H.COMMANDS = {
   F = { kind = "stop", label = N"Stop casting" },
 }
 
+-- The parts of a bar's tooltip, in their order; the healerTooltipHidden setting lists the keys switched off.
+H.TOOLTIP_PARTS = {
+  { key = "heading", label = N"Name, level and class" }, { key = "health", label = N"Zone and health" },
+  { key = "power", label = N"Power" }, { key = "mana", label = N"Your mana" },
+  { key = "debuffs", label = N"Debuffs you can remove" }, { key = "buff", label = N"Missing watched buff" },
+  { key = "clicks", label = N"Click spells" }, { key = "costs", label = N"Spell costs" },
+}
+
 -- Bar textures and fonts (Blizzard files only).
 H.TEXTURES = {
   smooth = "Interface\\AddOns\\OneForAllEnhancer\\Assets\\HealerBar",

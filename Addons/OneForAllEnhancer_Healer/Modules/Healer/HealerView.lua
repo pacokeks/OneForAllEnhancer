@@ -145,6 +145,7 @@ local function newButton(index)
   button.edge:SetFrameLevel(button:GetFrameLevel())
   button:HookScript("OnShow", queueFit)
   button:HookScript("OnHide", queueFit)
+  if H.HookTooltip then H.HookTooltip(button) end
   button.health = statusBar(button, 1)
   button.health:SetClipsChildren(true) -- incoming heals and absorbs end at the bar's right edge
   -- optional dark fill behind the bar of an offline or dead unit
@@ -282,19 +283,6 @@ local function healthShare(unit)
   return max > 0 and math.min(hp / max, 1) or 0
 end
 
-local healthCurve
-local function nativeHealthColour(unit)
-  if not (UnitHealthPercent and C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor) then return 0, 1, 0 end
-  if not healthCurve then
-    healthCurve = C_CurveUtil.CreateColorCurve()
-    healthCurve:SetType(Enum.LuaCurveType.Linear)
-    healthCurve:AddPoint(0, CreateColor(1, 0, 0))
-    healthCurve:AddPoint(0.35, CreateColor(1, 1, 0))
-    healthCurve:AddPoint(0.7, CreateColor(0, 1, 0))
-  end
-  return UnitHealthPercent(unit, true, healthCurve):GetRGB()
-end
-
 local function paintPower(button, unit)
   local kind = plain(UnitPowerType(unit))
   local wanted = Q.Get("healerPower") and (not Q.Get("healerPowerManaOnly") or kind == 0)
@@ -392,7 +380,7 @@ function H.Paint(button)
   local share = healthShare(unit)
   local mode = Q.Get("healerBarColour")
   local r, g, b
-  if mode == "health" and share == nil then r, g, b = nativeHealthColour(unit)
+  if mode == "health" and share == nil then r, g, b = H.NativeHealthColour(unit)
   else r, g, b = H.BarColour(mode, classColour, share, Q.Get("healerCustomColour")) end
   button.health:SetStatusBarColor(r, g, b)
   button.health:SetMinMaxValues(0, UnitHealthMax(unit))

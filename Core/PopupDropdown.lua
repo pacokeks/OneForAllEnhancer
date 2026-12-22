@@ -31,12 +31,25 @@ function enhancer.PopupDropdown(frame, width, options, get, choose, content, hel
   dismiss:SetScript("OnClick", close)
   frame:HookScript("OnHide", close)
 
+  -- get() may return a set ({ [key] = true }): then several entries are checked and a click toggles one, menu open
   local checks = {}
+  local function paint()
+    local current = get()
+    for index, option in ipairs(options) do
+      if type(current) == "table" then checks[index]:SetShown(current[option.key] and true or false)
+      else checks[index]:SetShown(option.key == current) end
+    end
+  end
   for index, option in ipairs(options) do
     local entry = UI.GoldButton(menu, option.label, menuWidth - 12, 22, nil, 11)
     if help then enhancer.Settings.Hint(entry, option.label, help) end
     entry:SetPoint("TOPLEFT", 6, -6 - (index - 1) * 24)
-    entry:SetScript("OnClick", function() close(); choose(option.key) end)
+    entry:SetScript("OnClick", function()
+      local multi = type(get()) == "table"
+      if not multi then close() end
+      choose(option.key)
+      if multi then paint() end
+    end)
     local check = entry:CreateTexture(nil, "OVERLAY")
     check:SetSize(14, 14)
     check:SetPoint("LEFT", 6, 0)
@@ -48,8 +61,7 @@ function enhancer.PopupDropdown(frame, width, options, get, choose, content, hel
     local level = math.max(frame:GetFrameLevel(), content():GetFrameLevel(), button:GetFrameLevel())
     dismiss:SetFrameLevel(level + 10)
     menu:SetFrameLevel(level + 20)
-    local current = get()
-    for index, option in ipairs(options) do checks[index]:SetShown(option.key == current) end
+    paint()
     dismiss:Show()
     menu:Show()
   end)

@@ -98,6 +98,17 @@ function Settings.pages.enhancer(page)
   if withOneForAll then
     page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
   end
+  page:checkbox("Gathering skill reminder", "Warns when you reach the skill level set for each cap.", nil,
+    function() return Q.Get("gatheringWarning") end,
+    function(value) Q.Set("gatheringWarning", value); page.refreshLayout() end,
+    "Once per session and skill cap for Herbalism, Mining and Skinning. Stops after you train to 300.")
+  local finishGathering = page:collapsible(function() return Q.Get("gatheringWarning") end)
+  for _, cap in ipairs({ 75, 150, 225 }) do
+    local key = "gatheringWarning" .. cap
+    local row = page:row(L["Skill cap %d"]:format(cap), "Warn from this skill level.")
+    page:slider(row, 1, cap, function() return Q.Get(key) end, function(value) Q.Set(key, value) end)
+  end
+  finishGathering()
   page:option("trainerTrainAll", "Train All button", "Adds a button to learn all available skills at class and profession trainers.", nil,
     tips.trainerTrainAll)
   page:option("questRewardVendorPrices", "Quest reward vendor prices", "Shows the vendor price per item on quest rewards.", nil,
@@ -385,8 +396,8 @@ function Settings.pages.enhancer(page)
   page:heading("Combat & Healing")
   page:option("fishingPoleWarning", "Fishing pole warning", "Warns on screen and in chat if you enter combat with a fishing pole equipped.")
   page:option("autoAcceptResurrect", "Accept resurrection automatically", "Accepts resurrections at once, unless the caster is in combat.")
-  page:option("healBotLowRank", "Check HealBot spell ranks", "Offers the highest known rank for HealBot click bindings.", nil,
-    "After you learn a new rank, you are asked whether to raise your HealBot bindings to it. Nothing changes without your confirmation.")
+  page:option("healBotLowRank", "Check HealBot and Healer spell ranks", "Offers the highest known rank for HealBot and Healer click bindings.", nil,
+    "After you learn a new rank, you are asked whether to raise your HealBot and Healer bindings to it. Nothing changes without your confirmation.")
   page:option("learnedSpellBar", "Offer new spells for the action bar", "Asks to add newly learned abilities to the action bar.", nil,
     tips.learnedSpellBar)
   page:option("castTicks", "CastTicks", "Adds channel ticks and a spell queue zone to the default player cast bar.")

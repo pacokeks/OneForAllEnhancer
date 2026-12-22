@@ -58,7 +58,11 @@ local function refreshLoot()
   messages:SetMaxLines(math.max(10, Q.Get("rollLootMax") or 1000))
   messages:Clear()
   local format = timestampFormat()
-  for _, entry in ipairs(LT.List()) do messages:AddMessage(lootLine(entry, format), 0.8, 0.8, 0.8) end
+  for _, entry in ipairs(LT.List()) do
+    if not V.query or entry.name:lower():find(V.query, 1, true) or (entry.link:match("%[(.-)%]") or entry.link):lower():find(V.query, 1, true) then
+      messages:AddMessage(lootLine(entry, format), 0.8, 0.8, 0.8)
+    end
+  end
   loot.status:SetText(L["%d stored loot(s)."]:format(#LT.List()))
   loot.clear:SetLabel(LT.CanUndo() and L["Undo"] or L["Clear"])
 end
@@ -165,6 +169,18 @@ local function rollRow(index)
 end
 local function refreshRolls()
   local LR, entries = FLT.LootRolls, LT.RollContainer().rolls or {}
+  if V.query then
+    local filtered = {}
+    for _, entry in ipairs(entries) do
+      local match = LR.ItemName(entry):lower():find(V.query, 1, true)
+        or (entry.winner or ""):lower():find(V.query, 1, true)
+      for _, player in ipairs(entry.p or {}) do
+        if player.n:lower():find(V.query, 1, true) then match = true; break end
+      end
+      if match then filtered[#filtered + 1] = entry end
+    end
+    entries = filtered
+  end
   for index, entry in ipairs(entries) do
     local row = rollRow(index)
     local name, quality = LR.ItemName(entry)
@@ -188,6 +204,7 @@ local function buildRolls(pane)
   local scroll
   enhancer.Settings.Hint(rollsTab.clear, nil, L["Deletes the recorded Need and Greed rolls from this list."])
   scroll, rollsTab.child = V.Scroll(pane)
+  pane.searchScroll = scroll
   scroll:SetPoint("TOPLEFT", 0, 0)
   scroll:SetPoint("BOTTOMRIGHT", rollsTab.clear, "TOPRIGHT", -22, 4)
 end

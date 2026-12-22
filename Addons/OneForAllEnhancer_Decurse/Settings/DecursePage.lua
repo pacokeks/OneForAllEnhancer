@@ -44,14 +44,14 @@ function Settings.pages.decurse(page)
   end
   local function N(s) return s end
   frameOptions("decurseHealBot",
-    N"Decurse squares beside HealBot",
-    N"A clickable Decurse square beside every HealBot bar.",
-    N"Puts a Decurse square to the right of every HealBot bar, for that bar's member. It works like the window's squares: click to cure, Shift-click to target. Independent of the Decurse window.",
-    N"HealBot square size",
-    N"Size of each square beside HealBot in pixels. Changes wait until you leave combat.",
-    N"HealBot square left / right",
+    N"Decurse squares beside HealBot and Healer",
+    N"A clickable Decurse square beside every HealBot and Healer bar.",
+    N"Puts a Decurse square to the right of every HealBot and Healer bar, for that bar's member. It works like the window's squares: click to cure, Shift-click to target. Independent of the Decurse window.",
+    N"HealBot / Healer square size",
+    N"Size in pixels. Changes wait until combat ends.",
+    N"HealBot / Healer square left / right",
     N"Minus moves left, plus right. Waits until combat ends.",
-    N"HealBot square up / down",
+    N"HealBot / Healer square up / down",
     N"Minus moves down, plus up. Waits until combat ends.")
   frameOptions("decurseBlizzard",
     N"Decurse squares beside Blizzard frames",
@@ -156,6 +156,7 @@ function Settings.pages.decurse(page)
   page:option("decurseHighlightCurse", "Highlight Curse", nil, nil, "Only highlights effects your class can remove. Disabling this type also excludes it from icon selection.")
   page:option("decurseHighlightPoison", "Highlight Poison", nil, nil, "Only highlights effects your class can remove. Disabling this type also excludes it from icon selection.")
   page:option("decurseHighlightDisease", "Highlight Disease", nil, nil, "Only highlights effects your class can remove. Disabling this type also excludes it from icon selection.")
+  page:option("decurseTooltip", "Show active debuffs in the tooltip", "WoW may hide debuff names in combat.")
   page:option("decurseIcon", "Show debuff icon", "Show the highest priority highlighted debuff.")
   local icon = page:row("Debuff icon size", "Percentage of the square, limited by its border.", 16)
   page:slider(icon, 20, 100,

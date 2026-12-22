@@ -25,13 +25,16 @@ local function checkbox(parent, size)
   return box
 end
 
+local query = ""
 local function listed()
   local list, blessings, PA = {}, {}, enhancer.PaladinAssign
   for _, entry in ipairs(B.List()) do
-    if PA and (entry.bless or entry.aura) then
-      if entry.bless then blessings[#blessings + 1] = entry end
-    else
-      list[#list + 1] = entry
+    if query == "" or B.Label(entry):lower():find(query, 1, true) then
+      if PA and (entry.bless or entry.aura) then
+        if entry.bless then blessings[#blessings + 1] = entry end
+      else
+        list[#list + 1] = entry
+      end
     end
   end
   local count = #list
@@ -258,7 +261,7 @@ end
 
 -- The assignment rows sit after the draggable rows.
 function B.DropAt(entry, gap)
-  if reorderable == 0 or (enhancer.PaladinAssign and entry.bless) then return end
+  if query ~= "" or reorderable == 0 or (enhancer.PaladinAssign and entry.bless) then return end
   local target = gap <= reorderable and shown[gap]
   local index = target and fullIndex(target) or (fullIndex(shown[reorderable]) + 1)
   if index > fullIndex(entry) then index = index - 1 end
@@ -267,7 +270,7 @@ function B.DropAt(entry, gap)
 end
 
 local function startDrag(row)
-  if row.assigned then return end
+  if query ~= "" or row.assigned then return end
   dragging = row
   hideTooltip(row)
   row:SetAlpha(0.5)
@@ -396,6 +399,11 @@ local function create()
   child = CreateFrame("Frame", nil, scroll)
   child:SetSize(LIST_WIDTH, 1)
   scroll:SetScrollChild(child)
+  enhancer.Settings.SearchBox(frame, 190, function(text)
+    query, selected = text, nil
+    scroll:SetVerticalScroll(0)
+    B.RefreshList()
+  end):SetPoint("TOPRIGHT", -54, -10)
   UI.AutoHideScrollBar(scroll)
   -- where a dragged buff will land
   frame.marker = child:CreateTexture(nil, "OVERLAY")

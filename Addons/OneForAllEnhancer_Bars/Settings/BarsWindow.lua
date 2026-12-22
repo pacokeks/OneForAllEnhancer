@@ -76,13 +76,12 @@ local function create()
       for _, fn in ipairs(current.refreshers) do fn() end
     end
   end
-  choose = function(id)
-    selected = id
-    if current then current.parent:Hide() end
+  local function getPage(id)
     local kind = type(id) == "number" and "bar" or id
     if kind == "pet" or kind == "extra" or kind == "stance" or kind == "queue" or kind == "vehicle" then kind = "element" end
     if not pages[kind] then
       local holder = CreateFrame("Frame", nil, body)
+      holder:Hide()
       holder:SetPoint("TOPLEFT", 188, -36)
       holder:SetWidth(498)
       local page = enhancer.Settings.Builder.New(holder)
@@ -92,19 +91,25 @@ local function create()
       page:resize(-page.y + 8)
       pages[kind] = page
     end
-    current = pages[kind]
+    return pages[kind]
+  end
+  choose = function(id)
+    selected = id
+    if current then current.parent:Hide() end
+    current = getPage(id)
     current.selected = id
     current.parent:Show()
     heading:SetText(buttons[id].caption)
     refresh()
   end
-  local y = 0
+  local tabs, y = {}, 0
   local function item(id, label)
     local button = UI.GoldButton(list, label, 158, 25, nil, 11)
     enhancer.Settings.Hint(button, label, id == "general" and L["Manage action locks, dragging, snapping and artwork across your bars."]
       or id == "profiles" and L["Choose a shared design, save your edits or copy the current layout into a new profile."]
       or L["Change visibility, scale and opacity for this bar. Enable action bars first."])
     button:SetPoint("TOPLEFT", 0, -y)
+    tabs[#tabs + 1] = { id = id, searchLabel = label }
     button.caption, buttons[id] = label, button
     button:SetScript("OnClick", function() choose(id) end)
     y = y + 28
@@ -114,6 +119,9 @@ local function create()
   for _, id in ipairs(data.ids) do item(id, L["Bar %d"]:format(id)) end
   for _, id in ipairs(data.elements) do item(id, L[data.labels[id]]) end
   list:SetHeight(y)
+  enhancer.Settings.WindowSearch(body, tabs, function(id)
+    if id == "general" or id == "profiles" or P.Enabled() then return getPage(id) end
+  end, choose):SetPoint("TOPRIGHT", -8, -2)
   choose(P.Enabled() and selected or "profiles")
   Bars.UpdateWindow = refresh
   frame.choose = function(id) expanded = true; choose(id) end

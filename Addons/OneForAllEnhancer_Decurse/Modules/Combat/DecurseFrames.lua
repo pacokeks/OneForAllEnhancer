@@ -7,8 +7,12 @@ local Q = FLT.QoL
 local healBot, blizzard, player = {}, {}, {}
 local ticker
 
+-- squares[bar] is the bar's square; the array part keeps the bars in creation order for a stable layout pass
 local function track(squares, bar, unit)
-  squares[bar] = squares[bar] or D.NewSquare(bar, unit)
+  if not squares[bar] then
+    squares[bar] = D.NewSquare(bar, unit)
+    squares[#squares + 1] = bar
+  end
   squares[bar].ofaeMember = unit
 end
 
@@ -44,7 +48,8 @@ local function layout(squares, key)
   local size = Q.Get(key .. "Size") or 24
   local x, y = 2 + (Q.Get(key .. "X") or 0), Q.Get(key .. "Y") or 0
   local place = size .. ":" .. x .. ":" .. y
-  for bar, square in pairs(squares) do
+  for _, bar in ipairs(squares) do
+    local square = squares[bar]
     local unit = square.ofaeMember
     square.ofaeMember = false -- Only frames found again on the next pass stay bound.
     if unit and (unit ~= square.ofaeUnit or place ~= square.ofaePlace) then
@@ -70,6 +75,10 @@ local function refresh()
     for index = 1, 10 do
       local group = _G["f" .. index .. "_HealBot_Action"]
       if group then walk(group, 3) end
+    end
+    -- the Healer sub-addon's bars share HealBot's toggle and sliders; it may be turned off
+    for _, bar in ipairs(enhancer.Healer and enhancer.Healer.buttons or {}) do
+      if bar.unit then track(healBot, bar, bar.unit) end
     end
   end
   if useBlizzard then findBlizzardFrames() end

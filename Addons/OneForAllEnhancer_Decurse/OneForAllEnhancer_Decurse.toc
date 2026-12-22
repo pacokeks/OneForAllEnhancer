@@ -8,7 +8,7 @@
 ## Dependencies: OneForAllEnhancer
 ## OptionalDeps: HealBot
 ## DefaultState: enabled
-## Version: 1.3.1
+## Version: 1.3.2
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 

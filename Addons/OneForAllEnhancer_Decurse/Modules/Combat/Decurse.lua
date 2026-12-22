@@ -6,8 +6,7 @@ if not (FLT and FLT.QoL and FLT.SafeCall and C_CurveUtil and C_CurveUtil.CreateC
 local Q = FLT.QoL
 
 -- Decurse: which group member carries a debuff you can remove, and one click to cast the right spell on them.
--- This client hides aura data from addons in combat, so we never read debuffs ourselves. Blizzard's AuraContainer
--- widget draws them: we only tell it which dispel types to show, and a colour curve paints them by type.
+-- Blizzard's AuraContainer paints the squares even when combat restrictions hide debuff names.
 local D = {}
 enhancer.Decurse = D
 
@@ -62,7 +61,7 @@ local abolished = {} -- guid -> { [type] = expiry time }
 
 local function ticking(box, kind)
   local guid = box.unit and UnitGUID and UnitGUID(box.unit)
-  if guid and not D.Secret(guid) then box.guid = guid end -- remembered: the GUID may turn secret in combat
+  if not D.Secret(guid) and guid then box.guid = guid end -- remembered: the GUID may turn secret in combat
   local ends = Q.Get("decurseAbolish") and abolished[box.guid or ""]
   return ends and ends[kind] and ends[kind] > GetTime() or false
 end
@@ -76,9 +75,32 @@ local function spellName(id)
   return GetSpellInfo and (GetSpellInfo(id))
 end
 
+local function highlighted(box, kind)
+  return D.curable[kind] and Q.Get("decurseHighlight" .. kind) and not ticking(box, kind)
+end
+
+-- Native slots still work when the client hides names from the tooltip.
+function D.TooltipDebuffs(box)
+  local read = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+  local restricted = C_Secrets and C_Secrets.ShouldAurasBeSecret
+  local hidden = restricted and restricted()
+  if not read or D.Secret(hidden) or hidden then return end
+  local names = {}
+  for _, kind in ipairs(D.TYPES) do
+    if highlighted(box, kind) then names[kind] = {} end
+  end
+  for i = 1, 40 do
+    local aura = read(box.unit, i, "HARMFUL")
+    if D.Secret(aura) or not aura then break end
+    local list = not D.Secret(aura.dispelName) and names[aura.dispelName]
+    if list and not D.Secret(aura.name) and aura.name then list[#list + 1] = aura.name end
+  end
+  return names
+end
+
 local function filter(box)
   for _, kind in ipairs(D.TYPES) do
-    local show = D.curable[kind] and Q.Get("decurseHighlight" .. kind) and not ticking(box, kind)
+    local show = highlighted(box, kind)
     box:SetAuraSlotCandidateFilters("OFAE_" .. kind, { includeDispelTypes = show and { [kind] = true } or {} })
   end
   if box.stealth then

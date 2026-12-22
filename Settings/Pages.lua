@@ -95,7 +95,17 @@ function Settings.PageSet(panel, body, content, search)
 
     -- Capture the native index before Panel adds Enhancer rows to global search.
     local nativeOptions = search and UI.QoLShow and UI.QoLOptions and UI.QoLOptions()
-    local results, noMatch, findOptions
+    -- QoLOptions omits the tooltip. Match the original row by its full search text, which includes the group.
+  local nativeHelp = {}
+  if nativeOptions then
+    for _, source in ipairs({ content:GetChildren() }) do
+      if type(source.find) == "string" and type(source.name) == "string" then
+        local text = source.tip and L[source.tip] or (source.desc and source.desc:GetText())
+        if text and text ~= "" then nativeHelp[source.find] = text end
+      end
+    end
+  end
+  local results, noMatch, findOptions
     local own = { buttons = {} } -- the result list on the Enhancer pages; OneForAll's own search gets a second one
     local function visible(frame, stop) -- false when the row sits in a collapsed block
       while frame and frame ~= stop do
@@ -144,8 +154,13 @@ function Settings.PageSet(panel, body, content, search)
         b:SetPoint("TOPLEFT", 4, top - (n - 1) * 36)
         b:SetPoint("TOPRIGHT", 0, top - (n - 1) * 36)
         b.target, b.row = target, row
-      b.helpText = target and row.holder.helpText or nil
-      b.helpInstruction = target and L["Click the title to jump to this option. A checkbox here changes it directly."] or nil
+        if target then
+          b.helpText = row.holder.helpText
+          b.helpInstruction = L["Click the title to jump to this option. A checkbox here changes it directly."]
+        else
+          b.helpText = nativeHelp[row.find] or path
+          b.helpInstruction = nil
+        end
         b.check = row.toggle and b.switch or nil
         b.switch:SetShown(row.toggle ~= nil)
         if row.get then b.switch:SetChecked(row.get() and true or false) end
@@ -161,9 +176,14 @@ function Settings.PageSet(panel, body, content, search)
         b.path:SetText(path)
         b:Show()
       end
+      local name, term = text:match("^([^:]+):%s*(.*)$")
+      local pageName = name or text
       for _, target in ipairs(pages) do
+        local byPage = target.key:lower() == pageName or L[target.label]:lower():gsub(" %([^)]*%)$", "") == pageName
+          or target.label:lower():gsub(" %([^)]*%)$", "") == pageName
         for _, row in ipairs(target.builder.rows) do
-          if row.find:find(text, 1, true) and visible(row.holder, target.settings) then
+          if (row.find:find(text, 1, true) or (byPage and row.find:find(term or "", 1, true)))
+              and visible(row.holder, target.settings) then
             add(target, row, L[row.label], L[target.label] .. (row.section and " - " .. L[row.section] or ""))
           end
         end

@@ -121,7 +121,8 @@ for _, spec in ipairs(UI.panels) do
           for _, target in ipairs(pages) do
             for _, row in ipairs(target.builder.rows) do
               owner[row] = target
-              out[#out + 1] = { name = row, label = L[row.label], find = row.find,
+              out[#out + 1] = { name = row, label = L[row.label],
+                find = row.find .. " " .. target.label:lower() .. " " .. L[target.label]:lower(),
                 cat = L[target.label] .. (row.section and " - " .. L[row.section] or "") }
             end
           end

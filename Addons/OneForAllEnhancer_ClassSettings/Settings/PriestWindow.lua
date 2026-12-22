@@ -153,11 +153,10 @@ local function create()
     if page.refreshLayout then page.refreshLayout() end
     preview(selected == 3 or (selected ~= 2 and not Q.Get("priestPlates") and Q.Get("priestTarget")))
   end
-  local function choose(id)
-    if pages[selected] then pages[selected].parent:Hide() end
-    selected = id
+  local function getPage(id)
     if not pages[id] then
       local holder = CreateFrame("Frame", nil, scroll)
+      holder:Hide()
       holder:SetWidth(570)
       local page = enhancer.Settings.Builder.New(holder)
       page.content:SetPoint("TOPLEFT")
@@ -165,6 +164,12 @@ local function create()
       page:resize(-page.y + 8)
       pages[id] = page
     end
+    return pages[id]
+  end
+  local function choose(id)
+    if pages[selected] then pages[selected].parent:Hide() end
+    selected = id
+    getPage(id)
     scroll:SetScrollChild(pages[id].parent)
     pages[id].parent:Show()
     scroll:SetVerticalScroll(0)
@@ -184,8 +189,10 @@ local function create()
     enhancer.Settings.Hint(b, L[label], hints[i])
     b:SetPoint("TOPLEFT", 14, -52 - 30 * (i - 1))
     b:SetScript("OnClick", function() choose(i) end)
+    b.searchLabel = label
     buttons[i] = b
   end
+  enhancer.Settings.WindowSearch(f, buttons, getPage, choose, scroll):SetPoint("TOPRIGHT", -52, -12)
   choose(1)
   f:SetScript("OnShow", P.RefreshWindow)
   return f

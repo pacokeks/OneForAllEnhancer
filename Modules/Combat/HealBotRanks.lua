@@ -1,4 +1,4 @@
--- HealBot spell ranks: finds HealBot click bindings below the highest known rank and offers to raise them.
+-- Spell ranks: finds HealBot and Healer click bindings below the highest known rank and offers to raise them.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
 if not FLT then return end
@@ -43,9 +43,11 @@ local function bindingRank(value)
   return name, number, label
 end
 
-local function scan(id, config)
+-- Each source lists its bindings and the best known rank of every spell: HealBot's profile and the Healer sub-addon.
+local function healBotSource()
+  local id, config = profile()
   local isKnown = (C_SpellBook and C_SpellBook.IsSpellKnown) or IsSpellKnown
-  if not isKnown then return end
+  if not (id and isKnown) then return end
   local best = {}
   for label, spellID in pairs(HealBot_Spell_Names) do
     local name, number = rank(label)
@@ -54,23 +56,62 @@ local function scan(id, config)
       best[name] = {label = label, rank = number, spellID = spellID}
     end
   end
+  local lists = {}
+  for _, combo in ipairs(combos) do lists[#lists + 1] = {combo = combo, bindings = config[combo[2]]} end
+  return {id = id, owner = config, best = best, lists = lists, parse = bindingRank,
+    set = function(binding, new) HealBot_Action_SetSpell(binding.combo[1], binding.key, new.label) end,
+    save = function()
+      HealBot_Options_SaveSpellsProfile("SPELLS")
+      HealBot_Timers_Set("INIT", "PrepSetAllAttribs", true)
+      HealBot_Timers_Set("INIT", "SpellsTabText", true)
+      HealBot_Timers_Set("PLAYER", "SetRangeSpells", true)
+    end}
+end
+
+-- The Healer stores spells as "S:<id>^Name(Rank 3)" with the spellbook's own rank text, so any language matches.
+local function healerSource()
+  local H = enhancer.Healer
+  if not (H and H.Binds and H.ParseBind and H.SpellbookSpells and H.SpellBind and H.RefreshBinds) then return end
+  local binds, best = H.Binds(), {}
+  for _, spell in ipairs(H.SpellbookSpells()) do
+    if spell.rank > 0 and (not best[spell.name] or best[spell.name].rank < spell.rank) then
+      best[spell.name] = {label = spell.text, rank = spell.rank, spellID = spell.id}
+    end
+  end
+  local function parse(value)
+    local action = H.ParseBind(value)
+    if not (action and action.kind == "spell") then return end
+    local name, number = action.value:match("^(.-)%(%D*(%d+)%)$")
+    if name then return name, tonumber(number), action.value end
+  end
+  return {id = "healer", owner = binds, best = best, lists = {{bindings = binds}}, parse = parse,
+    set = function(binding, new) binds[binding.key] = H.SpellBind({id = new.spellID, text = new.label}) end,
+    save = H.RefreshBinds}
+end
+
+local function sources()
+  local list = {}
+  for _, make in ipairs({ healBotSource, healerSource }) do list[#list + 1] = make() end
+  return list
+end
+
+local function scan(source)
   local kept = charDB() and charDB().healBotKeptRanks
-  kept = kept and kept[id] or {}
+  kept = kept and kept[source.id] or {}
   local offers = {}
-  for _, combo in ipairs(combos) do
-    local bindings = config[combo[2]]
-    for key, value in pairs(type(bindings) == "table" and bindings or {}) do
-      local name, number, label = bindingRank(value)
-      local upgrade = name and best[name]
+  for _, list in ipairs(source.lists) do
+    for key, value in pairs(type(list.bindings) == "table" and list.bindings or {}) do
+      local name, number, label = source.parse(value)
+      local upgrade = name and source.best[name]
       if upgrade and upgrade.rank > number then
         local rankKey = name .. "(" .. number .. ")"
         if not kept[rankKey] then
           local offer = offers[rankKey]
           if not offer then
-            offer = {profile = id, config = config, key = rankKey, oldLabel = label, new = upgrade, bindings = {}}
+            offer = {profile = source.id, config = source.owner, key = rankKey, oldLabel = label, new = upgrade, bindings = {}}
             offers[rankKey] = offer
           end
-          offer.bindings[#offer.bindings + 1] = {combo = combo, key = key, value = value}
+          offer.bindings[#offer.bindings + 1] = {combo = list.combo, list = list.bindings, key = key, value = value}
         end
       end
     end
@@ -89,13 +130,18 @@ local function check()
   if trainerOpen or InCombatLockdown() then pending = true; return end
   pending = false
   if active then return end
-  local id, config = profile()
-  if not id then return end
   local first
-  for key, offer in pairs(scan(id, config) or {}) do
-    if not first or key < first.key then first = offer end
+  for _, source in ipairs(sources()) do
+    for key, offer in pairs(scan(source)) do
+      if not first or key < first.key then first = offer end
+    end
+    if first then break end -- HealBot first, then the Healer
   end
-  if first then active = StaticPopup_Show(dialog, first.oldLabel, first.new.label, first) and first end
+  if first then
+    StaticPopupDialogs[dialog].text = first.profile == "healer" and L["Update Healer bindings from %s to %s?"]
+      or L["Update HealBot bindings from %s to %s?"]
+    active = StaticPopup_Show(dialog, first.oldLabel, first.new.label, first) and first
+  end
 end
 
 local function schedule(delay)
@@ -111,32 +157,26 @@ local function confirm(offer, keep)
   active = nil
   if not Q.Get(setting) then return end
   if trainerOpen or InCombatLockdown() then pending = true; return end
-  local id, config = profile()
-  if id == offer.profile and config == offer.config then
-    local offers = scan(id, config)
-    local current = offers and offers[offer.key]
-    if current and current.new.spellID == offer.new.spellID and current.new.label == offer.new.label then
-      local changed = false
-      for _, binding in ipairs(offer.bindings) do
-        local bindings = config[binding.combo[2]]
-        if type(bindings) == "table" and bindings[binding.key] == binding.value then
-          if keep then
-            local db = charDB()
-            db.healBotKeptRanks = db.healBotKeptRanks or {}
-            local kept = db.healBotKeptRanks
-            kept[id] = kept[id] or {}
-            kept[id][offer.key] = true
-            break
+  for _, source in ipairs(sources()) do
+    if source.id == offer.profile and source.owner == offer.config then
+      local current = scan(source)[offer.key]
+      if current and current.new.spellID == offer.new.spellID and current.new.label == offer.new.label then
+        local changed = false
+        for _, binding in ipairs(offer.bindings) do
+          if type(binding.list) == "table" and binding.list[binding.key] == binding.value then
+            if keep then
+              local db = charDB()
+              db.healBotKeptRanks = db.healBotKeptRanks or {}
+              local kept = db.healBotKeptRanks
+              kept[source.id] = kept[source.id] or {}
+              kept[source.id][offer.key] = true
+              break
+            end
+            source.set(binding, offer.new)
+            changed = true
           end
-          HealBot_Action_SetSpell(binding.combo[1], binding.key, offer.new.label)
-          changed = true
         end
-      end
-      if changed then
-        HealBot_Options_SaveSpellsProfile("SPELLS")
-        HealBot_Timers_Set("INIT", "PrepSetAllAttribs", true)
-        HealBot_Timers_Set("INIT", "SpellsTabText", true)
-        HealBot_Timers_Set("PLAYER", "SetRangeSpells", true)
+        if changed then source.save() end
       end
     end
   end
@@ -144,7 +184,7 @@ local function confirm(offer, keep)
 end
 
 StaticPopupDialogs[dialog] = {
-  text = L["Update HealBot bindings from %s to %s?"],
+  text = L["Update HealBot bindings from %s to %s?"], -- check() switches it to the Healer text when needed
   button1 = L["Update rank"],
   button2 = L["Later"],
   button3 = L["Keep rank"],

@@ -36,18 +36,23 @@ local function create()
     local page = pages[selected]
     if page then page.refreshAll() end
   end
-  local function choose(id)
-    if pages[selected] then pages[selected].parent:Hide() end
-    selected = id
+  local function getPage(id)
     if not pages[id] then
       local holder = CreateFrame("Frame", nil, scroll)
+      holder:Hide()
       holder:SetWidth(570)
       local page = enhancer.Settings.Builder.New(holder)
       page.content:SetPoint("TOPLEFT")
       Tabs.Build(page, id, f)
-      page:resize(-page.y + 8)
+      if page.refreshLayout then page.refreshLayout() else page:resize(-page.y + 8) end -- collapsible blocks size themselves
       pages[id] = page
     end
+    return pages[id]
+  end
+  local function choose(id)
+    if pages[selected] then pages[selected].parent:Hide() end
+    selected = id
+    getPage(id)
     scroll:SetScrollChild(pages[id].parent)
     pages[id].parent:Show()
     scroll:SetVerticalScroll(0)
@@ -59,8 +64,10 @@ local function create()
     enhancer.Settings.Hint(b, L[tab.label], L[tab.hint])
     b:SetPoint("TOPLEFT", 14, -52 - 30 * (i - 1))
     b:SetScript("OnClick", function() choose(i) end)
+    b.searchLabel = tab.label
     buttons[i] = b
   end
+  enhancer.Settings.WindowSearch(f, buttons, getPage, choose, scroll):SetPoint("TOPRIGHT", -52, -12)
   choose(1)
   f:SetScript("OnShow", refresh)
   return f

@@ -35,19 +35,45 @@ function H.Number(amount, setting, api)
   return api.AbbreviateNumbers(amount, H.NumberOptions(places))
 end
 
+-- 0-1 scaled to 0-100, for the client's percent functions
 local percentCurve
-local function percent(unit, api)
-  if api.UnitHealthPercent and api.C_CurveUtil and api.Enum then
-    if not percentCurve then
-      percentCurve = api.C_CurveUtil.CreateCurve()
-      percentCurve:SetType(api.Enum.LuaCurveType.Linear)
-      percentCurve:AddPoint(0, 0)
-      percentCurve:AddPoint(1, 100)
-    end
-    return api.UnitHealthPercent(unit, true, percentCurve)
+local function scaleCurve(api)
+  if not percentCurve and api.C_CurveUtil and api.Enum then
+    percentCurve = api.C_CurveUtil.CreateCurve()
+    percentCurve:SetType(api.Enum.LuaCurveType.Linear)
+    percentCurve:AddPoint(0, 0)
+    percentCurve:AddPoint(1, 100)
   end
+  return percentCurve
+end
+
+local function percent(unit, api)
+  if api.UnitHealthPercent and scaleCurve(api) then return api.UnitHealthPercent(unit, true, percentCurve) end
   local max = api.UnitHealthMax(unit)
   return max > 0 and math.floor(api.UnitHealth(unit) / max * 100) or 0
+end
+H.HealthPercent = percent
+
+-- Power share in percent (0-100) of a power type; from the client while power is secret.
+function H.PowerPercent(unit, kind, api)
+  api = api or _G
+  if api.UnitPowerPercent and scaleCurve(api) then return api.UnitPowerPercent(unit, kind, true, percentCurve) end
+  local max = api.UnitPowerMax(unit, kind)
+  return max > 0 and math.floor(api.UnitPower(unit, kind) / max * 100) or 0
+end
+
+-- Health colour from the client (red, yellow at 35%, green from 70%): works while health is secret.
+local healthCurve
+function H.NativeHealthColour(unit)
+  if not (UnitHealthPercent and C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor) then return 0, 1, 0 end
+  if not healthCurve then
+    healthCurve = C_CurveUtil.CreateColorCurve()
+    healthCurve:SetType(Enum.LuaCurveType.Linear)
+    healthCurve:AddPoint(0, CreateColor(1, 0, 0))
+    healthCurve:AddPoint(0.35, CreateColor(1, 1, 0))
+    healthCurve:AddPoint(0.7, CreateColor(0, 1, 0))
+  end
+  return UnitHealthPercent(unit, true, healthCurve):GetRGB()
 end
 
 -- The health text of a unit. kind: "current", "missing", "percent" or "none".

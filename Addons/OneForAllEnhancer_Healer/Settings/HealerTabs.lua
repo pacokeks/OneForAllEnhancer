@@ -41,6 +41,33 @@ local function helpers(page, window)
       for _, o in ipairs(shown) do if o.key == Q.Get(key) then button:SetLabel(o.label) end end
     end)
   end
+  -- Several choices in one dropdown: `key` stores the keys switched off ("a,b"), so new choices start switched on.
+  function h.multi(key, label, options, desc, tip)
+    local row = page:row(label, desc, nil, tip)
+    local shown = {}
+    for i, o in ipairs(options) do shown[i] = { key = o.key, label = L[o.label] } end
+    local function picked()
+      local off, set = {}, {}
+      for word in tostring(Q.Get(key) or ""):gmatch("[^,%s]+") do off[word] = true end
+      for _, o in ipairs(options) do set[o.key] = not off[o.key] end
+      return set
+    end
+    local button = enhancer.PopupDropdown(row, 180, shown, picked, function(choice)
+      local set, list = picked(), {}
+      set[choice] = not set[choice]
+      for _, o in ipairs(options) do if not set[o.key] then list[#list + 1] = o.key end end
+      Q.Set(key, table.concat(list, ","))
+      page.refreshAll()
+    end, content)
+    button:SetPoint("RIGHT", -10, 0)
+    page:shareHelp(row, button)
+    fit(row, button)
+    page:addRefresher(function()
+      local count = 0
+      for _, on in pairs(picked()) do if on then count = count + 1 end end
+      button:SetLabel(L["%d of %d shown"]:format(count, #options))
+    end)
+  end
   function h.colour(key, label, desc, tip)
     local row = page:row(label, desc, nil, tip)
     local swatch = CreateFrame("Button", nil, row)
@@ -116,6 +143,15 @@ Tabs[1] = { label = N"General", hint = N"Which units get a bar, their order, and
   h.slider("healerScale", N"Frame scale (%)", 50, 200, N"Size of the whole frame; 100 is normal.")
   h.colour("healerFrameColour", N"Frame background colour", N"The colour behind the bars.")
   h.colour("healerFrameBorderColour", N"Frame edge colour", N"The thin line around the frame.")
+  page:heading(N"Tooltip")
+  local function tooltipOn() return Q.Get("healerTooltip") end
+  page:checkbox(N"Tooltip on hover", N"Health, power, debuffs and your click spells of a bar.", 0, tooltipOn,
+    function(value) Q.Set("healerTooltip", value); page.refreshLayout() end,
+    N"Like HealBot's tooltip: name, level and class, zone and health, power, your own mana, debuffs you can remove, a missing watched buff and what each mouse button casts with the modifier keys you hold.")
+  local finish = page:collapsible(tooltipOn)
+  h.option("healerTooltipCursor", N"At the mouse pointer", N"Off: bottom right, where WoW puts tooltips.")
+  h.multi("healerTooltipHidden", N"Tooltip shows", H.TOOLTIP_PARTS, N"Pick the parts; click one to switch it.")
+  finish()
   page:heading(N"Settings window")
   h.slider("healerBgAlpha", N"Window opacity (%)", 0, 100, N"Background of this settings window only.", nil, 5,
     function() if enhancer.ApplyWindowOpacity then enhancer.ApplyWindowOpacity() end end)

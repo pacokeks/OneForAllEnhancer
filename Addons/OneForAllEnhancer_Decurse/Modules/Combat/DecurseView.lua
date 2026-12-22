@@ -33,10 +33,14 @@ function D.Initials(name)
   return table.concat(letters):upper()
 end
 
+local function typeLabel(kind)
+  local c = Q.Get("decurse" .. kind .. "Color")
+  return ("|cff%02x%02x%02x%s|r"):format(c[1] * 255, c[2] * 255, c[3] * 255, L[TYPE_NAMES[kind]])
+end
+
 local function tooltip(self)
   local unit = self.ofaeUnit
   if not unit then return end
-  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   -- name only, not the full unit tooltip
   local first, surname = UnitName(unit)
   first, surname = plain(first), plain(surname)
@@ -44,11 +48,24 @@ local function tooltip(self)
   local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[plain(class) or ""]
   GameTooltip:SetText(first and (surname and first .. " " .. surname or first) or "",
     color and color.r or 1, color and color.g or 1, color and color.b or 1)
+  local names = Q.Get("decurseTooltip") and D.TooltipDebuffs(self.box)
+  if names then
+    for _, kind in ipairs(D.TYPES) do
+      if names[kind] and #names[kind] > 0 then
+        local click = ""
+        for _, action in ipairs(self.ofaeCures) do
+          if action.spell == D.curable[kind] then click = L[CLICKS[action.button]] end
+        end
+        for _, name in ipairs(names[kind]) do
+          GameTooltip:AddDoubleLine(name .. " (" .. typeLabel(kind) .. ")", click, 1, 1, 1, 1, 0.82, 0)
+        end
+      end
+    end
+  end
   for _, action in ipairs(self.ofaeCures) do
     local types = {}
     for i, kind in ipairs(action.types) do
-      local c = Q.Get("decurse" .. kind .. "Color")
-      types[i] = ("|cff%02x%02x%02x%s|r"):format(c[1] * 255, c[2] * 255, c[3] * 255, L[TYPE_NAMES[kind]])
+      types[i] = typeLabel(kind)
     end
     GameTooltip:AddDoubleLine(L[CLICKS[action.button]], action.spell .. " (" .. table.concat(types, ", ") .. ")",
       1, 0.82, 0, 1, 1, 1)
@@ -56,6 +73,28 @@ local function tooltip(self)
   GameTooltip:AddDoubleLine(L["Shift-click"], L["Target"], 1, 0.82, 0, 1, 1, 1)
   if self.ofaeMovable and not Q.Get("decurseLocked") then GameTooltip:AddDoubleLine(L["Alt-drag"], L["Move window"], 1, 0.82, 0, 1, 1, 1) end
   GameTooltip:Show()
+end
+
+local tooltipTicker
+local function stopTooltip()
+  if tooltipTicker then tooltipTicker:Cancel(); tooltipTicker = nil end
+end
+
+local function showTooltip(self)
+  stopTooltip()
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  tooltip(self)
+  if Q.Get("decurseTooltip") then
+    tooltipTicker = C_Timer.NewTicker(0.25, function()
+      if not GameTooltip:IsOwned(self) or not GameTooltip:IsShown() then return stopTooltip() end
+      if not self:IsVisible() or not self.ofaeUnit then
+        GameTooltip:Hide()
+        return stopTooltip()
+      end
+      tooltip(self)
+      if not Q.Get("decurseTooltip") then stopTooltip() end
+    end)
+  end
 end
 
 -- The cure macro of one mouse button. Both help and harm conditions name the unit, so the cast never falls back to
@@ -199,8 +238,11 @@ function D.NewSquare(parent, unit, movable)
       if frame.ofaeMoving then D.OutOfCombat(stopMoving) end
     end)
   end
-  button:SetScript("OnEnter", tooltip)
-  button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  button:SetScript("OnEnter", showTooltip)
+  button:SetScript("OnLeave", function(self)
+    stopTooltip()
+    if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+  end)
   all[#all + 1] = button
   return button
 end
