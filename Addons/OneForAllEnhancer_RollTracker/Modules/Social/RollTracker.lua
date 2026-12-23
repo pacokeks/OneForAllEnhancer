@@ -357,8 +357,7 @@ RT.Apply()
 
 -- Slash command -------------------------------------------------------------------------------------------------------------
 function RT.OpenSettings()
-  FLT:OpenPanel("qol")
-  if enhancer.settingsAttached then FLT.UI.QoLSelect("rolls") end
+  enhancer.OpenPage("rolls")
 end
 local function loot() return enhancer.RollTrackerLoot end
 local commands = {

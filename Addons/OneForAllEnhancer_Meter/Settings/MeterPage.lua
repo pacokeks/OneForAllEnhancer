@@ -17,24 +17,11 @@ end
 -- A row with a colour swatch for a saved { r, g, b } setting.
 local function colourSwatch(page, label, description, key, default)
   local holder = page:row(label, description, nil, not description and N"Your personal highlight overrides class colors on your own bar. Click the swatch to change it." or nil)
-  local colour = UI.GoldButton(holder, "", 50, 22, nil, 11)
-  colour:SetPoint("RIGHT", -10, 0)
-  local swatch = colour:CreateTexture(nil, "OVERLAY")
-  swatch:SetSize(30, 12)
-  swatch:SetPoint("CENTER")
-  local function saved()
+  page:swatch(holder, function()
     local c = Q.Get(key)
-    return type(c) == "table" and c or default
-  end
-  local function showColour() local c = saved(); swatch:SetColorTexture(c[1], c[2], c[3], 1) end
-  colour:SetScript("OnClick", function()
-    UI.PickColor(saved(), function(r, g, b)
-      Q.Set(key, { r, g, b })
-      showColour()
-      Meter.ApplyLook()
-    end)
-  end)
-  page:addRefresher(showColour)
+    if type(c) ~= "table" then c = default end
+    return { c[1], c[2], c[3], 1 }
+  end, function(colour) Q.Set(key, colour); Meter.ApplyLook() end)
 end
 
 -- The "DamageMeter (Enh.)" tab.
@@ -60,6 +47,9 @@ function Settings.pages.meter(page)
     function() return Q.Get("meterFirstName") end, function(value) Q.Set("meterFirstName", value); Meter.Refresh() end)
   page:checkbox("Keep meter windows on screen", "Windows and their groups stop at the edge of the game window.", nil,
     function() return Q.Get("meterClampToScreen") end, function(value) Q.Set("meterClampToScreen", value); Meter.ApplyLook() end)
+  local speed = page:row("Update interval", "Seconds between updates.", nil, "Lower values update the numbers more often in combat. Out of combat, the windows update when something changes, otherwise about every two seconds. Threat has its own interval.")
+  page:slider(speed, 0.2, 3, function() return Q.Get("meterUpdateSpeed") or 0.5 end,
+    function(value) Q.Set("meterUpdateSpeed", value) end, 0.1)
   local opacity = page:row("Background opacity", "0 is see-through; higher values give a grey background.")
   page:slider(opacity, 0, 100, function() return Q.Get("meterBgAlpha") or 0 end,
     function(value) Q.Set("meterBgAlpha", value); Meter.ApplyLook() end, 5)

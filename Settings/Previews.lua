@@ -50,9 +50,7 @@ function Settings.ShowPreview(label)
     frame:EnableMouse(true)
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    enhancer.DragWindow(frame)
     if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllEnhancerPreview") end -- Esc closes it
     if UI.FramedPanel then UI.FramedPanel(frame) end
     frame.title = FLT.NewFS(frame, nil, "OVERLAY", "GameFontNormalLarge")

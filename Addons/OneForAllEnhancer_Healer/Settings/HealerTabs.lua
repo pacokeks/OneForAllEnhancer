@@ -70,21 +70,10 @@ local function helpers(page, window)
   end
   function h.colour(key, label, desc, tip)
     local row = page:row(label, desc, nil, tip)
-    local swatch = CreateFrame("Button", nil, row)
-    page:shareHelp(row, swatch)
-    swatch:SetSize(48, 20)
-    swatch:SetPoint("RIGHT", -12, 0)
-    local sample = swatch:CreateTexture(nil, "ARTWORK")
-    sample:SetAllPoints()
-    page:addRefresher(function() local c = Q.Get(key); sample:SetColorTexture(c[1], c[2], c[3]) end)
-    swatch:SetScript("OnClick", function()
-      local picker = ColorPickerFrame
-      if not (picker and picker.SetupColorPickerAndShow) then return end
-      local old = Q.Get(key)
-      local function set(r, g, b) Q.Set(key, { r, g, b, old[4] }); sample:SetColorTexture(r, g, b) end
-      picker:SetupColorPickerAndShow({ r = old[1], g = old[2], b = old[3],
-        swatchFunc = function() set(picker:GetColorRGB()) end,
-        cancelFunc = function() set(old[1], old[2], old[3]) end })
+    local sample
+    sample = page:colourBox(row, function() return Q.Get(key) end, function(r, g, b)
+      Q.Set(key, { r, g, b, Q.Get(key)[4] }) -- keeps the opacity
+      sample:SetColorTexture(r, g, b)
     end)
   end
   function h.text(key, label, desc, tip)
@@ -114,7 +103,6 @@ local SECTION_TEXT = {
   healerHealers = { N"Players with the healer role.", N"Each player shows only once: in the first section from the top that is on." },
   healerGroup = { N"The others in your party or your raid group.", N"Each player shows only once: in the first section from the top that is on." },
   healerRaid = { N"Everyone in the raid not shown above.", N"Each player shows only once: in the first section from the top that is on." },
-  healerPets = { N"Pets of the players, after all players." },
   healerTarget = { N"A bar for your current target." },
   healerTargetTarget = { N"Whoever your target is targeting." },
   healerFocus = { N"A bar for your focus." },
@@ -127,14 +115,25 @@ Tabs[1] = { label = N"General", hint = N"Which units get a bar, their order, and
   page:heading(N"Who gets a bar")
   for _, section in ipairs(H.SECTIONS) do
     local text = SECTION_TEXT[section.key]
-    h.option(section.key, SECTION_LABELS[section.key] or section.label, text[1], text[2])
+    if section.key == "healerPets" then
+      local function petsOn() return Q.Get("healerPets") end
+      page:checkbox(section.label, N"Show pet bars.", 0, petsOn,
+        function(value) Q.Set("healerPets", value); page.refreshLayout() end)
+      local finish = page:collapsible(petsOn)
+      h.choice("healerPetPosition", N"Pet position", {
+        { key = "after", label = N"After players" }, { key = "beside", label = N"Beside owner" },
+      }, N"Pets without an owner bar appear after players.")
+      finish()
+    else
+      h.option(section.key, SECTION_LABELS[section.key] or section.label, text[1], text[2])
+    end
   end
   h.option("healerSolo", N"Show when not in a group", N"Shows the frame with your own bar while solo.")
   page:heading(N"Order and columns")
   h.choice("healerSort", N"Sort players by", { { key = "group", label = N"Raid group" }, { key = "name", label = N"Name" },
     { key = "class", label = N"Class" } }, N"Order inside each section.")
   h.option("healerPlayerFirst", N"Myself first", N"Your bar comes first in its section.")
-  h.option("healerGroupColumns", N"Columns by raid group", N"Each raid group, the pets and the target bars get their own column.",
+  h.option("healerGroupColumns", N"Columns by raid group", N"Each raid group gets its own column.",
     N"Off: all bars are spread evenly over the number of columns below.")
   h.slider("healerColumns", N"Number of columns", 1, 10, N"Only used without a column per section.")
   page:heading(N"Frame")
@@ -149,7 +148,12 @@ Tabs[1] = { label = N"General", hint = N"Which units get a bar, their order, and
     function(value) Q.Set("healerTooltip", value); page.refreshLayout() end,
     N"Like HealBot's tooltip: name, level and class, zone and health, power, your own mana, debuffs you can remove, a missing watched buff and what each mouse button casts with the modifier keys you hold.")
   local finish = page:collapsible(tooltipOn)
-  h.option("healerTooltipCursor", N"At the mouse pointer", N"Off: bottom right, where WoW puts tooltips.")
+  h.choice("healerTooltipPosition", N"Tooltip position", { { key = "below", label = N"Below the frame" },
+    { key = "above", label = N"Above the frame" }, { key = "left", label = N"Left of the frame" },
+    { key = "right", label = N"Right of the frame" }, { key = "cursor", label = N"At the mouse pointer" },
+    { key = "corner", label = N"Bottom right corner" } }, N"Where it opens, in and out of combat.")
+  h.option("healerTooltipHideCombat", N"Hide tooltips in combat", N"Hide bar tooltips until combat ends.")
+  h.option("healerTooltipCooldowns", N"Spell cooldowns", N"Show remaining time beside click spells.")
   h.multi("healerTooltipHidden", N"Tooltip shows", H.TOOLTIP_PARTS, N"Pick the parts; click one to switch it.")
   finish()
   page:heading(N"Settings window")
@@ -198,10 +202,13 @@ Tabs[2] = { label = N"Bars", hint = N"Size, spacing, colours and dimming of the 
   h.slider("healerAlertIC", N"Healthy level in combat (%)", 50, 100, N"The same, while you are in combat.")
 end }
 
+local FONTS = { { key = "roboto", label = N"Roboto" }, { key = "arial", label = N"Arial Narrow" },
+  { key = "friz", label = N"Friz Quadrata" } }
+local ICON_FONTS = { { key = "same", label = N"Same as names" }, unpack(FONTS) }
+
 Tabs[3] = { label = N"Text", hint = N"Fonts, sizes and what the bars say.", build = function(page, h)
   page:heading(N"Font")
-  h.choice("healerFont", N"Font", { { key = "roboto", label = N"Roboto" }, { key = "arial", label = N"Arial Narrow" },
-    { key = "friz", label = N"Friz Quadrata" } }, N"Typeface of names and numbers.")
+  h.choice("healerFont", N"Font", FONTS, N"Typeface of names and numbers.")
   h.option("healerOutline", N"Outlined text", N"A black outline instead of a soft shadow.")
   page:heading(N"Name")
   h.slider("healerNameSize", N"Name size", 6, 24, N"Font size of the names.")
@@ -218,6 +225,12 @@ Tabs[3] = { label = N"Text", hint = N"Fonts, sizes and what the bars say.", buil
     { key = "2", label = N"Short, 2 decimals" }, { key = "full", label = N"Full number" } }, N"How big numbers are shortened.")
   h.choice("healerHealthColour", N"Health text colour", { { key = "class", label = N"Class colour" },
     { key = "white", label = N"White" } }, N"Colour of the health number.")
+  for _, kind in ipairs({ { "healerDebuff", N"Debuff icon text" }, { "healerBuff", N"Buff icon text" } }) do
+    page:heading(kind[2])
+    h.choice(kind[1] .. "Font", N"Font", ICON_FONTS, N"Typeface of time and stacks.")
+    h.slider(kind[1] .. "TextSize", N"Icon text size", 6, 20, N"Font size of time and stacks.")
+    h.option(kind[1] .. "Outline", N"Outlined text", N"A black outline instead of a soft shadow.")
+  end
 end }
 
 Tabs[4] = { label = N"Power", hint = N"A mana, rage or energy bar under the health.", build = function(page, h)
@@ -232,13 +245,12 @@ Tabs[5] = { label = N"Auras", hint = N"Debuff and buff icons, their size, number
   h.option("healerDebuffColour", N"Colour bar by debuff", N"The bar takes the colour of a debuff you can remove.",
     N"Magic blue, curse orange, disease purple, poison green.")
   h.option("healerDebuffs", N"Debuff icons", N"Icons at the bottom left of the bar.",
-    N"Debuffs you can remove and boss debuffs, plus the always shown list below.")
+    N"Shows removable and boss debuffs and your Always show list.")
   h.option("healerDebuffAll", N"All debuffs", N"Every debuff, not only removable and boss ones.")
   h.slider("healerDebuffScale", N"Icon size (% of bar height)", 10, 100, N"Size of the debuff icons.")
   h.slider("healerDebuffMax", N"Icons at most", 1, 8, N"How many debuff icons a bar shows.")
   h.option("healerDebuffDuration", N"Time left", N"Seconds left on the debuff icons.")
   h.option("healerDebuffStacks", N"Stacks", N"Stack count on the debuff icons.")
-  h.slider("healerDebuffTextSize", N"Icon text size", 6, 20, N"Font size of time and stacks.")
   h.list("healerDebuffExtra", N"Always show", N"Debuffs that always get an icon, even ones you cannot remove. Type a spell ID or name and press Add, or use Pick to choose a debuff on your target or yourself.", false)
   h.list("healerDebuffHidden", N"Never show", N"Debuffs that never get an icon. Type a spell ID or name and press Add, or use Pick to choose a debuff on your target or yourself.", false)
   page:heading(N"Buffs")
@@ -248,7 +260,6 @@ Tabs[5] = { label = N"Auras", hint = N"Debuff and buff icons, their size, number
   h.slider("healerBuffMax", N"Icons at most", 1, 8, N"How many buff icons a bar shows.")
   h.option("healerBuffDuration", N"Time left", N"Seconds left on the buff icons.")
   h.option("healerBuffStacks", N"Stacks", N"Stack count on the buff icons.")
-  h.slider("healerBuffTextSize", N"Icon text size", 6, 20, N"Font size of time and stacks.")
   h.list("healerBuffExtra", N"Always show", N"Buffs that always get an icon, from any caster. Type a spell ID or name and press Add, or use Pick to choose a buff on your target or yourself.", true)
   h.list("healerBuffHidden", N"Never show", N"Buffs that never get an icon. Type a spell ID or name and press Add, or use Pick to choose a buff on your target or yourself.", true)
   h.text("healerBuffWatch", N"Warn when missing", N"Buff names, separated by commas.",
@@ -327,9 +338,9 @@ local function bindingRows(page, mod, window, kinds)
     box:SetSize(162, 20)
     box:SetPoint("RIGHT", spells, "LEFT", -6, 0)
     box:SetAutoFocus(false)
-    local kind = ""
+    local kind, picked = "", nil -- picked: a kind chosen while its text is still empty, so nothing is stored yet
     local picker = enhancer.PopupDropdown(line, 130, kinds, function() return kind end, function(value)
-      kind = value
+      kind, picked = value, value
       H.SetBind(key, Tabs.Store(kind, box:GetText()))
       page.refreshAll()
     end, function() return window end)
@@ -338,7 +349,8 @@ local function bindingRows(page, mod, window, kinds)
     box:SetScript("OnEditFocusLost", function(self) H.SetBind(key, Tabs.Store(kind, self:GetText())) end)
     page:addRefresher(function()
       local stored = H.Binds()[key]
-      kind = Tabs.KindOf(stored)
+      if stored then picked = nil end
+      kind = picked or Tabs.KindOf(stored)
       for _, k in ipairs(kinds) do if k.key == kind then picker:SetLabel(k.label) end end
       box:SetText(Tabs.Editable(stored))
       box:SetShown(kind == "spell" or kind == "item" or kind == "macro")

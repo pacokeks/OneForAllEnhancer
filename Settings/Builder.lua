@@ -209,6 +209,71 @@ function Builder:slider(holder, lo, hi, get, set, step)
   return slider, box
 end
 
+-- A colour swatch at the row's right end. get() returns { r, g, b[, a] }, set({ r, g, b }) saves the picked colour.
+-- Without set the caller gives the returned button its own OnClick; the second result repaints the swatch.
+function Builder:swatch(holder, get, set, help)
+  local button = UI.GoldButton(holder, "", 50, 22, nil, 11)
+  if help then self:shareHelp(holder, button) end
+  button:SetPoint("RIGHT", -10, 0)
+  local swatch = button:CreateTexture(nil, "OVERLAY")
+  swatch:SetSize(30, 12)
+  swatch:SetPoint("CENTER")
+  local function show() swatch:SetColorTexture(unpack(get())) end
+  if set then
+    button:SetScript("OnClick", function()
+      UI.PickColor(get(), function(r, g, b)
+        set({ r, g, b })
+        show()
+      end)
+    end)
+  end
+  self:addRefresher(show)
+  return button, show
+end
+
+-- The flat colour box of the tabbed windows (Healer, Priest). set(r, g, b) saves; returns the box's texture.
+function Builder:colourBox(row, get, set)
+  local box = CreateFrame("Button", nil, row)
+  self:shareHelp(row, box)
+  box:SetSize(48, 20)
+  box:SetPoint("RIGHT", -12, 0)
+  local sample = box:CreateTexture(nil, "ARTWORK")
+  sample:SetAllPoints()
+  self:addRefresher(function() local c = get(); sample:SetColorTexture(c[1], c[2], c[3]) end)
+  box:SetScript("OnClick", function()
+    local picker = ColorPickerFrame
+    if not (picker and picker.SetupColorPickerAndShow) then return end
+    local old = get()
+    picker:SetupColorPickerAndShow({ r = old[1], g = old[2], b = old[3],
+      swatchFunc = function() set(picker:GetColorRGB()) end,
+      cancelFunc = function() set(old[1], old[2], old[3]) end })
+  end)
+  return sample
+end
+
+-- A drop-down button at the row's right end for a setting: options = { { key, label }, ... }, the first one stands in
+-- for an unknown value. pick(value, choose) may decide what happens after a click; choose(value) saves the value.
+function Builder:picker(holder, width, options, key, menuWidth, pick)
+  local button = UI.GoldButton(holder, "", width, 22, nil, 11)
+  button:SetPoint("RIGHT", -10, 0)
+  local arrow = button:CreateTexture(nil, "OVERLAY")
+  arrow:SetSize(14, 14)
+  arrow:SetPoint("RIGHT", -8, 0)
+  FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
+  arrow:SetTexCoord(0, 0.5, 0, 1)
+  local choices, labels = {}, {}
+  for index, option in ipairs(options) do
+    labels[option.key] = L[option.label]
+    choices[index] = { key = option.key, label = labels[option.key] }
+  end
+  local function show() button:SetLabel(labels[Q.Get(key)] or choices[1].label) end
+  local function choose(value) Q.Set(key, value); show() end
+  button:SetScript("OnClick", function(self)
+    UI.OpenDropDown(self, choices, Q.Get(key), pick and function(value) pick(value, choose) end or choose, menuWidth)
+  end)
+  self:addRefresher(show)
+end
+
 function Builder:addRefresher(refresh)
   self.refreshers[#self.refreshers + 1] = refresh
 end

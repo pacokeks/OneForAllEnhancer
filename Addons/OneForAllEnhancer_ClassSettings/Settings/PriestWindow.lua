@@ -1,28 +1,12 @@
 local _, enhancer = ...
 local FLT, P = enhancer.OneForAll, enhancer.Priest
-if not (FLT and P and enhancer.Settings and FLT.UI) then return end
-local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
+if not (FLT and P and enhancer.Settings and enhancer.Settings.TabbedWindow and FLT.UI) then return end
+local Q = FLT.QoL
 local function N(s) return s end
 
 local function color(page, key, label, tip)
   local row = page:row(label, nil, nil, tip)
-  local swatch = CreateFrame("Button", nil, row)
-  page:shareHelp(row, swatch)
-  swatch:SetSize(48, 20)
-  swatch:SetPoint("RIGHT", -12, 0)
-  local sample = swatch:CreateTexture(nil, "ARTWORK")
-  sample:SetAllPoints()
-  page:addRefresher(function() sample:SetColorTexture(unpack(Q.Get(key))) end)
-  swatch:SetScript("OnClick", function()
-    local picker = ColorPickerFrame
-    if not (picker and picker.SetupColorPickerAndShow) then return end
-    local old = Q.Get(key)
-    picker:SetupColorPickerAndShow({
-      r = old[1], g = old[2], b = old[3],
-      swatchFunc = function() P.Set(key, {picker:GetColorRGB()}) end,
-      cancelFunc = function() P.Set(key, old) end,
-    })
-  end)
+  page:colourBox(row, function() return Q.Get(key) end, function(r, g, b) P.Set(key, { r, g, b }) end)
 end
 
 local function build(page, id)
@@ -118,84 +102,33 @@ local function build(page, id)
   end
 end
 
-local window
-local function create()
-  local f = CreateFrame("Frame", "OFAEnhancerPriestSettings", UIParent)
-  f:SetSize(808, 566)
-  f:SetPoint("CENTER")
-  f:SetFrameStrata("DIALOG")
-  f:SetMovable(true)
-  f:SetClampedToScreen(true)
-  f:EnableMouse(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  enhancer.WindowBackground(f, "priestOpacity")
-  table.insert(UISpecialFrames, f:GetName())
-  UI.CloseButton(f, function() f:Hide() end):SetPoint("TOPRIGHT", -8, -8)
-  local title = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", 18, -16)
-  title:SetText(L["Shadow Word: Death execute"])
+local tabs = {
+  { label = N"General", hint = N"Set the safety margin and choose when execute markers are shown." },
+  { label = N"Nameplates", hint = N"Choose which health markers and borders appear above enemies. The spell icon has its own tab." },
+  { label = N"Target frame", hint = N"Configure markers and icon position for the target frame independently of nameplates." },
+  { label = N"Kill indicator", hint = N"Enable nameplates or the target icon first. Adjust nameplate icons, glow and cooldown behavior here." },
+  { label = N"Critical hits", hint = N"Set up the extra range for critical hits and the fixed 20% marker separately." },
+  { label = N"Appearance", hint = N"Enable a marker first to reveal its color and thickness or opacity controls." },
+}
+local window, preview
+
+local function header(f)
   local top = CreateFrame("Frame", nil, f)
   top:SetWidth(570)
   top:SetPoint("TOPLEFT", 200, -50)
-  local preview = P.Preview(top)
-  local scroll = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate"))
-  scroll:SetPoint("TOPLEFT", 200, -196)
-  scroll:SetPoint("BOTTOMRIGHT", -38, 16)
-  UI.PlaceScrollBar(scroll)
-  UI.WheelStep(scroll, 36)
-  local pages, buttons, selected = {}, {}, 1
-  function P.RefreshWindow()
-    if not f:IsShown() then return end
-    local page = pages[selected]
+  preview = P.Preview(top)
+  return 146
+end
+
+local function buildTab(page, id, frame)
+  build(page, id)
+  page:resize(-page.y + 8)
+  function page.refreshAll()
+    if not frame:IsShown() then return end
     for _, refresh in ipairs(page.refreshers) do refresh() end
     if page.refreshLayout then page.refreshLayout() end
-    preview(selected == 3 or (selected ~= 2 and not Q.Get("priestPlates") and Q.Get("priestTarget")))
+    preview(id == 3 or (id ~= 2 and not Q.Get("priestPlates") and Q.Get("priestTarget")))
   end
-  local function getPage(id)
-    if not pages[id] then
-      local holder = CreateFrame("Frame", nil, scroll)
-      holder:Hide()
-      holder:SetWidth(570)
-      local page = enhancer.Settings.Builder.New(holder)
-      page.content:SetPoint("TOPLEFT")
-      build(page, id)
-      page:resize(-page.y + 8)
-      pages[id] = page
-    end
-    return pages[id]
-  end
-  local function choose(id)
-    if pages[selected] then pages[selected].parent:Hide() end
-    selected = id
-    getPage(id)
-    scroll:SetScrollChild(pages[id].parent)
-    pages[id].parent:Show()
-    scroll:SetVerticalScroll(0)
-    for i, button in ipairs(buttons) do button:SetAlpha(i == id and 1 or .65) end
-    P.RefreshWindow()
-  end
-  local hints = {
-    L["Set the safety margin and choose when execute markers are shown."],
-    L["Choose which health markers and borders appear above enemies. The spell icon has its own tab."],
-    L["Configure markers and icon position for the target frame independently of nameplates."],
-    L["Enable nameplates or the target icon first. Adjust nameplate icons, glow and cooldown behavior here."],
-    L["Set up the extra range for critical hits and the fixed 20% marker separately."],
-    L["Enable a marker first to reveal its color and thickness or opacity controls."],
-  }
-  for i, label in ipairs({N"General", N"Nameplates", N"Target frame", N"Kill indicator", N"Critical hits", N"Appearance"}) do
-    local b = UI.GoldButton(f, L[label], 176, 26, nil, 11)
-    enhancer.Settings.Hint(b, L[label], hints[i])
-    b:SetPoint("TOPLEFT", 14, -52 - 30 * (i - 1))
-    b:SetScript("OnClick", function() choose(i) end)
-    b.searchLabel = label
-    buttons[i] = b
-  end
-  enhancer.Settings.WindowSearch(f, buttons, getPage, choose, scroll):SetPoint("TOPRIGHT", -52, -12)
-  choose(1)
-  f:SetScript("OnShow", P.RefreshWindow)
-  return f
 end
 
 function P.Close()
@@ -205,7 +138,10 @@ end
 function P.Toggle(force)
   if not Q.Get("priestExecute") then return end
   if window and window:IsShown() and not force then return P.Close() end
-  window = window or create()
+  if not window then
+    window, P.RefreshWindow = enhancer.Settings.TabbedWindow("OFAEnhancerPriestSettings", "priestOpacity",
+      FLT.L["Shadow Word: Death execute"], tabs, buildTab, header)
+  end
   window:Show()
   window:Raise()
 end

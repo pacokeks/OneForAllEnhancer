@@ -111,7 +111,7 @@ local defaults = {
   gsLevelCompare = false,
   gsMissing = false,
   gsProgress = false,
-  gsCached = false,
+  gsCached = false, gsGroupFinder = true, gsSharing = true,
   gatheringSkillRequirements = false,
   skinningSkillRequirements = false,
   keepOrTossTooltip = false,
@@ -216,7 +216,7 @@ local defaults = {
   decurseGreen = true, decurseGreenAlpha = 35,
   -- Healer frames
   healer = false, healerLocked = false, healerPos = { 28.68, 58.04 }, healerOptionsButton = true, healerScale = 100,
-  healerSelf = true, healerTanks = true, healerHealers = false, healerGroup = true, healerRaid = true, healerPets = true,
+  healerSelf = true, healerTanks = true, healerHealers = false, healerGroup = true, healerRaid = true, healerPets = true, healerPetPosition = "after",
   healerTarget = false, healerTargetTarget = false, healerFocus = false, healerFocusTarget = false,
   healerSort = "group", healerPlayerFirst = true, healerGroupColumns = true, healerColumns = 1, healerSolo = true,
   healerWidth = 80, healerHeight = 30, healerColGap = 2, healerRowGap = 1, healerPadding = 6,
@@ -224,14 +224,15 @@ local defaults = {
   healerOORAlpha = 40, healerDimHealthy = true, healerDimAlpha = 25, healerAlertOOC = 90, healerAlertIC = 98,
   healerBorder = false, healerRounded = false, healerRoundRadius = 4, healerBorderSize = 1, healerBorderColour = { 0.1, 0.1, 0.3 },
   healerFrameColour = { 0.2, 0.2, 0.7, 0.1 }, healerFrameBorderColour = { 0, 0, 0, 0.4 },
-  healerFont = "roboto", healerNameSize = 10, healerHealthSize = 10, healerOutline = false, healerDarkBack = false, healerTooltip = true, healerTooltipCursor = true, healerTooltipHidden = "", healerNameChars = 0,
+  healerFont = "roboto", healerNameSize = 10, healerHealthSize = 10, healerOutline = false, healerDarkBack = false, healerTooltip = true, healerTooltipPosition = "below", healerTooltipHidden = "", healerNameChars = 0,
+  healerTooltipHideCombat = false, healerTooltipCooldowns = false,
   healerNameColour = "class", healerHealthColour = "class", healerHealthText = "current", healerNumbers = "auto",
   healerPower = false, healerPowerHeight = 5, healerPowerManaOnly = false, healerPowerHealersOnly = false,
-  healerDebuffs = true, healerDebuffColour = true, healerDebuffScale = 40, healerDebuffMax = 4,
-  healerDebuffDuration = true, healerDebuffStacks = false, healerDebuffTextSize = 9, healerDebuffAll = false,
+  healerDebuffs = true, healerDebuffColour = false, healerDebuffScale = 40, healerDebuffMax = 4,
+  healerDebuffDuration = true, healerDebuffStacks = false, healerDebuffTextSize = 8, healerDebuffFont = "same", healerDebuffOutline = true, healerDebuffAll = false,
   healerBuffs = true, healerBuffScale = 40, healerBuffMax = 4, healerBuffDuration = true, healerBuffStacks = false,
-  healerBuffTextSize = 12, healerBuffHidden = "", healerBuffWatch = "",
-  healerBuffExtra = "", healerDebuffExtra = "", healerDebuffHidden = "",
+  healerBuffTextSize = 8, healerBuffFont = "same", healerBuffOutline = true, healerBuffHidden = "", healerBuffWatch = "",
+  healerBuffExtra = "", healerDebuffExtra = "6788", healerDebuffHidden = "",
   healerDurationShow = 9, healerBuffDurationShow = 5, healerDurationWarn = 3,
   healerIncomingHeals = true, healerAbsorbs = true, healerAggro = true, healerAggroColour = { 1, 0, 0 }, healerCastOnDown = false, healerClickTabs = true, healerAttackSpells = true, healerBgAlpha = 100,
   fishing = true, fishingDoubleClick = true, fishingDoubleClickTime = 400, fishingModifier = "NONE", fishingWithoutPole = false,
@@ -301,7 +302,7 @@ local defaults = {
   meterThreatSpeed = 1, meterThreatPull = true, meterThreatAbsolute = false, meterThreatFocus = false,
   meterThreatGouge = true, meterThreatSound = false, meterThreatPets = false, meterThreatSubgroup = false,
   meterThreatClasses = false, meterThreatHighlight = false, meterThreatColor = { 1, 1, 1 },
-  meterEnabled = true, meterKickTracker = true, meterFirstName = false, meterClampToScreen = true, meterBgAlpha = 0, meterBgColor = { 0.094, 0.094, 0.094 },
+  meterUpdateSpeed = 0.5, meterEnabled = true, meterKickTracker = true, meterFirstName = false, meterClampToScreen = true, meterBgAlpha = 0, meterBgColor = { 0.094, 0.094, 0.094 },
   meterRowFontSize = 14, meterTitleFontSize = 12, meterRowColor = { 1, 1, 1 }, meterTitleColor = { 1, 1, 1 },
   meterKickTrackerSkipConfirm = false, meterSkipConfirm = false, meterHiddenModes = {},
   meterResetLogout = true, meterResetLogin = false, meterResetReload = false, meterResetDungeon = true,
@@ -341,6 +342,22 @@ local function subCommand(command)
   end
 end
 
+-- Opens the settings on an Enhancer page (a key of Settings/Pages.lua), then runs done. OneForAll builds its window and
+-- the tab over several frames the first time.
+function enhancer.OpenPage(key, done)
+  if enhancer.Standalone then
+    if enhancer.OpenSettings then enhancer.OpenSettings(key) end
+    if done then done() end
+    return
+  end
+  local function show()
+    FLT:OpenPanel("qol")
+    if enhancer.settingsAttached then FLT.UI.QoLSelect(key) end
+    if done then done() end
+  end
+  if FLT.UI.PrepareWindow then FLT.UI.PrepareWindow("qol", show) else show() end
+end
+
 SLASH_ONEFORALL_ENHANCER1 = "/ofaenhancer"
 SLASH_ONEFORALL_ENHANCER2 = "/ofae"
 SlashCmdList.ONEFORALL_ENHANCER = function(message)
@@ -355,11 +372,11 @@ SlashCmdList.ONEFORALL_ENHANCER = function(message)
     end
     return
   end
-  FLT:OpenPanel("qol")
-  if enhancer.settingsAttached then
-    FLT.UI.QoLSelect("enhancer")
-    print(FLT.L["OneForAll Enhancer %s loaded. Settings opened."]:format(version or ""))
-  else
-    print(FLT.L["OneForAll Enhancer %s loaded. Quality of Life settings did not attach."]:format(version or ""))
-  end
+  enhancer.OpenPage("enhancer", function()
+    if enhancer.settingsAttached then
+      print(FLT.L["OneForAll Enhancer %s loaded. Settings opened."]:format(version or ""))
+    else
+      print(FLT.L["OneForAll Enhancer %s loaded. Quality of Life settings did not attach."]:format(version or ""))
+    end
+  end)
 end

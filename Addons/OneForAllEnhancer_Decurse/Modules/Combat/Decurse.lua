@@ -224,6 +224,7 @@ end
 local function refilter() for _, box in ipairs(boxes) do filter(box) end end
 
 local function combatLog()
+  if #boxes == 0 then return end -- no squares (switched off): skips unpacking every combat log event
   local _, subevent, _, _, _, _, _, guid, _, _, _, spell = CombatLogGetCurrentEventInfo()
   if D.Secret(subevent) or D.Secret(guid) or D.Secret(spell) or not guid then return end
   local abolish = ABOLISH[spell]

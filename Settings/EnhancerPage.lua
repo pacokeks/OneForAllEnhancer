@@ -61,28 +61,7 @@ function Settings.pages.enhancer(page)
     "Changes only how the text looks, not what the Loot Feed shows. The spyglass shows a few sample entries.")
     page:preview(page.rows[#page.rows].holder, function() Q.TestLootFeed() end, N"Shows a few sample entries in the Loot Feed.")
     local holder = page:row("Text style", "Choose how Loot Feed text stands out.", 16)
-    local picker = UI.GoldButton(holder, "", 128, 22, nil, 11)
-    picker:SetPoint("RIGHT", -10, 0)
-    local arrow = picker:CreateTexture(nil, "OVERLAY")
-    arrow:SetSize(14, 14)
-    arrow:SetPoint("RIGHT", -8, 0)
-    FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
-    arrow:SetTexCoord(0, 0.5, 0, 1)
-    local choices, labels = {}, {}
-    for _, style in ipairs(enhancer.LootFeedStyles) do
-      labels[style.key] = L[style.label]
-      choices[#choices + 1] = { key = style.key, label = labels[style.key] }
-    end
-    local function refreshStyle()
-      picker:SetLabel(labels[Q.Get("lootFeedTextStyle")] or labels.standard)
-    end
-    picker:SetScript("OnClick", function(self)
-      UI.OpenDropDown(self, choices, Q.Get("lootFeedTextStyle"), function(key)
-        Q.Set("lootFeedTextStyle", key)
-        refreshStyle()
-      end)
-    end)
-    page:addRefresher(refreshStyle)
+    page:picker(holder, 128, enhancer.LootFeedStyles, "lootFeedTextStyle")
   end
 
   page:heading("NPCs & Vendors")
@@ -273,19 +252,7 @@ function Settings.pages.enhancer(page)
     }) do
       local key = entry[2]
       local holder = page:row(entry[1], nil, nil, "Click to choose a colour.")
-      local button = UI.GoldButton(holder, "", 50, 22, nil, 11)
-      button:SetPoint("RIGHT", -10, 0)
-      local swatch = button:CreateTexture(nil, "OVERLAY")
-      swatch:SetSize(30, 12)
-      swatch:SetPoint("CENTER")
-      local function show() swatch:SetColorTexture(unpack(Q.Get(key))) end
-      button:SetScript("OnClick", function()
-        UI.PickColor(Q.Get(key), function(r, g, b)
-          Q.Set(key, {r, g, b})
-          show()
-        end)
-      end)
-      page:addRefresher(show)
+      page:swatch(holder, function() return Q.Get(key) end, function(colour) Q.Set(key, colour) end)
     end
     page:option("flightRemindToast", "Flight master reminder on screen", "Also shows OneForAll's flight master reminder as a short warning in the middle of the screen, with a sound.", nil,
     "Needs OneForAll's \"Flight master reminder\" (Quality of Life page).")
@@ -308,19 +275,15 @@ function Settings.pages.enhancer(page)
         local colourRow = page:checkbox(entry[1], entry[2], nil,
           function() return Q.Get(shownKey) ~= false end, function(value) Q.Set(shownKey, value) end,
           N"Untick to hide it. Click the swatch to choose the colour and its opacity.")
-        local button = UI.GoldButton(colourRow, "", 50, 22, nil, 11)
-        button:SetPoint("RIGHT", -10, 0)
-        local swatch = button:CreateTexture(nil, "OVERLAY")
-        swatch:SetSize(30, 12)
-        swatch:SetPoint("CENTER")
         local function saved()
           local c = Q.Get(key)
-          return type(c) == "table" and c or default
+          if type(c) ~= "table" then c = default end
+          return { c[1], c[2], c[3], c[4] or default[4] }
         end
-        local function showColour() local c = saved(); swatch:SetColorTexture(c[1], c[2], c[3], c[4] or default[4]) end
+        local button, showColour = page:swatch(colourRow, saved)
         button:SetScript("OnClick", function()
           local old = saved()
-          local oldAlpha = old[4] or default[4]
+          local oldAlpha = old[4]
           local function set(r, g, b, a)
             Q.Set(key, { r, g, b, a })
             showColour()
@@ -341,7 +304,6 @@ function Settings.pages.enhancer(page)
             cancelFunc = function() set(old[1], old[2], old[3], oldAlpha) end,
           })
         end)
-        page:addRefresher(showColour)
       end
       local exclusions = page:row("Minimap button exclusions", "Checked buttons stay on the minimap.", nil,
         "Click to open the list, then tick each button that should stay on the minimap.")

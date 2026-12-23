@@ -2,7 +2,7 @@ local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local Settings = enhancer.Settings
 if not (FLT and Settings) then return end
-local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
+local L, Q = FLT.L, FLT.QoL
 local function N(s) return s end -- marks a text that is translated where it is shown
 
 -- Set arrows: an on/off row, then one row per arrow (colour, equipment set, spec) that collapses while it is off.
@@ -21,17 +21,7 @@ function Settings.SetArrowsSection(page)
     local function slot() return SA.Slots()[i] or {} end
     local holder = page:row(label, nil, nil,
       "Choose the equipment set this arrow compares with, the specialization whose stat weights decide what is an upgrade, and the arrow's colour.")
-    local button = UI.GoldButton(holder, "", 50, 22, nil, 11)
-    button:SetPoint("RIGHT", -10, 0)
-    local swatch = button:CreateTexture(nil, "OVERLAY")
-    swatch:SetSize(30, 12)
-    swatch:SetPoint("CENTER")
-    button:SetScript("OnClick", function()
-      UI.PickColor(Q.Get(colorKey), function(r, g, b)
-        Q.Set(colorKey, { r, g, b })
-        swatch:SetColorTexture(r, g, b)
-      end)
-    end)
+    local button = page:swatch(holder, function() return Q.Get(colorKey) end, function(colour) Q.Set(colorKey, colour) end)
     local function picker(anchor, width)
       local p = FLT.SkinBlizz(CreateFrame("DropdownButton", nil, holder, "WowStyle1DropdownTemplate"))
       p:SetSize(width, 22)
@@ -41,7 +31,6 @@ function Settings.SetArrowsSection(page)
     local specs = picker(button, 140)
     local sets = picker(specs, 140)
     local function refresh()
-      swatch:SetColorTexture(unpack(Q.Get(colorKey)))
       sets:OverrideText(slot().set or L["None"])
       local label = L["Active spec"]
       for _, o in ipairs(SA.Specs()) do if o.key and o.key == slot().spec then label = o.label end end

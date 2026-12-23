@@ -60,7 +60,7 @@ local function gameName(rare)
     local ok, data = pcall(C_TooltipInfo.GetHyperlink, "unit:Creature-0-0-0-0-" .. id .. "-0")
     local line = ok and data and data.lines and data.lines[1]
     local name = line and line.leftText
-    if type(name) == "string" and name ~= "" and not (FLT.IsSecret and FLT.IsSecret(name)) then
+    if not (FLT.IsSecret and FLT.IsSecret(name)) and type(name) == "string" and name ~= "" then
       gameNames[id] = name
       return name
     end

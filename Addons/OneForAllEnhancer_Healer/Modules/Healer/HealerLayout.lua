@@ -21,33 +21,60 @@ function H.ColumnSizes(n, columns)
   return sizes
 end
 
+function H.ColumnGap(gap)
+  local D, get = enhancer.Decurse, FLT.QoL.Get
+  if not (D and D.actions and #D.actions > 0 and get("decurseHealBot")) then return gap end
+  -- Decurse starts two pixels past the bar. Leave another two before the next bar.
+  return math.max(gap, 4 + (get("decurseHealBotX") or 0) + (get("decurseHealBotSize") or 24))
+end
+
 -- o: width, height, colGap, rowGap, padding, columns, groupColumns, inRaid, options (bool)
 -- Returns a list of { column, row, x, y } (x, y: offset of the bar's TOPLEFT from the frame's TOPLEFT), and the
 -- frame's width and height.
 function H.Layout(entries, o)
+  -- Pets follow the players in the roster. Only pair them with visible owners.
+  local main, pets, owners = {}, {}, {}
+  for i, entry in ipairs(entries) do
+    if o.beside and entry.owner and owners[entry.owner] then
+      pets[entry.owner] = i
+    else
+      main[#main + 1] = i
+      if entry.unit then owners[entry.unit] = true end
+    end
+  end
   local cells, columns = {}, {}
   if o.groupColumns then
     local last
-    for _, entry in ipairs(entries) do
+    for _, i in ipairs(main) do
+      local entry = entries[i]
       local key = columnKey(entry, o.inRaid)
       if key ~= last then columns[#columns + 1] = 0; last = key end
       columns[#columns] = columns[#columns] + 1
     end
-  elseif #entries > 0 then
-    columns = H.ColumnSizes(#entries, o.columns or 1)
+  elseif #main > 0 then
+    columns = H.ColumnSizes(#main, o.columns or 1)
   end
   local edge = o.padding
-  local index, rows = 0, 0
-  for c, size in ipairs(columns) do
+  local index, rows, count = 0, 0, 0
+  local lastMain = 1
+  for _, size in ipairs(columns) do
+    local c = count + 1
+    count, lastMain = c, c
     rows = math.max(rows, size)
     for r = 1, size do
       index = index + 1
-      cells[index] = { column = c, row = r,
+      local i = main[index]
+      cells[i] = { column = c, row = r,
         x = edge + (c - 1) * (o.width + o.colGap), y = -(edge + (r - 1) * (o.height + o.rowGap)) }
+      local pet = pets[entries[i].unit]
+      if pet then
+        count = c + 1
+        cells[pet] = { column = count, row = r, owner = i, x = cells[i].x + o.width + o.colGap, y = cells[i].y }
+      end
     end
   end
-  local count = math.max(#columns, 1)
-  local width = 2 * edge + o.width * count + o.colGap * (count - 1)
+  -- The last owner’s pet window sits outside the main backdrop.
+  local width = 2 * edge + o.width * lastMain + o.colGap * (lastMain - 1)
   local height = 2 * edge + o.height * rows + o.rowGap * math.max(rows - 1, 0) + (o.options and H.OPTIONS_HEIGHT or 0)
   return cells, width, height
 end

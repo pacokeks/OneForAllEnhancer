@@ -21,11 +21,9 @@ function Settings.SearchBox(parent, width, changed)
   return box
 end
 
-local function matches(label, row, text)
-  if row.find:find(text, 1, true) then return true end
-  local path = (label .. " " .. L[label]):lower()
-  for word in text:gmatch("%S+") do
-    if not path:find(word, 1, true) and not row.find:find(word, 1, true) then return false end
+local function matches(row, words)
+  for _, word in ipairs(words) do
+    if not row.find:find(word, 1, true) then return false end
   end
   return true
 end
@@ -81,8 +79,14 @@ function Settings.WindowSearch(parent, tabs, getPage, choose, scroll)
           if page.refreshLayout then page.refreshLayout() end
           seen[page] = true
         end
+        -- A word matched by the tab applies to every row in that tab.
+        local path = (label .. " " .. L[label]):lower()
+        local words = {}
+        for word in text:gmatch("%S+") do
+          if not path:find(word, 1, true) then words[#words + 1] = word end
+        end
         for _, row in ipairs(page.rows) do
-          if matches(label, row, text) and shown(row.holder, page.content) then
+          if matches(row, words) and shown(row.holder, page.content) then
             n = n + 1
             local b = buttons[n]
             if not b then

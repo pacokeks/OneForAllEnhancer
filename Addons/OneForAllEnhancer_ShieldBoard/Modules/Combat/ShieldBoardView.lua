@@ -7,6 +7,7 @@ local get = SB.Get
 local main, secondary
 local warning = { 1, 0.30, 0.10 }
 local white = { 1, 1, 1 }
+local shadow = { 0.69, 0.45, 0.93 }
 local segmentTexture = "Interface\\AddOns\\OneForAllEnhancer\\Assets\\ShieldSegment"
 
 local function placeSegment(texture, frame, x, y, width, height, angle)
@@ -22,7 +23,7 @@ local function makeArc(draggable)
   frame:SetSize(48, 190)
   frame:SetFrameStrata("MEDIUM")
   frame:Hide()
-  local arc = { frame = frame, segments = {} }
+  local arc = { frame = frame, segments = {}, seen = { gates = {}, segments = {}, number = {}, time = {} } }
   arc.textFrame = CreateFrame("Frame", nil, frame)
   arc.textFrame:SetAllPoints()
   arc.number = arc.textFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -160,23 +161,36 @@ local function opaqueLayout(arc)
   for i = #arc.points + 1, #arc.opaque do arc.opaque[i].bar:Hide() end
 end
 
+-- SB.Tick draws 20 times a second while a timer runs: only what differs from the last draw is painted.
+local function changed(seen, ...)
+  local different = false
+  for i = 1, select("#", ...) do
+    local value = select(i, ...)
+    if seen[i] ~= value then seen[i], different = value, true end
+  end
+  return different
+end
+
 local function draw(arc, left, kind, fraction, low, flash, value, time, restricted)
   layout(arc, left)
   local n = get("segmentCount")
   local color = get(kind .. "Color") or get("shieldColor")
   local gradient = get(kind .. "Grad") and get(kind .. "GradColor") or color
   if kind == "shadow" and not get("ownColor") then
-    color, gradient = { 0.69, 0.45, 0.93 }, { 0.69, 0.45, 0.93 }
+    color, gradient = shadow, shadow
   end
   local limit = math.ceil(n * fraction)
+  local seen = arc.seen
   local up, almostGone
   if restricted then
     opaqueLayout(arc)
     local threshold = math.max(1, get("minShield"))
-    setGate(arc.gate, threshold, restricted.restrictedTotal)
+    local reading = restricted.reading
+    local fresh = changed(seen.gates, arc.points, threshold, restricted.capacity, reading) or not reading
+    if fresh then setGate(arc.gate, threshold, restricted.restrictedTotal) end
     arc.gate:Show()
     if arc.textFrame:GetParent() ~= arc.clip then arc.textFrame:SetParent(arc.clip) end
-    for i = 1, n do
+    for i = 1, fresh and n or 0 do
       setGate(arc.opaque[i].bar, math.floor((i - 1) * restricted.capacity / n) + 1, restricted.restrictedTotal)
     end
     up = gateIsOpen(arc.gate)
@@ -187,7 +201,9 @@ local function draw(arc, left, kind, fraction, low, flash, value, time, restrict
     if arc.textFrame:GetParent() ~= arc.frame then arc.textFrame:SetParent(arc.frame) end
     arc.gate:Hide()
   end
-  for i = 1, n do
+  local pulse = low and kind == "if" and 0.8 + 0.2 * math.cos(GetTime() * 8) or 1
+  local repaint = changed(seen.segments, arc.points, kind, limit, low, flash, color, gradient, pulse, restricted and true)
+  for i = 1, repaint and n or 0 do
     local segment = arc.segments[i]
     local t = (i - 1) / (n - 1)
     local override = flash and white or (low and (kind == "if" or i <= math.ceil(n / 4)) and warning)
@@ -203,31 +219,33 @@ local function draw(arc, left, kind, fraction, low, flash, value, time, restrict
       item.texture:SetVertexColor(r, g, b, 1)
       segment:Hide()
     else
-      local alpha = kind == "mana" and 0.78 or 1
-      if low and kind == "if" then alpha = alpha * (0.8 + 0.2 * math.cos(GetTime() * 8)) end
-      segment:SetVertexColor(r, g, b, alpha)
+      segment:SetVertexColor(r, g, b, kind == "mana" and 0.78 or pulse)
       segment:SetShown(i <= limit)
     end
   end
-  if restricted and get("showNumber") then
+  local opaque = restricted and get("showNumber") and true or false
+  local number = changed(seen.number, opaque, value, opaque and restricted.reading) or (opaque and not restricted.reading)
+  if number and opaque then
     local format = (C_StringUtil and C_StringUtil.TruncateWhenZero) or AbbreviateNumbers
     if format then arc.number:SetText(format(restricted.restrictedTotal))
     else arc.number:SetText(restricted.restrictedTotal) end
-  else
+  elseif number then
     arc.number:SetText(value or "")
   end
   local seconds = time and math.ceil(time)
-  local countdown = seconds and (seconds >= 60 and ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
-    or ("%ds"):format(seconds))
-  arc.time:ClearAllPoints()
-  if (restricted and get("showNumber")) or value then
-    arc.time:SetPoint("TOP", arc.number, "BOTTOM", 0, -3)
-  else
-    arc.time:SetPoint("TOP", arc.number, "TOP")
+  local below, red = (opaque or value) and true or false, time and get("redSeconds") and time <= 5 or false
+  if changed(seen.time, seconds, below, red) then
+    local countdown = seconds and (seconds >= 60 and ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
+      or ("%ds"):format(seconds))
+    arc.time:ClearAllPoints()
+    if below then
+      arc.time:SetPoint("TOP", arc.number, "BOTTOM", 0, -3)
+    else
+      arc.time:SetPoint("TOP", arc.number, "TOP")
+    end
+    arc.time:SetText(countdown or "")
+    if red then arc.time:SetTextColor(unpack(warning)) else arc.time:SetTextColor(1, 1, 1) end
   end
-  arc.time:SetText(countdown or "")
-  if time and get("redSeconds") and time <= 5 then arc.time:SetTextColor(unpack(warning))
-  else arc.time:SetTextColor(1, 1, 1) end
   arc.frame:Show()
   return up, almostGone
 end

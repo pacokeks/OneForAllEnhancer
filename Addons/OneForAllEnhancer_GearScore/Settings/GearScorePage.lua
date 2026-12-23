@@ -21,6 +21,8 @@ function Settings.pages.gearscore(page)
   page:option("gsMissing", "Show missing permanent enchants", nil, 16, "Lists slots missing a permanent enchant when equipment data is available.")
   page:option("gsProgress", "Show inspection progress", nil, 16, "Shows when inspection is pending. Stay close to the player until their equipment data arrives.")
   page:option("gsCached", "Mark cached equipment data", nil, 16, "Marks previously saved inspection results so you can tell when gear may have changed.")
+  page:option("gsGroupFinder", "Show in Group Finder", "Shows known scores and asks compatible leaders for theirs on hover.")
+  page:option("gsSharing", "Share GearScore", "Share with groups and answer score requests.", nil, "Sends your name, character ID, class, GearScore and average item level to compatible group members and players who request it. Turn off to stop sending and receiving scores and requesting them on hover.")
   local Q = FLT.QoL
   local function slotsEnabled() return Q.Get("gearScoreSlots") end
   page:checkbox("Show on character slots", "Shows the GearScore (top) and item level (bottom) on each equipped item in the character window.", nil,

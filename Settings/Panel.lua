@@ -4,7 +4,6 @@ local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local Settings = enhancer.Settings
 if not (FLT and Settings and Settings.PageSet) then return end
-local function N(s) return s end -- marks a text that is translated where it is shown
 local UI, L = FLT.UI, FLT.L
 
 -- Adds the Enhancer pages to the navigation of OneForAll's Quality of Life panel.
@@ -118,6 +117,7 @@ for _, spec in ipairs(UI.panels) do
         local options, show, owner = UI.QoLOptions, UI.QoLShow, {}
         UI.QoLOptions = function(...)
           local out = options(...)
+          set.buildAll()
           for _, target in ipairs(pages) do
             for _, row in ipairs(target.builder.rows) do
               owner[row] = target

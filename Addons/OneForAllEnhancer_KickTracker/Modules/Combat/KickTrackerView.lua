@@ -142,16 +142,12 @@ local function create()
   frame:SetResizable(true)
   if frame.SetResizeBounds then frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
   elseif frame.SetMinResize then frame:SetMinResize(MIN_W, MIN_H); frame:SetMaxResize(MAX_W, MAX_H) end
-  frame:RegisterForDrag("LeftButton")
   function frame.save()
-    local x, y = frame:GetCenter()
-    local px, py = UIParent:GetCenter()
-    Q.Set("kickTrackerPos", { math.floor(x - px), math.floor(y - py) })
+    enhancer.SavePosition(frame, "kickTrackerPos")
     Q.Set("kickTrackerWidth", math.floor(frame:GetWidth()))
     Q.Set("kickTrackerHeight", math.floor(frame:GetHeight()))
   end
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); self.save() end)
+  enhancer.DragWindow(frame, frame.save)
   if enhancer.WindowBackground then enhancer.WindowBackground(frame, "kickTrackerBgAlpha") else UI.FramedPanel(frame) end
 
   local title = FLT.NewFS(frame, nil, "OVERLAY", "GameFontNormal")
@@ -186,14 +182,7 @@ local function create()
     head:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end
 
-  local grip = CreateFrame("Button", nil, frame)
-  grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMRIGHT", -2, 2)
-  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
-  grip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing(); frame.save() end)
+  enhancer.ResizeGrip(frame, frame.save)
   frame:SetScript("OnSizeChanged", KT.Refresh)
   frame:SetScript("OnShow", KT.Refresh)
 end

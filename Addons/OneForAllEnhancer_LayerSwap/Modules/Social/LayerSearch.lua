@@ -1,7 +1,7 @@
 local _, enhancer = ...
 local FLT, S = enhancer.OneForAll, enhancer.LayerSwap
 if not (FLT and S) then return end
-local L, Q = FLT.L, FLT.QoL
+local L = FLT.L
 
 function S.Stop(message)
   if S.WhoRelease and S.inFlight then S.WhoRelease() end

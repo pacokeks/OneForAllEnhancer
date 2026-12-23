@@ -334,7 +334,7 @@ function KT.OnInterrupted(unit, castGUID, spellID, interruptedBy, stop)
   changed()
 end
 
-stops.tracker = function(stop)
+local function controlStop(stop)
   KT.OnInterrupted(stop.unit, stop.id, stop.spell, stop.source, stop)
 end
 
@@ -363,10 +363,24 @@ local function catchUp(frame)
   if not secretNow then frame:SetScript("OnUpdate", nil) end
 end
 
+-- Reading the meter builds tables for every member and spell, so without news from it an idle timer looks only every
+-- fourth time. That look still catches a change the client reported no event for.
+local METER_EVENTS = { DAMAGE_METER_COMBAT_SESSION_UPDATED = true, DAMAGE_METER_CURRENT_SESSION_UPDATED = true,
+  DAMAGE_METER_RESET = true }
+local news, skipped = true, 0
+local function tick()
+  skipped = skipped + 1
+  if not (news or secretNow or skipped >= 4) then return end
+  news, skipped = false, 0
+  KT.Poll()
+end
+
 local events = CreateFrame("Frame")
+for event in pairs(METER_EVENTS) do pcall(events.RegisterEvent, events, event) end
 if CombatLogGetCurrentEventInfo then events:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
 events:SetScript("OnEvent", function(frame, event, isLogin, ...)
-  if event == "COMBAT_LOG_EVENT_UNFILTERED" then
+  if METER_EVENTS[event] then news = true
+  elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
     if KT.Enabled() then dispels.Record(guids, members, data, CombatLogGetCurrentEventInfo()) end
   elseif event == "UNIT_SPELLCAST_INTERRUPTED" then KT.OnInterrupted(isLogin, ...)
   elseif event == "PLAYER_ENTERING_WORLD" then enterWorld(isLogin)
@@ -376,7 +390,10 @@ events:SetScript("OnEvent", function(frame, event, isLogin, ...)
   elseif event == "PLAYER_REGEN_ENABLED" then
     KT.Poll()
     if secretNow and KT.Enabled() then frame:SetScript("OnUpdate", catchUp) end
-  else KT.UpdateRoster() end
+  else
+    news = true -- a new member may already be in the meter
+    KT.UpdateRoster()
+  end
 end)
 -- Resets and the roster run while the tracker is off too, so turning it on shows fresh numbers.
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "UNIT_PET", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
@@ -386,8 +403,9 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "UNIT_P
 local hidden, ticker
 function KT.Apply()
   if hidden == nil then hidden = not Q.Get("kickTrackerAutoOpen") end
+  stops.tracker = KT.Enabled() and controlStop or nil
   if KT.Enabled() then
-    if not ticker and C_Timer and C_Timer.NewTicker then ticker = C_Timer.NewTicker(0.5, KT.Poll) end
+    if not ticker and C_Timer and C_Timer.NewTicker then ticker = C_Timer.NewTicker(0.5, tick) end
     KT.Poll()
   elseif ticker then
     ticker:Cancel()
@@ -403,8 +421,7 @@ Q.On("kickTracker", KT.Apply)
 
 -- Slash command -------------------------------------------------------------------------------------------------------------
 function KT.OpenSettings()
-  FLT:OpenPanel("qol")
-  if enhancer.settingsAttached then FLT.UI.QoLSelect("kicks") end
+  enhancer.OpenPage("kicks")
 end
 local commands = {
   reset = function() KT.Reset(); info(L["All counts have been cleared."]) end,

@@ -5,7 +5,7 @@ if FLT and not FLT.QoL.Get("trainerSpellEnhancements") then return end
 if not FLT or FLT.TRAINER_COST or not FLT.RefreshTrainerSpells then return end
 
 local L, prices = FLT.L, enhancer.TrainerCosts
-local _, playerToken, playerClass = UnitClass("player")
+local _, _, playerClass = UnitClass("player")
 playerClass = tonumber(playerClass)
 local refresh, due = FLT.RefreshTrainerSpells, FLT.TrainerSpellsDue
 local unknown = "|cff9d9d9d?|r"

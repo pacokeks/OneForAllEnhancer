@@ -2,7 +2,7 @@ local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local Settings = enhancer.Settings
 if not (FLT and Settings) then return end
-local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
+local UI, L = FLT.UI, FLT.L
 
 -- The "Rares (Enh.)" tab.
 function Settings.pages.rares(page)

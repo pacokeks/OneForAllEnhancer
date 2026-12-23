@@ -165,6 +165,16 @@ local function questObject(guid)
   return objects[read(UnitName, soft)]
 end
 
+-- Reading a tooltip is the expensive part, and a fight sends unit events all the time: remember the answers for a
+-- second. Quest progress and a new plate are read at once.
+local quests, questsUntil = {}, 0
+local function questEnemy(unit, guid)
+  local now = GetTime()
+  if now >= questsUntil then quests, questsUntil = {}, now + 1 end
+  if quests[guid] == nil then quests[guid] = questTarget(unit, guid) and true or false end
+  return quests[guid]
+end
+
 local function match(unit)
   local guid = read(UnitGUID, unit)
   if unit == soft and (read(UnitIsGameObject, unit) or (guid and guid:match("^GameObject%-"))) then
@@ -177,7 +187,7 @@ local function match(unit)
         return guid, true
       end
     elseif unit ~= soft and dead == false and Q.Get("enemyGlow") and read(UnitCanAttack, "player", unit)
-        and (not Q.Get("enemyGlowQuestOnly") or questTarget(unit, guid)) then
+        and (not Q.Get("enemyGlowQuestOnly") or questEnemy(unit, guid)) then
       return guid
     end
   end
@@ -260,7 +270,7 @@ local function schedule()
   end)
 end
 local function apply()
-  objects = nil
+  objects, quests = nil, {}
   local wasEnabled = enabled
   enabled = Q.Get("corpseGlow") or Q.Get("enemyGlow") or Q.Get("questObjectGlow") or Q.Get("skinGlow")
   if not enabled and not wasEnabled then return end
@@ -326,7 +336,16 @@ frame:SetScript("OnEvent", function(_, event, unit)
   elseif event == "UNIT_HEALTH" then
     if unit and unit:match("^nameplate") and read(UnitIsDead, unit) then schedule() end
   elseif event == "QUEST_LOG_UPDATE" or event == "GET_ITEM_INFO_RECEIVED" then
-    objects = nil
+    objects, quests = nil, {}
     if Q.Get("questObjectGlow") or (Q.Get("enemyGlow") and Q.Get("enemyGlowQuestOnly")) then schedule() end
-  else schedule() end
+  elseif event == "UNIT_FLAGS" and unit
+      and (unit == "player" or unit == "pet" or unit:match("^party") or unit:match("^raid")) then
+    return -- group members never glow
+  else
+    if event == "NAME_PLATE_UNIT_ADDED" and next(quests) then
+      local guid = read(UnitGUID, unit)
+      if guid then quests[guid] = nil end
+    end
+    schedule()
+  end
 end)

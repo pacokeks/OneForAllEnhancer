@@ -1,5 +1,5 @@
 -- The Enhancer pages (Settings.pages.*) as side-list entries of a settings window: an on/total count on each button,
--- one option search across all pages, and pages built when the window is made. Settings/Panel.lua puts them into
+-- one option search across all pages, and pages built one per frame after the window opened. Settings/Panel.lua puts them into
 -- OneForAll's Quality of Life panel, Settings/StandaloneWindow.lua into Enhancer's own window.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
@@ -105,7 +105,7 @@ function Settings.PageSet(panel, body, content, search)
       end
     end
   end
-  local results, noMatch, findOptions
+  local results, noMatch, findOptions, buildAll
     local own = { buttons = {} } -- the result list on the Enhancer pages; OneForAll's own search gets a second one
     local function visible(frame, stop) -- false when the row sits in a collapsed block
       while frame and frame ~= stop do
@@ -146,6 +146,7 @@ function Settings.PageSet(panel, body, content, search)
       return b
     end
     local function fill(owner, text, top)
+      buildAll()
       local n = 0
       local function add(target, row, label, path)
         n = n + 1
@@ -240,11 +241,13 @@ function Settings.PageSet(panel, body, content, search)
       body:Show()
     end
 
-    -- Builds a page when the panel is made, not on the first click, so its button in the side list can show how
-    -- many of its options are on, like OneForAll's own groups.
+    -- Builds a page once: on its first click, for a search, or in its turn after the panel opened, so its button in the
+    -- side list can show how many of its options are on, like OneForAll's own groups.
     local function build(page)
+      if page.body then return end
       page.body = CreateFrame("Frame", nil, panel)
       page.body:SetAllPoints(body)
+      page.body:Hide()
       page.header = UI.PageHeader(page.body, { placeholder = L["Search settings..."],
         onSearch = function(text) findOptions(page, text) end })
       page.header:Set(page.icon, L[page.label], L[page.description])
@@ -274,7 +277,16 @@ function Settings.PageSet(panel, body, content, search)
       panel:HookScript("OnShow", showCount)
       showCount()
     end
-    local set = { pages = pages, extra = extra, open = open, fill = fill, hideExtra = hideExtra }
+    function buildAll() for _, page in ipairs(pages) do build(page) end end
+    -- All pages together are thousands of widgets: in one frame the game would stand still.
+    local function buildLater(index)
+      if not pages[index] then return end
+      C_Timer.After(0, function()
+        buildLater(index + 1)
+        build(pages[index])
+      end)
+    end
+    local set = { pages = pages, extra = extra, open = open, fill = fill, hideExtra = hideExtra, buildAll = buildAll }
   -- Adds a side-list button for each page to tabList from y down; the window's own buttons (others) are switched off
   -- while an Enhancer page shows. Returns nothing; pages[#pages].entry is the last button.
   function set.AddEntries(tabList, y, others)
@@ -283,19 +295,19 @@ function Settings.PageSet(panel, body, content, search)
       page.entry, y = UI.NavEntry(tabList, y, L[page.label], page.icon)
       Settings.Hint(page.entry, L[page.label], L[page.description])
       extra[page.key] = page
-      build(page)
-      page.body:Hide()
       page.entry:SetScript("OnClick", function()
         if active == page then return end
         if search and search:GetText() ~= "" then search:SetText("") end
         hideExtra()
         active = page
+        build(page)
         for _, entry in ipairs(entries) do entry:SetActive(false) end
         page.entry:SetActive(true)
         body:Hide()
         page.body:Show()
       end)
     end
+    if C_Timer and C_Timer.After then buildLater(1) else buildAll() end
   end
   return set
 end

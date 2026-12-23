@@ -264,9 +264,7 @@ local function selectTab(index)
 end
 
 local function saveSize(self)
-  local x, y = self:GetCenter()
-  local px, py = UIParent:GetCenter()
-  Q.Set("rollTrackerPos", { math.floor(x - px), math.floor(y - py) })
+  enhancer.SavePosition(self, "rollTrackerPos")
   Q.Set("rollTrackerSize", { math.floor(self:GetWidth()), math.floor(self:GetHeight()) })
 end
 
@@ -282,9 +280,7 @@ local function create()
   frame:SetMovable(true)
   frame:SetResizable(true)
   if frame.SetResizeBounds then frame:SetResizeBounds(MIN_W, MIN_H) elseif frame.SetMinResize then frame:SetMinResize(MIN_W, MIN_H) end
-  frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); saveSize(self) end)
+  enhancer.DragWindow(frame, saveSize)
   if enhancer.WindowBackground then enhancer.WindowBackground(frame, "rollBgAlpha") else UI.FramedPanel(frame) end
   local title = FLT.NewFS(frame, nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOPLEFT", 12, -11)
@@ -302,14 +298,7 @@ local function create()
   title:SetWordWrap(false)
   title:SetJustifyH("LEFT")
   UI.CloseButton(frame, RT.CloseButton):SetPoint("TOPRIGHT", -8, -8)
-  local grip = CreateFrame("Button", nil, frame)
-  grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMRIGHT", -2, 2)
-  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
-  grip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing(); saveSize(frame) end)
+  enhancer.ResizeGrip(frame, function() saveSize(frame) end)
   local hints = {
     rolls = L["Collects the group's /roll results in a window, sorts them and announces the winner. Open it with /rt or /rolltracker."],
     lootRolls = L["Lists every Need and Greed roll of your group with its winner, also outside dungeons."],

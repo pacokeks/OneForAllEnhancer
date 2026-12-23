@@ -21,17 +21,72 @@ function H.IconSize(barHeight, scalePercent)
   return math.max(4, math.floor(barHeight * scalePercent / 100 - 2 + 0.5))
 end
 
+local WEAKENED_SOUL = 6788
+
+-- A restricted list can still contain public entries. Never compare a protected ID.
+local function readable(value)
+  return not (FLT.IsSecret and FLT.IsSecret(value)) and (not canaccesstable or type(value) ~= "table" or canaccesstable(value))
+end
+
+function H.ReadWeakenedSoul(unit, api)
+  api = api or _G
+  local auras = api.C_UnitAuras
+  if not auras then return end
+  local function matches(aura)
+    return readable(aura) and type(aura) == "table" and readable(aura.spellId) and aura.spellId == WEAKENED_SOUL
+  end
+  if auras.GetUnitAuras then
+    local ok, list = pcall(auras.GetUnitAuras, unit, "HARMFUL")
+    if ok and readable(list) and type(list) == "table" then
+      for _, aura in ipairs(list) do if matches(aura) then return aura end end
+      if #list > 0 then return end -- an empty batch can still hide debuffs, a filled one is complete
+    end
+  end
+  if not auras.GetAuraDataByIndex then return end
+  for i = 1, 40 do
+    local ok, aura = pcall(auras.GetAuraDataByIndex, unit, i, "HARMFUL")
+    if not ok or (readable(aura) and not aura) then return end
+    if matches(aura) then return aura end
+  end
+end
+
+-- Allied aura IDs may be restricted. Let the client match the priest's short, untyped debuff then; other classes get
+-- no filter, only the icon we draw ourselves while the debuff is readable (HealerAuraView.lua).
+local function weakenedSoulFilter(class)
+  local public = Enum and Enum.SecrecyLevel and Enum.SecrecyLevel.NeverSecret
+  if public ~= nil and C_Secrets and C_Secrets.GetSpellAuraSecrecy then
+    local ok, level = pcall(C_Secrets.GetSpellAuraSecrecy, WEAKENED_SOUL)
+    if ok and not (FLT.IsSecret and FLT.IsSecret(level)) and level == public then
+      return { includeSpellIDs = { [WEAKENED_SOUL] = true } }
+    end
+  end
+  if class ~= "PRIEST" then return nil end
+  return { isFromPlayerOrPlayerPet = true, maxDuration = 15, isBossOrRoleAura = false,
+    excludeDispelTypes = { Curse = true, Disease = true, Poison = true, Magic = true, Enrage = true, Bleed = true } }
+end
+
 -- The debuff groups of a row, in display order: { key, filter, candidateFilters }.
--- Default: debuffs this class removes, then boss debuffs; with "all debuffs" every harmful aura. `shown` (always
+-- Default: shield lockout, removable debuffs, then boss debuffs; with "all debuffs" every harmful aura. `shown` (always
 -- shown, first) and `hidden` (never shown) are spell ID sets from the debuff lists.
 function H.DebuffGroups(class, all, shown, hidden)
   local skip, extra = {}, {}
   for id in pairs(hidden or {}) do skip[id] = true end
   for id in pairs(shown or {}) do if not skip[id] then extra[id] = true; skip[id] = true end end
-  skip = next(skip) and skip or nil
   local groups = {}
+  if extra[WEAKENED_SOUL] then
+    local filter = weakenedSoulFilter(class)
+    extra[WEAKENED_SOUL] = nil
+    -- All debuffs already includes other priests' casts, which the restricted filter would lose.
+    if all and not (filter and filter.includeSpellIDs) then
+      skip[WEAKENED_SOUL] = nil
+    else
+      groups[1] = { key = "OFAE_HealerWeakenedSoul", shield = true, filter = "HARMFUL", limit = 1, candidateFilters = filter }
+      skip[WEAKENED_SOUL] = true
+    end
+  end
+  skip = next(skip) and skip or nil
   if next(extra) then
-    groups[1] = { key = "OFAE_HealerDebuffsShown", filter = "HARMFUL", candidateFilters = { includeSpellIDs = extra } }
+    groups[#groups + 1] = { key = "OFAE_HealerDebuffsShown", filter = "HARMFUL", candidateFilters = { includeSpellIDs = extra } }
   end
   if all then
     groups[#groups + 1] = { key = "OFAE_HealerDebuffs", filter = "HARMFUL", candidateFilters = skip and { excludeSpellIDs = skip } }

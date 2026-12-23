@@ -2,7 +2,7 @@
 local _, enhancer = ...
 local FLT, S = enhancer.OneForAll, enhancer.LayerSwap
 if not (FLT and S) then return end
-local L, Q = FLT.L, FLT.QoL
+local L = FLT.L
 
 local UI = FLT.UI
 if not (UI and UI.GoldButton) then return end

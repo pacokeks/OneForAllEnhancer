@@ -68,6 +68,10 @@ local function refresh()
     D.OutOfCombat(D.RefreshFrames)
     return
   end
+  local H = enhancer.Healer
+  if H and H.frame and H.frame.colGap and Q.Get("healer") and H.frame.colGap ~= H.ColumnGap(Q.Get("healerColGap")) then
+    H.Rebuild()
+  end
   local useHealBot = Q.Get("decurseHealBot") and #D.actions > 0
   local usePlayer = Q.Get("decursePlayer") and #D.actions > 0
   local useBlizzard = Q.Get("decurseBlizzard") and #D.actions > 0
@@ -90,7 +94,7 @@ local function refresh()
   D.PaintSquares()
   if on and not ticker then
     ticker = C_Timer.NewTicker(0.5, function()
-      FLT.SafeCall("DecurseFrames", InCombatLockdown() and D.PaintSquares or refresh)
+      FLT.SafeCall("DecurseFrames", InCombatLockdown() and D.PaintUnlessOpen or refresh)
     end)
   elseif not on and ticker then
     ticker:Cancel()

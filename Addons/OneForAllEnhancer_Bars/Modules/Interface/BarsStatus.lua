@@ -59,27 +59,9 @@ local function questXP(root)
   mark:Show()
 end
 
-local function update(root, event, key)
-  if event == "CVAR_UPDATE" then
-    if key == "xpBarText" then
-      root.experience.bar:UpdateTextVisibility()
-      root.reputation.bar:UpdateTextVisibility()
-    end
-    return
-  end
-  if event == "QUEST_LOG_UPDATE" then
-    if Q.Get("questXP") and not root.questPending then
-      root.questPending = true
-      C_Timer.After(0, function() root.questPending = nil; questXP(root) end)
-    end
-    return
-  end
+local function update(root)
   local xp, rep = root.experience, root.reputation
   local faction = C_Reputation.GetWatchedFactionData()
-  if event == "UPDATE_EXHAUSTION" then
-    if xp:IsShown() then xp.bar:UpdateAll() end
-    return
-  end
   if GameRulesUtil.CanShowExperienceBar() then
     xp:Show()
     xp.bar:UpdateAll()
@@ -99,6 +81,30 @@ local function update(root, event, key)
   questXP(root)
 end
 
+-- A kill raises XP, reputation and quest events together: work them off once, on the next frame.
+local function flush()
+  local root = C.bars.xp
+  if root.stale then update(root) else questXP(root) end
+  root.stale = nil
+end
+
+local function onEvent(root, event, key)
+  if event == "CVAR_UPDATE" then
+    if key == "xpBarText" then
+      root.experience.bar:UpdateTextVisibility()
+      root.reputation.bar:UpdateTextVisibility()
+    end
+    return
+  end
+  if not root:IsShown() then return end -- C.Status updates the bar when it is turned on
+  if event == "QUEST_LOG_UPDATE" then
+    if not Q.Get("questXP") then return end
+  else
+    root.stale = true
+  end
+  C.NextFrame(flush)
+end
+
 local function create()
   local root = CreateFrame("Frame", nil, UIParent)
   root:Hide()
@@ -113,7 +119,7 @@ local function create()
 end
 
 local function listen(root)
-  root:SetScript("OnEvent", update)
+  root:SetScript("OnEvent", onEvent)
   for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "UPDATE_FACTION",
     "PLAYER_LEVEL_UP", "ENABLE_XP_GAIN", "DISABLE_XP_GAIN", "CVAR_UPDATE", "QUEST_LOG_UPDATE" }) do
     root:RegisterEvent(event)

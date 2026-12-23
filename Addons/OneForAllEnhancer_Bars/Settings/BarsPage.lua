@@ -3,7 +3,7 @@ local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local Settings, Bars = enhancer.Settings, enhancer.Bars
 if not (FLT and Settings and Bars) then return end
-local UI, L, Q, P = FLT.UI, FLT.L, FLT.QoL, Bars.Profile
+local UI, L, P = FLT.UI, FLT.L, Bars.Profile
 
 local function N(s) return s end
 

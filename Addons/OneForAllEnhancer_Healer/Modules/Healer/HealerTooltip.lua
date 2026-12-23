@@ -107,12 +107,62 @@ local function heldModifier()
   return (mod:gsub("%-$", ""))
 end
 
+local function read(fn, ...)
+  if not fn then return nil end
+  local ok, value, checked = pcall(fn, ...)
+  if ok then return plain(value), plain(checked) end
+end
+
+local rangeGUID, eventRange
+local function distant(unit, spell)
+  if plain(UnitIsUnit(unit, "player")) then return false end
+  if plain(UnitIsVisible(unit)) == false then return true end
+  local range = spell and read(C_Spell and C_Spell.IsSpellInRange, spell, unit)
+  if range ~= nil then return range == false or range == 0 end
+  local inside, checked = read(UnitInRange, unit)
+  if checked == true and inside ~= nil then return inside == false end
+  return eventRange == false and rangeGUID == plain(UnitGUID(unit))
+end
+
+-- Keep the last readable expiry if combat hides a running timer.
+local expires = {}
+local function remaining(spell)
+  if not (C_Spell and C_Spell.GetSpellCooldown) then return end
+  local now = GetTime()
+  local known, charges = true, nil
+  if C_Spell.GetSpellCharges then known, charges = pcall(C_Spell.GetSpellCharges, spell) end
+  if not known or (FLT.IsSecret and FLT.IsSecret(charges)) then
+    if expires[spell] and expires[spell] > now then return math.ceil(expires[spell] - now) end
+    charges = nil
+  end
+  local start, duration
+  if charges then
+    local count = plain(charges.currentCharges)
+    if count and count > 0 then expires[spell] = nil; return end
+    if count == 0 then start, duration = plain(charges.cooldownStartTime), plain(charges.cooldownDuration) end
+  else
+    local cd = read(C_Spell.GetSpellCooldown, spell)
+    if cd then
+      start, duration = plain(cd.startTime), plain(cd.duration)
+      if duration and duration > 0 then
+        local gcd = read(C_Spell.GetSpellCooldown, 61304)
+        if plain(cd.isOnGCD) or (gcd and start == plain(gcd.startTime) and duration == plain(gcd.duration)) then
+          duration = 0
+        end
+      end
+    end
+  end
+  if start and duration then expires[spell] = start + duration end
+  if expires[spell] and expires[spell] > now then return math.ceil(expires[spell] - now) end
+  expires[spell] = nil
+end
+
 -- " -  320 Mana" from the spell's cost, else the kind of action
 local function summary(action)
   if action.kind == "spell" and C_Spell and C_Spell.GetSpellPowerCost then
-    for _, cost in ipairs(C_Spell.GetSpellPowerCost(action.value) or {}) do
+    for _, cost in ipairs(read(C_Spell.GetSpellPowerCost, action.value) or {}) do
       local value = plain(cost.cost)
-      if cost.type == 0 and value and value > 0 then return " -  " .. value .. " " .. L["Mana"] end
+      if plain(cost.type) == 0 and value and value > 0 then return " -  " .. value .. " " .. L["Mana"] end
     end
   end
   return " - " .. L[KIND_WORDS[action.kind] or N"Command"]
@@ -123,14 +173,19 @@ end
 local function described(action, unit, stored)
   if action.kind == "spell" then
     local spell = action.value
-    local range = C_Spell and C_Spell.IsSpellInRange and plain(C_Spell.IsSpellInRange(spell, unit))
-    if range == false or range == 0 then return spell, 1, 0.4, 0 end
-    local usable = C_Spell and C_Spell.IsSpellUsable and plain(C_Spell.IsSpellUsable(spell))
+    if distant(unit, spell) then return spell, 1, 0.4, 0 end
+    if Q.Get("healerTooltipCooldowns") then
+      local seconds = remaining(tonumber(stored:match("^S:(%d+)")) or spell)
+      if seconds then return spell .. (" (%d:%02d)"):format(math.floor(seconds / 60), seconds % 60), 1, 0.2, 0 end
+    end
+    local usable = read(C_Spell and C_Spell.IsSpellUsable, spell)
     if usable == false then return spell, 1, 0.2, 0 end
     return spell, 1, 1, 1
   elseif action.kind == "item" then
     local id = tonumber(action.value:match("%d+"))
-    return C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id) or action.value, 0.2, 0.5, 1
+    local name = read(C_Item and C_Item.GetItemNameByID, id) or action.value
+    if distant(unit) or read(C_Item and C_Item.IsUsableItem, id) == false then return name, 0.1, 0.25, 0.7 end
+    return name, 0.2, 0.5, 1
   elseif action.kind == "macro" then
     return action.value, 0.5, 1, 0
   end
@@ -191,32 +246,62 @@ function H.TooltipLines(button)
 end
 
 -- Shows and refreshes the tooltip while the mouse is on a bar (our own secure buttons, so HookScript is safe).
-local hovered, ticker
-local function show()
-  local button = hovered
-  if not (button and button.unit and UnitExists(button.unit)) then return end
-  local lines = H.TooltipLines(button)
-  if #lines == 0 then GameTooltip:Hide(); return end
-  -- at the mouse pointer like HealBot, or where Blizzard puts tooltips (bottom right)
-  if Q.Get("healerTooltipCursor") then GameTooltip:SetOwner(button, "ANCHOR_CURSOR")
-  else GameTooltip_SetDefaultAnchor(GameTooltip, button) end
-  GameTooltip:ClearLines()
-  for _, line in ipairs(lines) do
-    if line[5] then GameTooltip:AddDoubleLine(line[1], line[5], line[2], line[3], line[4], line[6], line[7], line[8])
-    else GameTooltip:AddLine(line[1], line[2], line[3], line[4]) end
+-- It is a tooltip of our own, like HealBot's: nothing else on screen takes it over or moves it.
+local tip, hovered, ticker
+
+-- The places HealBot offers, the same in and out of combat. Beside the frame it opens at the mouse's height.
+local function place()
+  local frame, where = H.frame, Q.Get("healerTooltipPosition")
+  local scale = UIParent:GetEffectiveScale()
+  local x, y = GetCursorPosition()
+  x, y = x / scale, y / scale
+  if where == "left" or where == "right" then
+    local top = frame:GetTop() * frame:GetEffectiveScale() / scale
+    tip:SetOwner(frame, where == "left" and "ANCHOR_LEFT" or "ANCHOR_RIGHT", 0, y - 50 - top)
+  elseif where == "above" then
+    tip:SetOwner(frame, "ANCHOR_TOP")
+  elseif where == "cursor" then
+    tip:SetOwner(frame, "ANCHOR_NONE")
+    tip:SetPoint("TOPLEFT", WorldFrame, "BOTTOMLEFT", x + 25, y - 20)
+  elseif where == "corner" then
+    tip:SetOwner(frame, "ANCHOR_NONE")
+    tip:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -(CONTAINER_OFFSET_X or 0) - 13, CONTAINER_OFFSET_Y or 0)
+  else
+    tip:SetOwner(frame, "ANCHOR_BOTTOM")
   end
-  GameTooltip:Show()
+end
+
+local function show()
+  local unit = hovered.unit
+  local lines = unit and UnitExists(unit) and not (InCombatLockdown() and Q.Get("healerTooltipHideCombat"))
+    and H.TooltipLines(hovered)
+  if not lines or #lines == 0 then
+    rangeGUID, eventRange = nil, nil
+    if tip then tip:Hide() end
+    return
+  end
+  tip = tip or CreateFrame("GameTooltip", "OFAEnhancerHealerTooltip", UIParent, "GameTooltipTemplate")
+  place()
+  tip:ClearLines()
+  for _, line in ipairs(lines) do
+    if line[5] then tip:AddDoubleLine(line[1], line[5], line[2], line[3], line[4], line[6], line[7], line[8])
+    else tip:AddLine(line[1], line[2], line[3], line[4]) end
+  end
+  tip:Show()
 end
 local function refresh()
-  if hovered and GameTooltip:IsOwned(hovered) then FLT.SafeCall("Healer", show) end
+  if hovered then FLT.SafeCall("Healer", show) end
 end
-for _, key in ipairs({ "healerTooltipCursor", "healerTooltipHidden" }) do Q.On(key, refresh) end
+for _, key in ipairs({ "healerTooltipPosition", "healerTooltipHidden", "healerTooltipHideCombat", "healerTooltipCooldowns" }) do
+  Q.On(key, refresh)
+end
 
 local function leave(button)
   if hovered ~= button then return end
   hovered = nil
+  rangeGUID, eventRange = nil, nil
   if ticker then ticker:Cancel(); ticker = nil end
-  if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+  if tip then tip:Hide() end
 end
 
 function H.HookTooltip(button)
@@ -231,5 +316,16 @@ end
 
 local events = CreateFrame("Frame")
 pcall(events.RegisterEvent, events, "MODIFIER_STATE_CHANGED")
-events:SetScript("OnEvent", refresh)
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+pcall(events.RegisterEvent, events, "UNIT_IN_RANGE_UPDATE")
+events:SetScript("OnEvent", function(_, event, unit, inside)
+  if event == "UNIT_IN_RANGE_UPDATE" then
+    if not hovered or hovered.unit ~= unit or plain(inside) == nil then return end
+    local guid = plain(UnitGUID(unit))
+    if not guid then return end
+    rangeGUID, eventRange = guid, inside
+  end
+  refresh()
+end)
 Q.On("healerTooltip", function(on) if not on and hovered then leave(hovered) end end)

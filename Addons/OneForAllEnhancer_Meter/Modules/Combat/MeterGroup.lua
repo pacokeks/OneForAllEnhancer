@@ -91,8 +91,7 @@ end
 
 -- OneForAll's settings window on the "DamageMeter (Enh.)" page.
 function Meter.OpenSettings()
-  if FLT.OpenPanel then FLT:OpenPanel("qol") end
-  if enhancer.settingsAttached and FLT.UI and FLT.UI.QoLSelect then FLT.UI.QoLSelect("meter") end
+  enhancer.OpenPage("meter")
 end
 
 function Meter.AllLocked()
@@ -142,12 +141,35 @@ function Meter.ConfirmReset()
   end
 end
 
-local ticker
+-- Drawing reads the whole fight from the client, so out of combat and without news from it the windows
+-- wait two seconds.
+local METER_EVENTS = { DAMAGE_METER_COMBAT_SESSION_UPDATED = true, DAMAGE_METER_CURRENT_SESSION_UPDATED = true,
+  DAMAGE_METER_RESET = true }
+local news, skipped = true, 0
+local ticker, interval
+local schedule
+local function tick()
+  schedule() -- a new interval counts from the next tick, also in combat, when setting callbacks wait
+  skipped = skipped + 1
+  if not (news or skipped * interval >= 2 or InCombatLockdown and InCombatLockdown()) then return end
+  news, skipped = false, 0
+  Meter.Refresh()
+end
+
+function schedule()
+  local speed = math.max(0.2, math.min(3, tonumber(Q.Get("meterUpdateSpeed")) or 0.5))
+  if ticker and speed == interval then return end
+  if ticker then ticker:Cancel() end
+  interval = speed
+  ticker = C_Timer.NewTicker(speed, tick)
+end
+
 function Meter.SetEnabled(on)
   Q.Set("meterEnabled", on and true or false)
+  core.SetLogging(on and true or false)
   for _, win in pairs(windows) do win.frame:SetShown(on) end
-  if on and not ticker and C_Timer and C_Timer.NewTicker then
-    ticker = C_Timer.NewTicker(0.5, Meter.Refresh)
+  if on and C_Timer and C_Timer.NewTicker then
+    schedule()
   elseif not on and ticker then
     ticker:Cancel()
     ticker = nil
@@ -174,8 +196,10 @@ events:RegisterEvent("PLAYER_TARGET_CHANGED")
 events:RegisterEvent("PLAYER_FOCUS_CHANGED")
 events:RegisterEvent("GROUP_ROSTER_UPDATE")
 events:RegisterEvent("UNIT_PET")
+for event in pairs(METER_EVENTS) do pcall(events.RegisterEvent, events, event) end
 events:SetScript("OnEvent", function(_, event)
-  if event == "PLAYER_LOGIN" then load()
+  if METER_EVENTS[event] then news = true
+  elseif event == "PLAYER_LOGIN" then load()
   elseif event ~= "PLAYER_REGEN_ENABLED" then core.SyncThreat(true)
   elseif C_Timer and C_Timer.After then
     core.SyncThreat(true)

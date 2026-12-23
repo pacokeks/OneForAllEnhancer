@@ -34,8 +34,21 @@ function H.RefreshBinds()
   end)
 end
 
--- whether two tokens are one unit; a secret answer counts as no (it may not be compared)
+-- "raid" for "raid7", "raidpet" for "raidpet7"; false for tokens without a number
+local slotKinds = {}
+local function slotKind(token)
+  local kind = slotKinds[token]
+  if kind == nil then
+    kind = token:match("^(%a+)%d+$") or false
+    slotKinds[token] = kind
+  end
+  return kind
+end
+
+-- whether two different tokens are one unit; a secret answer counts as no (it may not be compared)
 local function same(a, b)
+  local kind = slotKind(a)
+  if kind and kind == slotKind(b) then return false end -- raid3 is never raid5: saves 39 questions per event in a raid
   local is = UnitIsUnit(a, b)
   return not (FLT.IsSecret and FLT.IsSecret(is)) and is == true
 end
@@ -49,10 +62,15 @@ local function buttonsOf(unit)
   return list
 end
 
-local function paintUnit(unit)
+local function paintUnit(unit, refreshAuras, paint)
   if not (unit and H.frame and H.frame:IsShown()) then return end
   -- each bar on its own: one that fails must not leave the others (e.g. the target of target) unpainted
-  for _, button in ipairs(buttonsOf(unit)) do FLT.SafeCall("Healer", H.Paint, button) end
+  for _, button in ipairs(buttonsOf(unit)) do
+    local row = button.debuffRow
+    if refreshAuras and row and row.UpdateAllAuras then FLT.SafeCall("Healer", row.UpdateAllAuras, row) end
+    if row and row.soul and refreshAuras then FLT.SafeCall("Healer", H.RefreshSoul, button) end
+    FLT.SafeCall("Healer", paint or H.Paint, button)
+  end
 end
 
 -- The game sends no unit events for these tokens, so the ticker repaints their bars.
@@ -61,6 +79,10 @@ local FOLLOWER_UNITS = { targettarget = true, focustarget = true }
 local UNIT_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
   "UNIT_CONNECTION", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_THREAT_SITUATION_UPDATE",
   "UNIT_NAME_UPDATE", "UNIT_AURA", "UNIT_FLAGS" }
+-- In combat these events come many times a second and change only one part of a bar. Out of combat the whole bar is
+-- painted: missing buffs and removable debuffs become readable again without an event of their own.
+local PART = { UNIT_POWER_UPDATE = "PaintPower", UNIT_MAXPOWER = "PaintPower", UNIT_DISPLAYPOWER = "PaintPower",
+  UNIT_HEAL_PREDICTION = "PaintPrediction", UNIT_ABSORB_AMOUNT_CHANGED = "PaintPrediction" }
 local events = CreateFrame("Frame")
 for _, event in ipairs(UNIT_EVENTS) do pcall(events.RegisterEvent, events, event) end
 for _, event in ipairs({ "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE", "UNIT_PET", "PLAYER_TARGET_CHANGED",
@@ -68,44 +90,79 @@ for _, event in ipairs({ "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE", "UNIT_PET", "PLA
   pcall(events.RegisterEvent, events, event)
 end
 
-local ticker
-events:SetScript("OnEvent", function(_, event, unit)
+local function refreshSouls()
+  if not H.frame or not Q.Get("healer") then return end
+  for _, button in ipairs(H.buttons) do
+    if button.unit and button.debuffRow and button.debuffRow.soul then
+      FLT.SafeCall("Healer", H.RefreshSoul, button)
+    end
+  end
+end
+
+local ticker, waitingForAuras
+function H.AurasRestricted()
+  local check = C_Secrets and C_Secrets.ShouldAurasBeSecret
+  if not check then return false end
+  local value = check()
+  return (FLT.IsSecret and FLT.IsSecret(value)) or value ~= false
+end
+
+events:SetScript("OnEvent", function(_, event, unit, ...)
   if event == "PLAYER_LOGIN" then
     H.playerClass = select(2, UnitClass("player"))
+    if H.playerClass == "PRIEST" and H.ShieldCast then
+      for _, name in ipairs({ "SENT", "SUCCEEDED", "FAILED", "FAILED_QUIET", "INTERRUPTED" }) do
+        events:RegisterUnitEvent("UNIT_SPELLCAST_" .. name, "player")
+      end
+    end
     H.Rebuild()
     ticker = ticker or C_Timer.NewTicker(0.2, function()
       if H.frame and H.frame:IsShown() then
+        if waitingForAuras and not H.AurasRestricted() then
+          waitingForAuras = nil
+          refreshSouls()
+        end
         for _, button in ipairs(H.buttons) do
           if FOLLOWER_UNITS[button.unit] then FLT.SafeCall("Healer", H.Paint, button)
           elseif button.unit then H.PaintAlpha(button) end
         end
       end
     end)
+  elseif event:match("^UNIT_SPELLCAST_") then
+    if unit == "player" and Q.Get("healer") then FLT.SafeCall("Healer", H.ShieldCast, event, ...) end
   elseif event == "PLAYER_REGEN_ENABLED" then
     local queue = waiting
     waiting = {}
     for fn in pairs(queue) do FLT.SafeCall("Healer", fn) end
     H.PaintAll()
+    refreshSouls()
+    -- Aura restrictions can clear after the combat event without another UNIT_AURA.
+    if H.frame then
+      waitingForAuras = H.AurasRestricted()
+      C_Timer.After(0.3, refreshSouls)
+    end
   elseif event == "PLAYER_REGEN_DISABLED" then
+    waitingForAuras = nil
+    refreshSouls()
     H.PaintAll() -- the "healthy" dimming uses another level in combat
   elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_PET" or event == "PARTY_LEADER_CHANGED" then
     H.Rebuild()
     -- in combat the layout waits, but a player who joined already has a reserve button to paint
     if InCombatLockdown() and H.frame then H.PaintAll() end
   elseif event == "PLAYER_TARGET_CHANGED" then
-    paintUnit("target"); paintUnit("targettarget")
+    paintUnit("target", true); paintUnit("targettarget", true)
   elseif event == "PLAYER_FOCUS_CHANGED" then
-    paintUnit("focus"); paintUnit("focustarget")
+    paintUnit("focus", true); paintUnit("focustarget", true)
   elseif event == "UNIT_TARGET" then
-    if unit == "target" then paintUnit("targettarget") elseif unit == "focus" then paintUnit("focustarget") end
+    if unit == "target" then paintUnit("targettarget", true) elseif unit == "focus" then paintUnit("focustarget", true) end
   else
-    paintUnit(unit)
+    paintUnit(unit, event == "UNIT_AURA", PART[event] and InCombatLockdown() and H[PART[event]])
   end
 end)
 
 -- Settings that change the layout rebuild it; the others only repaint. QoL runs listeners after combat by itself.
 local LAYOUT = { "healer", "healerLocked", "healerPos", "healerOptionsButton", "healerScale", "healerSelf",
-  "healerTanks", "healerHealers", "healerGroup", "healerRaid", "healerPets", "healerTarget", "healerTargetTarget",
+  "healerTanks", "healerHealers", "healerGroup", "healerRaid", "healerPets", "healerPetPosition", "healerTarget", "healerTargetTarget",
   "healerFocus", "healerFocusTarget", "healerSort", "healerPlayerFirst", "healerGroupColumns", "healerColumns",
   "healerSolo", "healerWidth", "healerHeight", "healerColGap", "healerRowGap", "healerPadding", "healerTexture",
   "healerBorder", "healerBorderSize", "healerBorderColour", "healerFrameColour", "healerFrameBorderColour",
@@ -138,6 +195,8 @@ local function debugFollowers()
   end
 end
 SlashCmdList.ONEFORALL_ENHANCER_HEALER = function(message)
-  if strtrim(message or ""):lower() == "debug" then debugFollowers()
+  local command = strtrim(message or ""):lower()
+  if command == "debug" then debugFollowers()
+  elseif command == "compare" and H.Compare then H.Compare() -- HealerCompare.lua
   elseif H.ToggleSettings then H.ToggleSettings() end
 end

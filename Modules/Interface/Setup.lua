@@ -93,9 +93,7 @@ function Setup.Recommended()
 end
 
 function Setup.OpenSettings()
-  if enhancer.Standalone then return enhancer.OpenSettings("enhancer") end
-  FLT:OpenPanel("qol")
-  if enhancer.settingsAttached then FLT.UI.QoLSelect("enhancer") end
+  enhancer.OpenPage("enhancer")
 end
 
 function enhancer.ShowSetup()

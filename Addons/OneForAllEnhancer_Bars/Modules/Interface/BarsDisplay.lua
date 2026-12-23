@@ -80,6 +80,7 @@ end
 for _, event in ipairs({ "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS" }) do
   C.events:RegisterEvent(event)
 end
+local function paintKeys() C.Paint(nil, nil, true) end
 function C.DisplayEvent(event, slot)
   if event == "ACTIONBAR_SHOWGRID" or event == "ACTIONBAR_HIDEGRID" then
     dragging = event == "ACTIONBAR_SHOWGRID"
@@ -93,6 +94,6 @@ function C.DisplayEvent(event, slot)
       C.Paint(nil, true)
     end
   elseif event == "UPDATE_BINDINGS" then
-    C.Paint(nil, nil, true)
+    C.NextFrame(paintKeys) -- one key change raises the event for every binding set
   end
 end

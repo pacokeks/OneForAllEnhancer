@@ -8,27 +8,6 @@ local Q, L, UI = FLT.QoL, FLT.L, FLT.UI
 local function N(text) return text end
 local modifiers = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true }
 
-local function dropdown(page, label, key, values, description)
-  local holder = page:row(label, description)
-  local button = UI.GoldButton(holder, "", 148, 22, nil, 11)
-  button:SetPoint("RIGHT", -10, 0)
-  local arrow = button:CreateTexture(nil, "OVERLAY") -- the dropdown arrow, as on the other pickers
-  arrow:SetSize(14, 14)
-  arrow:SetPoint("RIGHT", -8, 0)
-  FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
-  arrow:SetTexCoord(0, 0.5, 0, 1)
-  local choices, labels = {}, {}
-  for _, value in ipairs(values) do
-    labels[value[1]] = L[value[2]]
-    choices[#choices + 1] = { key = value[1], label = labels[value[1]] }
-  end
-  local function refresh() button:SetLabel(labels[Q.Get(key)] or choices[1].label) end
-  button:SetScript("OnClick", function(self)
-    UI.OpenDropDown(self, choices, Q.Get(key), function(value) Q.Set(key, value); refresh() end, 150)
-  end)
-  page:addRefresher(refresh)
-end
-
 -- The "Will to Survive (Enh.)" tab.
 function Settings.pages.survival(page)
   page:heading("Will to Survive")
@@ -86,12 +65,16 @@ function Settings.pages.survival(page)
   end
   W.RefreshSettings = refresh
   page:addRefresher(refresh)
-  dropdown(page, N"Shift action", "willToSurviveShift", {
-    {"off", N"Off"}, {"stone", N"Healthstone"}, {"potion", N"Potion"}, {"both", N"Both"},
-  }, N"While you hold Shift, the key uses only these.")
-  dropdown(page, N"Discolored healing potions", "willToSurviveDiscolored", {
-    {"off", N"Off"}, {"before", N"Before regular potions"}, {"after", N"After regular potions"},
-  }, N"Whether discolored healing potions are used, and in which order.")
+  local shiftRow = page:row("Shift action", "While you hold Shift, the key uses only these.")
+  page:picker(shiftRow, 148, {
+    { key = "off", label = N"Off" }, { key = "stone", label = N"Healthstone" }, { key = "potion", label = N"Potion" },
+    { key = "both", label = N"Both" },
+  }, "willToSurviveShift", 150)
+  local discoloredRow = page:row("Discolored healing potions", "Whether discolored healing potions are used, and in which order.")
+  page:picker(discoloredRow, 148, {
+    { key = "off", label = N"Off" }, { key = "before", label = N"Before regular potions" },
+    { key = "after", label = N"After regular potions" },
+  }, "willToSurviveDiscolored", 150)
   page:option("willToSurviveBanner", "Show survival activation banner", "Shows a short banner when you press the key or macro.")
   page:option("willToSurviveNotices", "Show confirmed survival actions", "Lists what was really used, with the number left or the cooldown.")
   finish()

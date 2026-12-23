@@ -120,9 +120,7 @@ local function stopMoving()
   if not frame.ofaeMoving then return end
   frame.ofaeMoving = nil
   frame:StopMovingOrSizing()
-  local x, y = frame:GetCenter()
-  local px, py = UIParent:GetCenter()
-  Q.Set("decursePos", { math.floor(x - px), math.floor(y - py) })
+  enhancer.SavePosition(frame, "decursePos")
 end
 
 local function resetPosition()
@@ -259,6 +257,12 @@ local function paint()
   local first = D.actions[1]
   local idle = (Q.Get("decurseFrameAlpha") or 35) / 100
   local border = Q.Get("decurseBorder") and (Q.Get("decurseBorderAlpha") or 20) / 100 or 0
+  local enhanced = Q.Get("decurseEnhancerFrames")
+  local edgesOnly = enhanced and Q.Get("decurseEnhancerBorderOnly")
+  local seen = (Q.Get("decurseEnhancerAlpha") or 100) / 100
+  local filled = edgesOnly and 0 or (Q.Get("decurseEnhancerFillAlpha") or 100) / 100
+  local green = Q.Get("decurseGreen") and (Q.Get("decurseGreenAlpha") or 35) / 100 or 0
+  local initials = Q.Get("decurseInitials")
   for _, button in ipairs(all) do
     local unit = button.ofaeUnit
     if unit then
@@ -269,10 +273,6 @@ local function paint()
       button.fill:SetColorTexture(r, g, b, 1)
       local range = first and C_Spell and C_Spell.IsSpellInRange and C_Spell.IsSpellInRange(first.spell, unit)
       local away = plain(range) == false
-      local enhanced = Q.Get("decurseEnhancerFrames")
-      local edgesOnly = enhanced and Q.Get("decurseEnhancerBorderOnly")
-      local seen = (Q.Get("decurseEnhancerAlpha") or 100) / 100
-      local filled = edgesOnly and 0 or (Q.Get("decurseEnhancerFillAlpha") or 100) / 100
       for _, edge in ipairs(button.edges) do edge:SetColorTexture(r, g, b, 1) end
       if enhanced then
         -- the Enhancer frames: a class-coloured border, and inside it a class-coloured fill under a dark grey
@@ -290,13 +290,10 @@ local function paint()
         button.bg:SetAlpha(color and border or 0)
         local state = memberState(unit)
         button.inner:SetColorTexture(state[1], state[2], state[3], 1)
-        local alpha = idle
-        if state == D.STATES.normal then -- the green background has its own toggle and visibility
-          alpha = Q.Get("decurseGreen") and (Q.Get("decurseGreenAlpha") or 35) / 100 or 0
-        end
+        local alpha = state == D.STATES.normal and green or idle -- the green background has its own toggle and visibility
         button.inner:SetAlpha(state[4] * alpha)
       end
-      if Q.Get("decurseInitials") then
+      if initials then
         local first, surname = UnitName(unit) -- WoW Forever: the second value is the surname
         first, surname = plain(first), plain(surname)
         if first then button.label:SetText(D.Initials(first .. " " .. (surname or ""))) end
@@ -413,6 +410,8 @@ for _, key in ipairs({ "decurseIcon", "decurseIconSize", "decurseTime", "decurse
 end
 
 D.PaintSquares = paint
+-- For the ticker of DecurseFrames.lua: while the window is open its own ticker already paints every square.
+function D.PaintUnlessOpen() if not ticker then paint() end end
 
 Q.On("decurse", function() D.OutOfCombat(D.Layout) end)
 Q.On("decursePets", function() D.OutOfCombat(D.Layout) end)

@@ -85,6 +85,7 @@ local eventFrame = CreateFrame("Frame")
 local active, state, elapsed
 local function readAbsorbs()
   local value = read(UnitGetTotalAbsorbs, "player")
+  state.reading = (state.reading or 0) + 1 -- a secret amount can't be compared; the view repaints it per reading
   state.hasRestrictedTotal = secret(value) and type(value) == "number"
   if state.hasRestrictedTotal then
     state.restrictedTotal, state.nativeUntil = value, GetTime() + 0.15
@@ -267,7 +268,7 @@ local function update(now, quiet)
     time = expiry > now and expiry - now or nil, flash = state.flash and state.flash > now,
     mana = mana, inner = innerView, ws = state.ws and state.ws - now,
     restricted = restricted,
-    restrictedTotal = state.restrictedTotal,
+    restrictedTotal = state.restrictedTotal, reading = state.reading,
     capacity = math.max(capacity, state.peak or 0, get("minShield"), 1),
     inCombat = plain(read(UnitAffectingCombat, "player"), "boolean"),
   })

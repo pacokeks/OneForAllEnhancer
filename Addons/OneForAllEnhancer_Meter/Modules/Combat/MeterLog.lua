@@ -126,7 +126,8 @@ local function interrupted(cast, guid, stop)
   end
 end
 
-stops.meter = function(stop) interrupted(stop.id, stop.source, stop) end
+local function controlStop(stop) interrupted(stop.id, stop.source, stop) end
+stops.meter = controlStop
 
 -- Overall already includes Blizzard's current fight. Add only the missing part.
 local function missing()
@@ -230,10 +231,27 @@ function core.LogRows(kind, segment, now)
 end
 
 local events = CreateFrame("Frame")
-if CombatLogGetCurrentEventInfo then events:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
-events:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
-events:RegisterEvent("PLAYER_REGEN_DISABLED")
-events:RegisterEvent("PLAYER_REGEN_ENABLED")
+local EVENTS = { "UNIT_SPELLCAST_INTERRUPTED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
+if CombatLogGetCurrentEventInfo then table.insert(EVENTS, 1, "COMBAT_LOG_EVENT_UNFILTERED") end
+for _, event in ipairs(EVENTS) do events:RegisterEvent(event) end
+
+-- A meter that is switched off counts nothing. Switched on during a fight, it counts from that moment.
+local logging = true
+function core.SetLogging(on)
+  if on == logging then return end
+  logging = on
+  for _, event in ipairs(EVENTS) do
+    if on then events:RegisterEvent(event) else events:UnregisterEvent(event) end
+  end
+  stops.meter = on and controlStop or nil
+  if not on then
+    stops.CancelPending("meter")
+    core.FightEnd(GetTime())
+  elseif InCombatLockdown and InCombatLockdown() then
+    core.FightStart(GetTime())
+  end
+end
+
 events:SetScript("OnEvent", function(_, event, unit, cast, spellID, guid)
   if event == "UNIT_SPELLCAST_INTERRUPTED" then interrupted(cast, guid)
   elseif event == "PLAYER_REGEN_DISABLED" then core.FightStart(GetTime())

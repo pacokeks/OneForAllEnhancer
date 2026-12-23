@@ -3,7 +3,7 @@ local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local C = enhancer.BarsCore
 if not (FLT and FLT.QoL and C and C.bars and C.Snap and CreateFrame and UIParent) then return end
-local L, Q, P = FLT.L, FLT.QoL, C.Profile
+local L, P = FLT.L, C.Profile
 local bars, Snap = C.bars, C.Snap
 enhancer.BarsCore = nil
 
@@ -146,8 +146,7 @@ function Bars.Slash(msg)
     return
   end
   if Bars.ToggleWindow then return Bars.ToggleWindow(cmd == "settings") end
-  FLT:OpenPanel("qol")
-  FLT.UI.QoLSelect("bars")
+  enhancer.OpenPage("bars")
 end
 SLASH_ONEFORALL_ENHANCER_BARS1 = "/ofabars"
 SlashCmdList.ONEFORALL_ENHANCER_BARS = Bars.Slash

@@ -99,7 +99,7 @@ function H.Roster(api, get)
     for _, m in ipairs(members) do
       local pet = petOf(m.unit)
       if pet and api.UnitExists(pet) then
-        result[#result + 1] = { unit = pet, section = "healerPets", group = m.group, name = plain(api.UnitName(pet)) or pet }
+        result[#result + 1] = { unit = pet, owner = m.unit, section = "healerPets", group = m.group, name = plain(api.UnitName(pet)) or pet }
       end
     end
   end

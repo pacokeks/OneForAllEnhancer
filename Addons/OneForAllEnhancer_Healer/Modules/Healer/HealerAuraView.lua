@@ -36,13 +36,23 @@ local function durationCurve(helpful)
   return durationCurves[key]
 end
 
+-- Time and stacks on the icons: "Debuff icon text" and "Buff icon text" on the Text tab.
+local function iconFont(text, prefix)
+  local font = H.FONTS[Q.Get(prefix .. "Font")] or H.FONTS[Q.Get("healerFont")] or H.FONTS.roboto -- "same": as the names
+  local outlined = Q.Get(prefix .. "Outline")
+  text:SetFont(font, Q.Get(prefix .. "TextSize"), outlined and "OUTLINE" or "")
+  if not outlined then
+    text:SetShadowColor(0, 0, 0, 1)
+    text:SetShadowOffset(1, -1)
+  end
+end
+
+local initFailed
 local function iconInit(size, helpful)
   local prefix = helpful and "healerBuff" or "healerDebuff"
   local showTime, showStacks = Q.Get(prefix .. "Duration"), Q.Get(prefix .. "Stacks")
-  local textSize = Q.Get(prefix .. "TextSize")
-  local font = H.FONTS[Q.Get("healerFont")] or H.FONTS.roboto
   return function(aura)
-    pcall(function()
+    local ok, err = pcall(function()
       aura:SetSize(size, size)
       if aura.SetMouseClickEnabled then aura:SetMouseClickEnabled(false) else aura:EnableMouse(false) end
       if aura.SetMouseMotionEnabled then aura:SetMouseMotionEnabled(false) end
@@ -64,7 +74,7 @@ local function iconInit(size, helpful)
       end
       if showTime and aura.SetDurationText and not aura.ofaeTime then
         local text = aura:CreateFontString(nil, "OVERLAY")
-        text:SetFont(font, textSize, "OUTLINE")
+        iconFont(text, prefix)
         text:SetPoint("BOTTOMRIGHT", aura, "BOTTOMRIGHT", 1, -1)
         aura:SetDurationText(text, { textColor = { curve = durationCurve(helpful),
           property = Enum.DurationTextBindingProperty and Enum.DurationTextBindingProperty.RemainingDuration } })
@@ -72,18 +82,25 @@ local function iconInit(size, helpful)
       end
       if showStacks and aura.SetApplicationCount and not aura.ofaeStacks then
         local text = aura:CreateFontString(nil, "OVERLAY")
-        text:SetFont(font, textSize, "OUTLINE")
+        iconFont(text, prefix)
         text:SetPoint("TOPLEFT", aura, "TOPLEFT", -1, 1)
         aura:SetApplicationCount(text, {})
         aura.ofaeStacks = text
       end
     end)
+    if not ok and not initFailed then
+      initFailed = true -- once: the client makes ten icons per group and bar
+      FLT.SafeCall("Healer", error, err, 0)
+    end
   end
 end
 
+-- Frame levels above the button. The opaque tint takes +3 to +6 (one level per debuff type); the texts are at +11.
+local ICONS, SOUL = 7, 8
+
 local function container(button, point, count, size)
   local box = CreateFrame("AuraContainer", nil, button, "CustomAuraContainerTemplate")
-  box:SetFrameLevel(button:GetFrameLevel() + 4)
+  box:SetFrameLevel(button:GetFrameLevel() + ICONS)
   box:SetSize(math.max(1, count) * (size + 1), size)
   box:SetPoint(point, button.health, point, point == "BOTTOMLEFT" and 1 or -1, 1)
   box:SetUnit(button.unit)
@@ -93,6 +110,75 @@ end
 local function layout(size)
   return { elementWidth = size, elementHeight = size, elementSpacing = 1, lineSpacing = 0, groupSpacing = 0,
     elementSpacingX = 1, elementSpacingY = 0, gapX = 0 }
+end
+
+local function refreshDebuffs(row)
+  if row and row.UpdateAllAuras then row:UpdateAllAuras() end
+end
+
+-- Keep the shield lockout separate from the flowing icons. The client owns the
+-- restricted slot, while a readable aura supplies its own texture and actual cooldown.
+local function addSoul(button, row, size, group)
+  local slot
+  if group.candidateFilters then
+    slot = CreateFrame("AuraContainer", nil, button, "CustomAuraContainerTemplate")
+    slot:SetFrameLevel(button:GetFrameLevel() + SOUL)
+    slot:SetSize(size, size)
+    slot:SetPoint("BOTTOMLEFT", button.health, "BOTTOMLEFT", 1, 1)
+    slot:SetUnit(button.unit)
+    local init = iconInit(size, false)
+    local ok = pcall(slot.AddAuraSlot, slot, group.key, group.filter, { candidateFilters = group.candidateFilters,
+      initializeFrame = function(aura)
+        aura:ClearAllPoints()
+        aura:SetPoint("BOTTOMLEFT", slot, "BOTTOMLEFT")
+        init(aura)
+      end })
+    if not ok then slot:Hide(); slot = nil end
+  end
+  local art = CreateFrame("Frame", nil, button)
+  art:SetFrameLevel(button:GetFrameLevel() + SOUL)
+  art:SetSize(size, size)
+  art:SetPoint("BOTTOMLEFT", button.health, "BOTTOMLEFT", 1, 1)
+  art.icon = art:CreateTexture(nil, "ARTWORK")
+  art.icon:SetAllPoints()
+  art.cooldown = CreateFrame("Cooldown", nil, art, "CooldownFrameTemplate")
+  art.cooldown:SetAllPoints()
+  art.cooldown:SetReverse(true)
+  art.cooldown:SetDrawEdge(false)
+  if art.cooldown.SetHideCountdownNumbers then art.cooldown:SetHideCountdownNumbers(not Q.Get("healerDebuffDuration")) end
+  local countdown = art.cooldown.GetCountdownFontString and art.cooldown:GetCountdownFontString()
+  if countdown then iconFont(countdown, "healerDebuff") end
+  art:Hide()
+  row.soul = { slot = slot, art = art, size = size }
+  return slot
+end
+
+function H.RefreshSoul(button)
+  local row = button.debuffRow
+  local soul = row and row.soul
+  if not soul or not button.unit then return end
+  local aura = H.ReadWeakenedSoul(button.unit) or (H.ShieldAura and H.ShieldAura(button.unit))
+  local art = soul.art
+  local native = soul.slot and not aura and (InCombatLockdown() or H.AurasRestricted())
+  if aura then
+    local duration, expires = aura.duration, aura.expirationTime
+    local icon = aura.icon
+    if FLT.IsSecret(icon) or not icon then icon = C_Spell.GetSpellTexture(6788) end
+    art.icon:SetTexture(icon)
+    if not FLT.IsSecret(duration, expires) and duration and duration > 0 and expires and expires > 0 then
+      art.cooldown:SetCooldown(expires - duration, duration)
+    else
+      art.cooldown:Clear()
+    end
+  end
+  art:SetShown(aura ~= nil)
+  if soul.slot then soul.slot:SetShown(native) end
+  if native then refreshDebuffs(soul.slot) end
+  local offset = (aura or native) and soul.size + 1 or 0
+  if soul.offset ~= offset then
+    soul.offset = offset
+    row:SetPoint("BOTTOMLEFT", button.health, "BOTTOMLEFT", 1 + offset, 1)
+  end
 end
 
 local function build(button)
@@ -129,16 +215,27 @@ local function build(button)
   if Q.Get("healerDebuffs") then
     local size, max = H.IconSize(h, Q.Get("healerDebuffScale")), Q.Get("healerDebuffMax")
     local box = container(button, "BOTTOMLEFT", max, size)
+    button.debuffRow = box
     local shown, hidden = H.HiddenSpellIDs(Q.Get("healerDebuffExtra")), H.HiddenSpellIDs(Q.Get("healerDebuffHidden"))
-    for _, group in ipairs(H.DebuffGroups(H.playerClass, Q.Get("healerDebuffAll"), shown, hidden)) do
-      box:AddAuraGroup(group.key, group.filter, { maxFrameCount = max, initializeFrame = iconInit(size, false),
-        layout = layout(size), candidateFilters = group.candidateFilters })
-    end
     rows[#rows + 1] = box
+    for _, group in ipairs(H.DebuffGroups(H.playerClass, Q.Get("healerDebuffAll"), shown, hidden)) do
+      if group.shield then
+        rows[#rows + 1] = addSoul(button, box, size, group)
+        -- Hook our button, never a container: the client forbids that and refreshes containers on show by itself.
+        if not button.soulHook then
+          button:HookScript("OnShow", H.RefreshSoul)
+          button.soulHook = true
+        end
+      else
+        box:AddAuraGroup(group.key, group.filter, { maxFrameCount = group.limit or max, initializeFrame = iconInit(size, false),
+          layout = layout(size), candidateFilters = group.candidateFilters })
+      end
+    end
   end
   if Q.Get("healerBuffs") then
     local size, max = H.IconSize(h, Q.Get("healerBuffScale")), Q.Get("healerBuffMax")
     local box = container(button, "BOTTOMRIGHT", max, size)
+    button.buffRow = box
     local groups = { H.BuffGroup() }
     local extra = H.ExtraBuffGroup()
     if extra then table.insert(groups, 1, extra) end -- the lists come first
@@ -154,26 +251,36 @@ end
 
 -- What the rows depend on; a change rebuilds them.
 local SHAPE = { "healerDebuffColour", "healerDebuffs", "healerDebuffScale", "healerDebuffMax", "healerDebuffAll",
-  "healerDebuffDuration", "healerDebuffStacks", "healerDebuffTextSize", "healerBuffs", "healerBuffScale",
-  "healerBuffMax", "healerBuffDuration", "healerBuffStacks", "healerBuffTextSize", "healerBuffHidden", "healerBuffExtra", "healerDebuffExtra", "healerDebuffHidden",
+  "healerDebuffDuration", "healerDebuffStacks", "healerDebuffTextSize", "healerDebuffFont", "healerDebuffOutline", "healerBuffs", "healerBuffScale",
+  "healerBuffMax", "healerBuffDuration", "healerBuffStacks", "healerBuffTextSize", "healerBuffFont", "healerBuffOutline", "healerBuffHidden", "healerBuffExtra", "healerDebuffExtra", "healerDebuffHidden",
   "healerDurationShow", "healerBuffDurationShow", "healerDurationWarn", "healerHeight", "healerFont", "healerRounded",
   "healerRoundRadius", "healerWidth", "healerBorderSize" }
 H.AURA_SHAPE = SHAPE
 
 -- Builds or updates the rows of a button; out of combat only. A new unit only rebinds them.
 function H.AuraRows(button)
-  local parts = {}
+  if H.playerClass == "PRIEST" and H.ShieldClick and not button.shieldHook then
+    button:HookScript("PreClick", H.ShieldClick)
+    button.shieldHook = true
+  end
+  local parts = { H.playerClass or "" }
   for _, key in ipairs(SHAPE) do parts[#parts + 1] = tostring(Q.Get(key)) end
   local shape = table.concat(parts, "|")
   if button.auraShape == shape then
     if button.auraUnit ~= button.unit then
       for _, row in ipairs(button.auraRows) do pcall(row.SetUnit, row, button.unit) end
+      refreshDebuffs(button.debuffRow)
       button.auraUnit = button.unit
     end
+    H.RefreshSoul(button)
     return
   end
   for _, row in ipairs(button.auraRows or {}) do pcall(row.SetEnabled, row, false); row:Hide() end
-  local ok, rows = pcall(build, button)
-  button.auraRows = ok and rows or {}
-  button.auraShape, button.auraUnit = ok and shape or nil, button.unit
+  if button.debuffRow and button.debuffRow.soul then button.debuffRow.soul.art:Hide() end
+  button.debuffRow, button.buffRow = nil, nil
+  local rows
+  FLT.SafeCall("Healer", function() rows = build(button) end) -- reports a failed build
+  button.auraRows = rows or {}
+  button.auraShape, button.auraUnit = rows and shape, button.unit
+  if rows then H.RefreshSoul(button) end
 end

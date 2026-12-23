@@ -7,7 +7,7 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.3.2
+## Version: 1.3.3
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -16,4 +16,6 @@ Modules\Tooltips\GearScore.lua
 Modules\Tooltips\GearScoreTooltip.lua
 Modules\Tooltips\GearScorePlayer.lua
 Modules\Interface\GearScoreCharacter.lua
+Modules\Social\GearScoreFinder.lua
+Modules\Social\GearScoreFinderView.lua
 Settings\GearScorePage.lua

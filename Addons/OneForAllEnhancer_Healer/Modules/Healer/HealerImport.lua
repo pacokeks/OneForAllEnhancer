@@ -33,6 +33,7 @@ local function first(tree, skin, ...)
 end
 
 local HEALTH_TEXT = { [1] = "current", [2] = "missing", [3] = "percent" }
+local TOOLTIP_PLACE = { "corner", "left", "right", "above", "below", "cursor" }
 local function percent(value) return type(value) == "number" and math.floor(value * 100 + 0.5) or nil end
 
 -- Healer settings and bindings from the saved tables (spells: the per-character spell table, skins: the skins
@@ -62,6 +63,7 @@ function H.ImportValues(spells, skins)
     take("healerDebuffStacks", iconText.DBSCNT); take("healerBuffStacks", iconText.BUFFSCNT)
     take("healerDurationShow", iconText.DBDURTHRH); take("healerBuffDurationShow", iconText.BUFFDURTHRH)
     take("healerDurationWarn", iconText.DBDURWARN)
+    take("healerTooltipPosition", TOOLTIP_PLACE[first(skins.Frame, skin, 1).TIPLOC])
     if type(anchor.X) == "number" and type(anchor.Y) == "number" then settings.healerPos = { anchor.X, anchor.Y } end
   end
   return settings, binds

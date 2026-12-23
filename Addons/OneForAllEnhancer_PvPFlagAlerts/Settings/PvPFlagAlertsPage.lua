@@ -7,29 +7,6 @@ if not (FLT and Settings and PvP and enhancer.PvPFlagAlertsView) then return end
 local Q, L, UI = FLT.QoL, FLT.L, FLT.UI
 local function N(text) return text end
 
-local function picker(page, holder, key, options)
-  local button = UI.GoldButton(holder, "", 128, 22, nil, 11)
-  button:SetPoint("RIGHT", -10, 0)
-  local arrow = button:CreateTexture(nil, "OVERLAY") -- the dropdown arrow, as on the other pickers
-  arrow:SetSize(14, 14)
-  arrow:SetPoint("RIGHT", -8, 0)
-  FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
-  arrow:SetTexCoord(0, 0.5, 0, 1)
-  local choices, labels = {}, {}
-  for _, option in ipairs(options) do
-    labels[option[1]] = L[option[2]]
-    choices[#choices + 1] = { key = option[1], label = labels[option[1]] }
-  end
-  local function refresh() button:SetLabel(labels[Q.Get(key)] or choices[1].label) end
-  button:SetScript("OnClick", function(self)
-    UI.OpenDropDown(self, choices, Q.Get(key), function(value)
-      Q.Set(key, value)
-      refresh()
-    end, 136)
-  end)
-  page:addRefresher(refresh)
-end
-
 -- The "PvP (Enh.)" tab.
 function Settings.pages.pvp(page)
   page:heading("PvP Flag Alerts")
@@ -53,17 +30,19 @@ function Settings.pages.pvp(page)
   page:option("pvpFlagGuard", "Warn about actions that may flag you", "While you are not flagged: warns when you target a flagged player you could attack or help.")
   page:option("pvpFlagGroup", "Warn when a group member is flagged", "Helping a flagged group member may flag you too.")
   page:option("pvpFlagClickTarget", "Click an enemy notice to target", "Enemy click actions are available out of combat.")
-  picker(page, page:row("Enemy notice ping", "Clicking an enemy notice also pings that enemy for your group. Out of combat only."), "pvpFlagPing", {
-    {"none", N"No ping"}, {"warning", N"Warning"}, {"attack", N"Attack"},
-    {"assist", N"Assist"}, {"onmyway", N"On my way"},
-  })
+  local pingRow = page:row("Enemy notice ping", "Clicking an enemy notice also pings that enemy for your group. Out of combat only.")
+  page:picker(pingRow, 128, {
+    { key = "none", label = N"No ping" }, { key = "warning", label = N"Warning" }, { key = "attack", label = N"Attack" },
+    { key = "assist", label = N"Assist" }, { key = "onmyway", label = N"On my way" },
+  }, "pvpFlagPing", 136)
 
   page:heading("PvP display and sound")
   page:option("pvpFlagBadge", "Show PvP countdown badge", "A small badge that shows how long you stay flagged.")
   page:option("pvpFlagQuiet", "Stay quiet in battlegrounds and arenas", "No alerts there, since everyone is flagged anyway.")
-  picker(page, page:row("PvP alert sound", "Effects follows your sound effects volume; Master also plays when sound effects are off."), "pvpFlagSound", {
-    {"off", N"Off"}, {"SFX", N"Effects"}, {"Master", N"Master"},
-  })
+  local soundRow = page:row("PvP alert sound", "Effects follows your sound effects volume; Master also plays when sound effects are off.")
+  page:picker(soundRow, 128, {
+    { key = "off", label = N"Off" }, { key = "SFX", label = N"Effects" }, { key = "Master", label = N"Master" },
+  }, "pvpFlagSound", 136)
   page:option("pvpFlagFlash", "Flash the screen on urgent PvP alerts", "Urgent: you are flagged, free-for-all PvP starts, or an enemy targets you.")
   page:option("pvpFlagTaskbar", "Flash the taskbar on urgent PvP alerts", "Makes the WoW icon blink in the taskbar while the game is in the background.")
   page:option("pvpFlagChat", "Show PvP alert messages in chat", "Also prints the important alerts as a chat line.")

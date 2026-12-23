@@ -42,11 +42,39 @@ hidden:Hide()
 
 local BLIZZARD_BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft",
   "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7", "PossessActionBar" }
+-- Blizzard's shared frames pass every event (cooldowns: many a second) to all buttons, hidden ones too. Take the hidden
+-- ones out. Only by clearing entries: a value written here would taint Blizzard's loop over the list.
+local silenced
+local function silence(buttons)
+  local shared, acting = ActionBarButtonEventsFrame, ActionBarActionEventsFrame
+  if not (buttons and shared and shared.frames and acting and acting.frames) then return end
+  local off = {}
+  for _, button in pairs(buttons) do off[button] = true end
+  for i, button in pairs(shared.frames) do
+    if off[button] then shared.frames[i] = nil end
+  end
+  for button in pairs(off) do acting.frames[button] = nil end
+  silenced = true
+end
+
+-- Lua may put a new button into a gap left above. Ours stay behind Blizzard's: the loop is tainted from ours onwards.
+local function moveLast(button)
+  local list = ActionBarButtonEventsFrame.frames
+  local at, last = nil, 0
+  for i, other in pairs(list) do
+    if other == button then at = i elseif i > last then last = i end
+  end
+  if at and at < last then list[at], list[last + 1] = nil, button end
+end
+
 -- Parented to a hidden frame they stay invisible whatever Blizzard's code shows. Not Hide(): Edit Mode replaces it.
 local function hideBlizzard()
   for _, name in ipairs(BLIZZARD_BARS) do
     local frame = _G[name]
-    if frame and frame.SetParent then frame:SetParent(hidden) end
+    if frame and frame.SetParent then
+      frame:SetParent(hidden)
+      silence(frame.actionButtons)
+    end
   end
 end
 
@@ -84,6 +112,7 @@ local function newButton(bar, i)
   local slot = (bar.id - 1) * 12 + i
   local name = "OFAEBarsButton" .. slot
   local button = CreateFrame("CheckButton", name, bar, "ActionBarButtonTemplate")
+  if silenced then moveLast(button) end
   button:RegisterForDrag("LeftButton")
   SecureHandlerWrapScript(button, "OnDragStart", bar, PICKUP)
   SecureHandlerWrapScript(button, "OnReceiveDrag", bar, COMBAT_LOCK)
@@ -160,6 +189,11 @@ local function gryphons(bar, visible, extension)
   end
 end
 
+local function position(bar, s)
+  bar:ClearAllPoints()
+  bar:SetPoint("TOPLEFT", UIParent, s.point, s.x / s.scale, s.y / s.scale)
+end
+
 local function layout(bar, s)
   for i = #bar.buttons + 1, s.buttons do newButton(bar, i) end
   if bar.id == 1 and not bar.paging then
@@ -184,8 +218,19 @@ local function layout(bar, s)
   bar:SetSize(perRow * step - s.padding, rows * step - s.padding)
   bar:SetScale(s.scale)
   bar:SetAlpha(s.alpha)
-  bar:ClearAllPoints()
-  bar:SetPoint("TOPLEFT", UIParent, s.point, s.x / s.scale, s.y / s.scale)
+  position(bar, s)
+end
+
+-- Runs fn once on the next frame, however often it is asked for until then.
+local waiting = {}
+function C.NextFrame(fn)
+  if waiting[fn] then return end
+  if not (C_Timer and C_Timer.After) then return fn() end
+  waiting[fn] = true
+  C_Timer.After(0, function()
+    waiting[fn] = nil
+    fn()
+  end)
 end
 
 local pending
@@ -197,7 +242,9 @@ function C.Refresh(only, key)
   local function update(id)
     local s = P.Bar(id)
     local bar = bars[id]
-    if s.enabled then
+    if key == "position" and bar and s.enabled then
+      position(bar, s)
+    elseif s.enabled then
       bar = bar or newBar(id)
       layout(bar, s)
       if id ~= 1 then RegisterStateDriver(bar, "visibility", "[vehicleui][overridebar]hide;show") else bar:Show() end
@@ -238,7 +285,7 @@ function C.Refresh(only, key)
     gryphons(bars[1], main.gryphons, joined and (bags.x + bars.bags:GetWidth() - main.x - bars[1]:GetWidth()))
   end
   if C.Bind and (not key or key == "enabled" or key == "buttons") then C.Bind() end
-  if C.Paint then C.Paint(only) end
+  if C.Paint and key ~= "position" then C.Paint(only) end
   if C.onRefresh then C.onRefresh() end
 end
 P.onChange = C.Refresh

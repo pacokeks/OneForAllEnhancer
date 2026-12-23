@@ -304,8 +304,7 @@ if IB and IB.ELEMENTS and IB.ORDER then
       end
     end,
     click = function()
-      FLT:OpenPanel("qol")
-      if enhancer.settingsAttached then FLT.UI.QoLSelect("enhancer") end
+      enhancer.OpenPage("enhancer")
     end,
   }
   IB.ORDER[#IB.ORDER + 1] = "enhancerPvPFlag"

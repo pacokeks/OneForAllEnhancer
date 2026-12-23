@@ -90,9 +90,7 @@ local function create()
   f:EnableMouse(true)
   f:SetMovable(true)
   f:SetClampedToScreen(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  enhancer.DragWindow(f)
   if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllEnhancerSetup") end -- Esc closes it
   if UI.FramedPanel then UI.FramedPanel(f) end
   local logo = f:CreateTexture(nil, "OVERLAY")

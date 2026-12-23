@@ -90,6 +90,7 @@ local function read(unit, guid, attempt)
   if loading or score <= 0 then return end
   local entry = { score, level, GetTime(), Q.Get("gsMissing") and GS.Missing(unit) or nil }
   cache[guid] = entry
+  if GS.RecordInspection then GS.RecordInspection(unit, score, level) end
   local _, shown = displayedPlayer()
   if shown == guid and tooltip:IsShown() and Q.Get("gearScorePlayerTooltip") then
     clearProgress()
@@ -108,7 +109,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("INSPECT_READY")
 events:SetScript("OnEvent", function(_, _, guid)
   guid = plain(guid)
-  if not guid or not Q.Get("gearScorePlayerTooltip") then return end
+  if not guid or not (Q.Get("gearScorePlayerTooltip") or Q.Get("gsGroupFinder")) then return end
   local unit, shown = displayedPlayer()
   if shown ~= guid then
     unit = InspectFrame and InspectFrame.unit

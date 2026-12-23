@@ -68,20 +68,7 @@ function Settings.pages.shieldboard(page)
   end
   local function chooseColor(key, label)
     local holder = page:row(label, nil, nil, "Click the swatch to choose a color. Gradient colors apply only when the corresponding gradient is enabled.")
-    local button = UI.GoldButton(holder, "", 50, 22, nil, 11)
-    page:shareHelp(holder, button)
-    button:SetPoint("RIGHT", -10, 0)
-    local swatch = button:CreateTexture(nil, "OVERLAY")
-    swatch:SetSize(30, 12)
-    swatch:SetPoint("CENTER")
-    local function refresh() swatch:SetColorTexture(unpack(SB.Get(key))) end
-    button:SetScript("OnClick", function()
-      UI.PickColor(SB.Get(key), function(r, g, b)
-        SB.Set(key, { r, g, b })
-        refresh()
-      end)
-    end)
-    page:addRefresher(refresh)
+    page:swatch(holder, function() return SB.Get(key) end, function(colour) SB.Set(key, colour) end, true)
   end
   page:heading("ShieldBoard")
   page:checkbox("Enable ShieldBoard", "Show absorb shields and class timers near the center of the screen.", nil,

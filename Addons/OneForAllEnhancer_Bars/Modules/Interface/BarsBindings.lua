@@ -57,5 +57,5 @@ end
 owner:RegisterEvent("UPDATE_BINDINGS")
 owner:RegisterEvent("PLAYER_REGEN_ENABLED")
 owner:SetScript("OnEvent", function(_, event)
-  if event == "UPDATE_BINDINGS" or pending then C.Bind() end
+  if event == "UPDATE_BINDINGS" then C.NextFrame(C.Bind) elseif pending then C.Bind() end
 end)

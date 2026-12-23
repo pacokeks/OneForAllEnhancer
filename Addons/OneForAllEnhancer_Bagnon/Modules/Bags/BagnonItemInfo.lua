@@ -103,8 +103,6 @@ for _, alias in ipairs({"/bil", "/bif"}) do
 end
 if index > 1 then
   SlashCmdList.ONEFORALL_ENHANCER_BIL = function()
-    if enhancer.Standalone then return enhancer.OpenSettings("bagnon") end
-    FLT:OpenPanel("qol")
-    if enhancer.settingsAttached then FLT.UI.QoLSelect("bagnon") end
+    enhancer.OpenPage("bagnon")
   end
 end

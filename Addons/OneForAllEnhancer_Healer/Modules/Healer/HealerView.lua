@@ -158,7 +158,7 @@ local function newButton(index)
   button.power = statusBar(button, 1)
   local top = CreateFrame("Frame", nil, button)
   top:SetAllPoints()
-  top:SetFrameLevel(button:GetFrameLevel() + 6)
+  top:SetFrameLevel(button:GetFrameLevel() + 11) -- above the debuff tint and the icons (HealerAuraView.lua)
   button.name = top:CreateFontString(nil, "OVERLAY")
   button.name:SetPoint("CENTER", button.health, "CENTER", 0, 5)
   button.value = top:CreateFontString(nil, "OVERLAY")
@@ -231,7 +231,8 @@ function H.ApplyLayout(roster)
   H.StyleFrame()
   local edge = 2 * Q.Get("healerBorderSize")
   local o = { width = Q.Get("healerWidth") + edge, height = Q.Get("healerHeight") + edge,
-    colGap = Q.Get("healerColGap"), rowGap = Q.Get("healerRowGap"), padding = Q.Get("healerPadding"),
+    beside = Q.Get("healerPetPosition") == "beside",
+    colGap = H.ColumnGap(Q.Get("healerColGap")), rowGap = Q.Get("healerRowGap"), padding = Q.Get("healerPadding"),
     columns = Q.Get("healerColumns"), groupColumns = Q.Get("healerGroupColumns"), inRaid = IsInRaid(),
     options = Q.Get("healerOptionsButton") }
   -- the target and focus bars come last in the roster and keep out of the frame's size (see H.FollowerCells)
@@ -240,6 +241,7 @@ function H.ApplyLayout(roster)
   local cells, width, height = H.Layout(players, o)
   for i, cell in ipairs(H.FollowerCells(cells, #roster - #players, o)) do cells[#players + i] = cell end
   frame:SetSize(width, height)
+  frame.colGap = nil
   frame.base = { width, height }
   -- hidden buttons for the free group slots follow the real ones
   local reserves, count = H.Reserves(roster), #roster
@@ -253,7 +255,25 @@ function H.ApplyLayout(roster)
     H.buttons[index] = button
     styleButton(button)
     button:ClearAllPoints()
-    button:SetPoint("TOPLEFT", frame, "TOPLEFT", cells[index].x, cells[index].y)
+    local cell = cells[index]
+    if cell.column > 1 then frame.colGap = o.colGap end
+    if cell.owner then
+      local window = button.petWindow or CreateFrame("Frame", nil, frame)
+      button.petWindow = window
+      window:ClearAllPoints()
+      window:SetSize(o.width, o.height)
+      window:SetPoint("TOPLEFT", H.buttons[cell.owner], "TOPRIGHT", o.colGap, 0)
+      button:SetParent(window)
+      button:SetPoint("TOPLEFT", window, "TOPLEFT")
+      window:Show()
+    else
+      if button.petWindow then
+        button:SetParent(frame)
+        button.petWindow:Hide()
+        button.petWindow:ClearAllPoints()
+      end
+      button:SetPoint("TOPLEFT", frame, "TOPLEFT", cell.x, cell.y)
+    end
     button.unit, button.entry, button.reserve, button.cell = entry.unit, entry, entry.reserve or entry.group == 0, cells[index]
     button:SetAttribute("unit", entry.unit)
     H.ApplyBinds(button, entry.unit)
@@ -265,6 +285,7 @@ function H.ApplyLayout(roster)
     local button = H.buttons[index]
     UnregisterUnitWatch(button)
     button:Hide()
+    if button.petWindow then button.petWindow:Hide() end
     button.unit, button.reserve = nil, nil
   end
   frame:SetShown(count > 0 or not Q.Get("healerLocked"))
@@ -326,14 +347,19 @@ end
 -- the button gets the text alpha, its bars the rest.
 local TEXT_FAR = 0.75
 -- `value` may be a secret boolean in combat: it must not be compared or tested, only handed to SetAlphaFromBoolean.
+local function fade(part, value, secret, alpha)
+  if not secret then part:SetAlpha(value and 1 or alpha)
+  elseif part.SetAlphaFromBoolean then part:SetAlphaFromBoolean(value, 1, alpha)
+  else part:SetAlpha(1) end
+end
+-- Runs for every bar five times a second: no temporary tables.
 local function setRange(button, value, far)
   local text = math.max(far, TEXT_FAR)
   local secret = FLT.IsSecret and FLT.IsSecret(value)
-  for _, part in ipairs({ { button, text }, { button.health, far / text }, { button.power, far / text }, { button.edge, far / text } }) do
-    if not secret then part[1]:SetAlpha(value and 1 or part[2])
-    elseif part[1].SetAlphaFromBoolean then part[1]:SetAlphaFromBoolean(value, 1, part[2])
-    else part[1]:SetAlpha(1) end
-  end
+  fade(button, value, secret, text)
+  fade(button.health, value, secret, far / text)
+  fade(button.power, value, secret, far / text)
+  fade(button.edge, value, secret, far / text)
 end
 
 -- The target and target-of-target bars while you target yourself: your own bar already shows you. The secure button
@@ -349,17 +375,35 @@ local function hideSelf(button)
   return hidden
 end
 
+-- A secret aura cannot raise the health alarm. Keep the icons readable even on a fully faded bar.
+local function keepRowBright(row, bright)
+  if row and (row.independent or false) ~= bright then
+    row:SetIgnoreParentAlpha(bright)
+    if row.soul then
+      row.soul.art:SetIgnoreParentAlpha(bright)
+      if row.soul.slot then row.soul.slot:SetIgnoreParentAlpha(bright) end
+    end
+    row.independent = bright
+  end
+end
+local function keepIconsBright(button, bright)
+  keepRowBright(button.debuffRow, bright)
+  keepRowBright(button.buffRow, bright)
+end
+
 function H.PaintAlpha(button)
   local unit = button.unit
-  if not unit or hideSelf(button) then return end
+  if not unit or hideSelf(button) then keepIconsBright(button, false); return end
   local far = Q.Get("healerOORAlpha") / 100
   local share = healthShare(unit)
   local alert = (InCombatLockdown() and Q.Get("healerAlertIC") or Q.Get("healerAlertOOC")) / 100
   if Q.Get("healerDimHealthy") and share and share > alert and not button.alarmed then
+    keepIconsBright(button, true)
     setRange(button, true, far)
     button:SetAlpha(Q.Get("healerDimAlpha") / 100)
     return
   end
+  keepIconsBright(button, false)
   if plain(UnitIsUnit(unit, "player")) then setRange(button, true, far); return end
   local inRange, checked = UnitInRange(unit)
   if FLT.IsSecret and FLT.IsSecret(inRange, checked) then
@@ -371,6 +415,7 @@ function H.PaintAlpha(button)
   end
 end
 
+local WHITE_TEXT = { 1, 1, 1 }
 -- Health, power, texts and colours of one button; safe in combat.
 function H.Paint(button)
   local unit = button.unit
@@ -390,10 +435,10 @@ function H.Paint(button)
   paintPower(button, unit)
   paintPrediction(button, unit)
   button.name:SetText(H.ShortName(UnitName(unit), Q.Get("healerNameChars")))
-  local nameColour = Q.Get("healerNameColour") == "class" and classColour or { 1, 1, 1 }
+  local nameColour = Q.Get("healerNameColour") == "class" and classColour or WHITE_TEXT
   button.name:SetTextColor(nameColour[1], nameColour[2], nameColour[3], 0.95)
   button.value:SetText(H.HealthText(unit, Q.Get("healerHealthText"), Q.Get("healerNumbers")))
-  local valueColour = Q.Get("healerHealthColour") == "class" and classColour or { 1, 1, 1 }
+  local valueColour = Q.Get("healerHealthColour") == "class" and classColour or WHITE_TEXT
   button.value:SetTextColor(valueColour[1], valueColour[2], valueColour[3], 0.95)
   -- aggro dots (threat may be secret in combat; then the dots stay as they are)
   local threat = Q.Get("healerAggro") and plain(UnitThreatSituation(unit))
@@ -408,6 +453,16 @@ function H.Paint(button)
   button.watch:SetShown(missing ~= nil)
   if missing then button.watch:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(missing) or 134400) end
   H.PaintAlpha(button)
+end
+
+-- One part of a bar, for the events that change nothing else.
+function H.PaintPower(button)
+  local unit = button.unit
+  if unit and UnitExists(unit) then paintPower(button, unit) end
+end
+function H.PaintPrediction(button)
+  local unit = button.unit
+  if unit and UnitExists(unit) then paintPrediction(button, unit) end
 end
 
 function H.PaintAll()
