@@ -70,6 +70,8 @@ function Settings.PageSet(panel, body, content, search)
         description = N"Warns when your PvP flag changes and shows when it will expire." },
       { key = "gearscore", label = N"GearScore (Enh.)", icon = "Interface\\Icons\\INV_Helmet_03",
         description = N"Item level and GearScore in item tooltips and the character window." },
+      { key = "macros", label = N"Macros (Enh.)", icon = "Interface\\Icons\\INV_Misc_Note_01",
+        description = N"Ready-made macros for every class, a burst macro builder and macro transfer." },
       { key = "meter", label = N"DamageMeter (Enh.)", icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
         description = N"A small damage and healing meter." },
       { key = "survival", label = N"Will to Survive (Enh.)", icon = "Interface\\Icons\\INV_Potion_54",

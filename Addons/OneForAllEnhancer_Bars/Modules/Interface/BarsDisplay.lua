@@ -81,10 +81,11 @@ for _, event in ipairs({ "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID", "ACTIONBAR_
   C.events:RegisterEvent(event)
 end
 local function paintKeys() C.Paint(nil, nil, true) end
+local function paintGrid() C.Paint(nil, true) end
 function C.DisplayEvent(event, slot)
   if event == "ACTIONBAR_SHOWGRID" or event == "ACTIONBAR_HIDEGRID" then
     dragging = event == "ACTIONBAR_SHOWGRID"
-    C.Paint(nil, true)
+    C.NextFrame(paintGrid) -- moving several spells or items raises both events many times in one frame
   elseif event == "ACTIONBAR_SLOT_CHANGED" then
     if not (issecretvalue and issecretvalue(slot)) and slot and slot > 0 then
       if slots[slot] then

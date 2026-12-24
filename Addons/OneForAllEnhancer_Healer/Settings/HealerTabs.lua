@@ -175,6 +175,7 @@ Tabs[2] = { label = N"Bars", hint = N"Size, spacing, colours and dimming of the 
     { key = "custom", label = N"Custom colour" } }, N"What decides the colour of the health.",
     N"Class, red when low: class colour above 89% health, paler down to 64%, then from yellow to red.")
   h.colour("healerCustomColour", N"Custom colour", N"Used when the bar colour is set to custom colour.")
+  h.option("healerRedDead", N"Red text for dead players", N"Show the name and RIP in red for dead players and ghosts.")
   h.option("healerDarkBack", N"Dark when offline or dead", N"Fills the bar of an offline or dead player dark, as HealBot does.")
   page:heading(N"Border")
   h.option("healerBorder", N"Border around each bar", N"A line in the border colour around every bar.")

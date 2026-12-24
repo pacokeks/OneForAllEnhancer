@@ -45,11 +45,37 @@ function Settings.pages.enhancer(page)
     "Instead of rounded hours such as \"2 h\" you see the exact minutes. Shorter buffs keep the game's own display.")
   page:option("actionButtonTint", "Colour action buttons by range and mana", "Tints action bar icons red while your target is out of range and blue while you lack the mana.")
   page:option("quickCinematicSkip", "Skip cinematics with one key", "Space, Escape or Enter ends cinematics and movies at once, without asking first.")
+  page:option("autoCinematicSkip", "Skip automatically when possible", "Some scenes still require a key press.", 16)
+  page:option("showFPS", "Show Blizzard FPS on login", "Shows the Ctrl+R counter at login and after /reload.")
+  page:option("hideTutorials", "Hide tutorial popups", "Disables tutorial hints until switched off.")
+  page:option("muteLuaErrors", "Hide Lua error dialogs", "Errors still occur. Turn off when debugging.")
+  page:option("hideScreenshot", "Hide screenshot success messages", "Failed screenshots still show a warning.")
+  page:option("screenshotLevel", "Screenshot on level up", "Takes a screenshot one second after you gain a level.")
+  page:option("screenshotBoss", "Screenshot on boss kill", "Takes a screenshot one second after a dungeon or raid boss dies.")
+  page:checkbox("Hide selected error messages", "Hides only the kinds of red messages you tick below, with their sound.", nil,
+    function() return Q.Get("errorFilter") end,
+    function(value) Q.Set("errorFilter", value); page.refreshLayout() end,
+    "All other red messages stay visible. OneForAll's own \"Hide error messages\" hides nearly all of them and comes first.")
+  local finishErrors = page:collapsible(function() return Q.Get("errorFilter") end)
+  page:option("errorHidePower", "Not enough mana, rage or energy", "Hides messages about missing resources.")
+  page:option("errorHideCooldown", "Not ready yet", "Hides messages about abilities and items on cooldown.")
+  page:option("errorHideRange", "Out of range", "Hides messages about targets that are too far away.")
+  page:option("errorHideTarget", "No target or invalid target", "Hides messages about a missing or wrong attack target.")
+  finishErrors()
+  page:option("muteErrorSpeech", "Mute error speech", "Your character no longer says things like \"I can't do that yet\".")
+  page:option("guildPrivacy", "Cover guild and community chat until clicked", "Only covers the Communities window, not regular chat tabs.")
+  page:option("guardEnemies", "Prevent right-click targeting of living enemies", "Right-click turns the camera instead. Changes wait until combat ends.")
+  page:option("guardAllies", "Prevent right-click targeting of group members in combat", "Right-click turns the camera instead. Changes wait until combat ends.")
   if withOneForAll then
     page:option("russianContentNames", "Russian game content names", "Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload.")
   end
 
   page:heading("Bags & Loot")
+  page:option("openContainers", "Automatically open loot containers in your bags", "Includes containers already in your bags. Close vendors and mail first.")
+  page:option("unwrapCollections", "Unwrap new mounts, pets and toys", "Clears gift wrapping in the collection journal.")
+  page:option("confirmRoll", "Confirm binding after choosing Need or Greed", "Skips the final binding prompt outside combat. You still choose your roll.")
+  page:option("confirmLootBind", "Confirm binding when looting alone", "Skips the binding question while you are not in a group.")
+  page:option("greedGreens", "Roll Greed on green items", "Rolls at once. Never on items that bind when picked up.")
   page:option("dungeonGroupLoot", "Group Loot in dungeons", "Switch to Group Loot when you enter a dungeon as party leader or become leader inside.")
   page:option("hearthstoneCooldown", "Hearthstone cooldown", "Show the remaining cooldown on the Hearthstone icon in Blizzard bags and Bagnon.")
   page:option("easyItemDestroy", "Easy item destroy", "Skip typing the confirmation text when destroying items. You still confirm with a click.", nil,
@@ -65,6 +91,25 @@ function Settings.pages.enhancer(page)
   end
 
   page:heading("NPCs & Vendors")
+  page:option("autoRepair", "Repair automatically at merchants", "Hold Shift to skip repairs. Shares OneForAll’s repair setting.")
+  page:option("guildRepair", "Use guild funds first and show the cost split", "Your own money covers any remaining cost.", 16)
+  page:option("skipNPCDialogs", "Skip service NPC dialogs", "Use Shift to pause. Existing service choices still apply.")
+  page:option("skipAnyGossip", "Also select any single free option without quests", "May start an event immediately. Hold Shift to choose manually.", 16)
+  if withOneForAll then
+    page:option("questSkipGrey", "Do not accept grey quests automatically", "Grey quests give little or no experience.", nil,
+      "Only matters while OneForAll's \"Accept quests automatically\" is on. Turn this off to accept grey quests too.")
+    page:option("questSkipGreen", "Do not accept green quests automatically", "Green quests are three or more levels below you.", nil,
+      "Only matters while OneForAll's \"Accept quests automatically\" is on. You can still accept these quests by hand.")
+  end
+  page:option("dialogKeys", "Space confirms NPC and quest dialogs outside combat", "Accept, continue or complete quests. Completed quests have priority.")
+  page:option("numberKeys", "Use 1–9 and 0 for choices and rewards", "Choose in list order, including with the numeric keypad.", 16)
+  page:option("confirmKeys", "Allow Space to confirm selected popups", "Choose below which prompts Space may accept.", 16)
+  page:option("confirmAbandon", "Abandon a quest", "Space accepts this action immediately. It may be irreversible.", 32)
+  page:option("confirmBinding", "Bind an item on pickup, use or equip", "Space accepts this action immediately. It may be irreversible.", 32)
+  page:option("confirmTrade", "End the item trade timer", "Space accepts this action immediately. It may be irreversible.", 32)
+  page:option("confirmEnchant", "Replace an enchantment", "Space accepts this action immediately. It may be irreversible.", 32)
+  page:option("deathKeys", "Use Space for corpse recovery and resurrection", "Includes spirit healers. Never releases your spirit.", 16)
+  page:option("craftKeys", "Use Space to craft or enchant", "Presses the current profession’s Create button once.", 16)
   page:option("merchantKnownRecipes", "Highlight learned recipes", "Marks recipes you already know in green at merchants.", nil,
     tips.merchantKnownRecipes)
   page:option("merchantBlockedRecipes", "Mark recipes you can't learn yet", "Shows a red X and the required skill or level at vendors, in bags and in the bank.")
@@ -123,6 +168,9 @@ function Settings.pages.enhancer(page)
     tips.questObjectGlow)
 
   page:heading("Group & Chat")
+  page:option("hidePartySidebar", "Hide party sidebar", "Hide the panel and arrow in parties. Changes wait until combat ends.", nil,
+    "Changes made in combat take effect when combat ends.")
+  page:option("hideRaidSidebar", "Also hide the sidebar in raids", "Requires Hide party sidebar. Also hides raid controls.", 16)
   page:option("shareGroupLanguage", "Share game language", "Share your WoW client language with your current party or raid, including matched groups.", nil,
     "Only other Enhancer users see it. Handy for knowing which language to write in.")
   page:option("showGroupLanguage", "Show game language in tooltips", "Show the WoW client language shared by group members in their tooltips.", nil,
@@ -183,7 +231,7 @@ function Settings.pages.enhancer(page)
   page:option("defaultDungeonRoleReload", "Apply role on UI reload",
     "Leave this off to keep your manual choice after /reload.")
   finishRoles()
-  page:option("groupSearchFilter", "Group finder filters", "Adds a menu to filter solo players by role and class in the group browser.", nil,
+  page:option("groupSearchFilter", "Group finder filters", "Adds a menu to filter solo players by role and class or sort them by level or class in the group browser.", nil,
     tips.groupSearchFilter)
   if withOneForAll then
     page:option("dungeonTimes", "Dungeon times", "Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.", nil,
@@ -202,6 +250,8 @@ function Settings.pages.enhancer(page)
   page:option("mapFishingLevels", "Fishing skill on the world map", "Shows the minimum fishing skill when hovering over a zone and at the top right of its map.")
   page:option("mapWowheadLinks", "Wowhead quest links", "Shows a copyable Wowhead link for the selected quest at the top of the world map.", nil,
     "Click the link, press Ctrl+C and paste it into your browser.")
+  page:option("questZoneTracking", "Track all quests of a zone", "Adds a checkbox to every zone in the quest log.", nil,
+    "Tick it to track every quest of that zone, up to the game's limit. Untick it to stop tracking them.")
   page:option("minimapArrowOnTop", "Player arrow on top", "Shows your minimap arrow above quest icons.")
   page:option("minimapGroupOnTop", "Group members on top", "Shows party and raid members above quest icons on the minimap.")
   local getTrackingOptions = enhancer.GetTrackingOptions
@@ -259,7 +309,24 @@ function Settings.pages.enhancer(page)
     page:option("announceFlights", "Announce flights in party chat", "Posts your destination, flight time and arrival time in party chat when you take a flight.")
     page:option("flightMasterTimes", "Flight times at the flight master", "Shows how long the flight takes in the tooltip of each destination on the flight master's map, also on the large flight map.")
 
-    page:heading("Minimap Buttons")
+    page:heading("Minimap elements")
+  for _, entry in ipairs({
+    { "hideMinimapClock", N"Hide clock", N"Hides the clock at the minimap." },
+    { "hideMinimapCalendar", N"Hide calendar", N"Hides the calendar button at the minimap." },
+    { "hideMinimapTracking", N"Hide tracking button", N"Hides the tracking button at the minimap." },
+    { "hideMinimapZone", N"Hide zone name", N"Hides the zone name above the minimap." },
+  }) do
+    local key, mode = entry[1], nil
+    local function showMode() mode:SetShown(Q.Get(key) and true or false) end
+    local holder = page:checkbox(entry[2], entry[3], nil, function() return Q.Get(key) end,
+      function(value) Q.Set(key, value); showMode() end,
+      N"Choose on the right whether it stays hidden or appears while the mouse is over the minimap. Hidden elements cannot be clicked.")
+    mode = page:picker(holder, 160, { { key = "always", label = N"Always hidden" }, { key = "hover", label = N"Show on mouseover" } },
+      key .. "Mode")
+    page:addRefresher(showMode)
+  end
+
+  page:heading("Minimap Buttons")
     page:option("enhancedMinimapCollector", "Enhanced minimap collector", "Use the Enhancer's collector with button sizing, exclusions, and drag ordering. Requires a UI reload.", nil,
     "Drag icons in the collector to reorder them. Buttons you exclude below stay on the minimap.")
     if enhancer.CollectorButtonSize then
@@ -352,12 +419,26 @@ function Settings.pages.enhancer(page)
     tips.keepOrTossTooltip)
   page:option("keepOrTossQuestItemsOnly", "Only quest items", "Only shows it on quest items, not on trade goods or other items a quest asks for.", 16)
   page:option("keepOrTossActiveOnly", "Only active quests", "Only lists quests in your quest log, and shows nothing when none of them need the item.", 16)
+  page:option("tooltipIDs", "Item and spell IDs", "Shows the ID in item, spell and buff tooltips. Useful for macros and bug reports.")
 
   Settings.TooltipOptions(page)
 
   page:heading("Combat & Healing")
   page:option("fishingPoleWarning", "Fishing pole warning", "Warns on screen and in chat if you enter combat with a fishing pole equipped.")
   page:option("autoAcceptResurrect", "Accept resurrection automatically", "Accepts resurrections at once, unless the caster is in combat.")
+  page:option("acceptCombatRes", "Also accept resurrection in combat", "You may die again if the fight is still going.", 16)
+  page:option("releaseInBattleground", "Release spirit in battlegrounds", "Releases at once after you die. Never if you can resurrect yourself.")
+  page:option("levelNotice", "Show level gains and new trainer spells", "Lists attribute gains and spells available at your new level.")
+  page:option("restIndicator", "Show when resting", "Shown in inns and other resting areas.")
+  page:option("targetRange", "Show estimated target distance", "Shows a range when the exact distance is unavailable.")
+  page:option("combatAlert", "Announce entering and leaving combat", "Local screen messages only. Nothing is sent to chat.")
+  page:option("potionAlert", "Notify when a used potion is ready again", "Requires another potion of the same kind in your bags.")
+  page:option("talentAlert", "Remind me about unspent talent points", "Visible outside combat while points are available.")
+  page:option("legacyAlert", "Remind me about unspent Legacy points", "Visible outside combat while points are available.")
+  page:option("deathAlert", "Show group deaths on screen", "Local screen messages only. Nothing is sent to chat.")
+  page:option("deathRole", "Include the role icon", "Shown when a group role has been assigned.", 16)
+  page:option("deathSound", "Play a warning sound on death", "Uses the raid warning sound.", 16)
+  page:option("instanceLogging", "Record combat logs in dungeons and raids", "Writes local log files. Stops on leaving if started here.")
   page:option("healBotLowRank", "Check HealBot and Healer spell ranks", "Offers the highest known rank for HealBot and Healer click bindings.", nil,
     "After you learn a new rank, you are asked whether to raise your HealBot and Healer bindings to it. Nothing changes without your confirmation.")
   page:option("learnedSpellBar", "Offer new spells for the action bar", "Asks to add newly learned abilities to the action bar.", nil,
@@ -370,6 +451,7 @@ function Settings.pages.enhancer(page)
   page:option("hearthstoneCastTime", "Show Hearthstone cast time", "Shows the time left on the player cast bar while using your Hearthstone.")
   page:option("spellCastTime", "Show spell cast time", "Shows the time left for spells and channels on the player cast bar. Crafting and Hearthstone have separate switches.")
 
+  if Settings.ItemMacros then Settings.ItemMacros(page) end
   if enhancer.WeaponSwapEditor then
     page:heading("Weapon Swap")
     page:option("weaponSwap", "Weapon swap macros", "Keeps every macro with a line #set1 to #set5 equipping that set's weapons. Swaps work in combat; the macro text updates after combat.", nil,

@@ -177,7 +177,7 @@ end)
 for _, key in ipairs({ "healerBarColour", "healerCustomColour", "healerOORAlpha", "healerDimHealthy",
   "healerDimAlpha", "healerAlertOOC", "healerAlertIC", "healerNameChars", "healerNameColour", "healerHealthColour",
   "healerHealthText", "healerNumbers", "healerPower", "healerPowerHeight", "healerPowerManaOnly",
-  "healerPowerHealersOnly", "healerIncomingHeals", "healerAbsorbs", "healerAggro", "healerAggroColour", "healerDarkBack",
+  "healerPowerHealersOnly", "healerIncomingHeals", "healerAbsorbs", "healerAggro", "healerAggroColour", "healerDarkBack", "healerRedDead",
   "healerBuffWatch" }) do
   Q.On(key, function() if H.frame then H.PaintAll() end end)
 end

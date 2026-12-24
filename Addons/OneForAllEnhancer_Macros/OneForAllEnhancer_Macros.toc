@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: OneForAll Enhancer - Macros
+## Title-deDE: OneForAll Enhancer - Makros
+## Title-ruRU: OneForAll Enhancer - Макросы
+## Author: Merdos
+## Notes: Macro collection for every class, a burst macro builder and macro transfer between characters.
+## Group: OneForAllEnhancer
+## Dependencies: OneForAllEnhancer
+## DefaultState: enabled
+## Version: 1.3.4
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
+
+Init.lua
+Data\MacroPatterns.lua
+Data\MacroSpells.lua
+Modules\Interface\MacroLibrary.lua
+Modules\Interface\MacroBurst.lua
+Modules\Interface\MacroTransfer.lua
+Modules\Interface\MacroLibraryView.lua
+Modules\Interface\MacroLibraryTabs.lua
+Settings\MacrosPage.lua

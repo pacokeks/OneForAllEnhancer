@@ -1,4 +1,4 @@
--- Group finder filters: hides solo players of excluded roles and classes from the group browser.
+-- Group finder filters: hides solo players of excluded roles and classes from the group browser and sorts the others.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
 if not (FLT and FLT.L and FLT.QoL and FLT.QoL.Get and FLT.QoL.On and CreateFrame and hooksecurefunc
@@ -13,6 +13,15 @@ local roles = {
   { "dps", N"DD" },
 }
 local classes = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+local classOrder = {}
+for i, class in ipairs(classes) do classOrder[class] = i end
+local sortOrders = {
+  { "default", N"Default order" },
+  { "levelDown", N"Level, highest first" },
+  { "levelUp", N"Level, lowest first" },
+  { "class", N"Class" },
+}
+local sortBy = "default"
 local excludedRoles, excludedClasses = {}, {}
 local hiddenByID = {}
 local browser, button, events
@@ -29,10 +38,15 @@ local function hasExclusions()
   return next(excludedRoles) ~= nil or next(excludedClasses) ~= nil
 end
 
-local function isExcluded(id)
+-- another player's listing without a group
+local function isSolo(id)
   local info = C_LFGList.GetSearchResultInfo(id)
-  if not readableTable(info) or not readable(info.hasSelf, "boolean") or info.hasSelf
-      or not readable(info.numMembers, "number") or info.numMembers ~= 1 then return false end
+  return readableTable(info) and readable(info.hasSelf, "boolean") and not info.hasSelf
+    and readable(info.numMembers, "number") and info.numMembers == 1
+end
+
+local function isExcluded(id)
+  if not isSolo(id) then return false end
   local player = C_LFGList.GetSearchResultPlayerInfo(id, 1)
   if not readableTable(player) then return false end
   local class = player.classFilename
@@ -72,9 +86,48 @@ local function prune(parent)
   return changed
 end
 
+-- lower ranks come first, unreadable players last
+local function rank(id)
+  local player = C_LFGList.GetSearchResultPlayerInfo(id, 1)
+  if not readableTable(player) then return math.huge end
+  local level = readable(player.level, "number") and player.level
+  if sortBy == "class" then
+    local class = readable(player.classFilename, "string") and classOrder[player.classFilename]
+    return class and class * 1000 - (level or 0) or math.huge
+  end
+  return level and (sortBy == "levelDown" and -level or level) or math.huge
+end
+
+-- Sorts the drawn rows, not Blizzard's result table: that one feeds its protected search, which taint would block.
+local function sortRows(parent)
+  local nodes, places, rows = parent:GetNodes(), {}, {}
+  local changed = false
+  for i, node in ipairs(nodes) do
+    local data = node:GetData()
+    if readable(data.resultID, "number") then
+      if isSolo(data.resultID) then
+        places[#places + 1] = i
+        rows[#rows + 1] = { node = node, rank = rank(data.resultID), place = i }
+      end
+    elseif data.dividerType and sortRows(node) then
+      changed = true
+    end
+  end
+  table.sort(rows, function(a, b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    return a.place < b.place
+  end)
+  for i, row in ipairs(rows) do
+    if row.place ~= places[i] then changed = true end
+    nodes[places[i]] = row.node
+  end
+  return changed
+end
+
 local function afterResults(frame)
   hiddenByID = {}
-  if not (Q.Get(key) and hasExclusions()) or frame.searching or frame.searchFailed then return end
+  local filtering, sorting = hasExclusions(), sortBy ~= "default"
+  if not (Q.Get(key) and (filtering or sorting)) or frame.searching or frame.searchFailed then return end
   if InCombatLockdown() then
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
     return
@@ -82,7 +135,9 @@ local function afterResults(frame)
   local provider = frame.ScrollBox:GetDataProvider()
   if not (provider and provider.GetRootNode and provider.Invalidate) then return end
   local root = provider:GetRootNode()
-  if not prune(root) then return end
+  local pruned = filtering and prune(root)
+  local sorted = sorting and sortRows(root)
+  if not (pruned or sorted) then return end
   provider:Invalidate()
   if #root:GetNodes() == 0 then
     frame.NoResultsFound:SetText(L["No results match your filters."])
@@ -133,6 +188,14 @@ local function createButton()
       for class in pairs(excludedClasses) do excludedClasses[class] = nil end
       refresh()
     end)
+    menu:CreateDivider()
+    menu:CreateTitle(L["Sort order"])
+    for _, entry in ipairs(sortOrders) do
+      menu:CreateRadio(L[entry[2]], function(order) return sortBy == order end, function(order)
+        sortBy = order
+        refresh()
+      end, entry[1])
+    end
   end)
 end
 

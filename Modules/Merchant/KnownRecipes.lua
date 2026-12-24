@@ -116,6 +116,9 @@ local function markRecipes()
 end
 
 local watched, queued, bagPending = {}, false, {}
+-- [link or ID] = unmet requirement or false. Reading a tooltip also runs every other addon's tooltip hooks, and moving
+-- items rescans on many frames in a row.
+local checked = {}
 local function inspectItem(button, item)
   if not item then return end
   local id, _, _, _, _, class = itemInfo(item)
@@ -124,7 +127,12 @@ local function inspectItem(button, item)
     bagPending[id] = true
     if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
   elseif class == recipeClass then
-    local _, required = inspect(type(item) == "string" and item or "item:" .. item, true)
+    local required = checked[item]
+    if required == nil then
+      local _
+      _, required = inspect(type(item) == "string" and item or "item:" .. item, true)
+      if tooltip:NumLines() > 1 then checked[item] = required or false end
+    end
     if required then view.Show(view.bags, button, required) end
   end
 end
@@ -187,6 +195,7 @@ local function applyBags()
 end
 
 local function refresh()
+  checked = {}
   applyBags()
   if not (MerchantFrame:IsShown() and MerchantFrame.selectedTab == 1) then return end
   if InCombatLockdown and InCombatLockdown() then
@@ -212,10 +221,15 @@ events:RegisterEvent("PLAYER_LEVEL_UP")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 pcall(events.RegisterEvent, events, "ITEM_DATA_LOAD_RESULT")
 events:RegisterEvent("SPELLS_CHANGED")
+events:RegisterEvent("UPDATE_FACTION") -- some recipes need a reputation
 events:SetScript("OnEvent", function(_, event, id, success)
   if event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED"
       or event == "PLAYER_ENTERING_WORLD" then
     if Q.Get(blockedKey) then applyBags() end
+    return
+  end
+  if event == "UPDATE_FACTION" then
+    checked = {}
     return
   end
   if event == "PLAYER_REGEN_ENABLED" then

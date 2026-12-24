@@ -36,7 +36,7 @@ local PAGES = {
     { "learnedSpellBar", N"Offer new spells for the action bar", N"Asks to add newly learned abilities to the action bar." },
     { "corpseGlow", N"Sparkles on lootable corpses", N"Highlights your nearby lootable interaction target. Enables the interact key." },
     { "questObjectGlow", N"Sparkles on quest objects", N"Highlights one nearby quest object at a time. Enables the interact key and object icons." },
-    { "groupSearchFilter", N"Group finder filters", N"Adds a menu to filter solo players by role and class in the group browser." },
+    { "groupSearchFilter", N"Group finder filters", N"Adds a menu to filter solo players by role and class or sort them by level or class in the group browser." },
   } },
   { N"Windows & Trackers", {
     { "meterEnabled", N"DamageMeter", N"Tracks damage, healing and threat.", module = "Meter" },

@@ -79,12 +79,13 @@ end
 -- The health text of a unit. kind: "current", "missing", "percent" or "none".
 function H.HealthText(unit, kind, numbers, api)
   api = api or _G
-  if kind == "none" then return "" end
   local secret = FLT.IsSecret or function() return false end -- a secret flag may not even be compared
   local online, dead = api.UnitIsConnected and api.UnitIsConnected(unit), api.UnitIsDeadOrGhost and api.UnitIsDeadOrGhost(unit)
-  if not secret(online) and online == false then return H.OFFLINE_TAG end
-  if not secret(dead) and dead == true then return H.DEAD_TAG end
-  if kind == "current" then return H.Number(api.UnitHealth(unit), numbers, api) end
+  if not secret(online) and online == false then return kind == "none" and "" or H.OFFLINE_TAG end
+  -- Return death separately so the view never compares potentially secret health text.
+  if not secret(dead) and dead == true then return kind == "none" and "" or H.DEAD_TAG, true end
+  if kind == "none" then return "" end
+  if kind == "current" then return (H.Number(api.UnitHealth(unit), numbers, api)) end
   if kind == "missing" and api.UnitHealthMissing then
     return "-" .. H.Number(api.UnitHealthMissing(unit, false), numbers, api)
   end

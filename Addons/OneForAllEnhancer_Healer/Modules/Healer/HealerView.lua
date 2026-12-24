@@ -416,6 +416,7 @@ function H.PaintAlpha(button)
 end
 
 local WHITE_TEXT = { 1, 1, 1 }
+local DEAD_TEXT = { 1, 0.2, 0.2 }
 -- Health, power, texts and colours of one button; safe in combat.
 function H.Paint(button)
   local unit = button.unit
@@ -431,14 +432,16 @@ function H.Paint(button)
   button.health:SetMinMaxValues(0, UnitHealthMax(unit))
   local online = plain(UnitIsConnected(unit)) ~= false -- unknown (secret) counts as online
   button.health:SetValue(online and UnitHealth(unit) or 0)
-  button.back:SetShown(Q.Get("healerDarkBack") and (not online or plain(UnitIsDeadOrGhost(unit)) == true) or false)
+  local healthText, dead = H.HealthText(unit, Q.Get("healerHealthText"), Q.Get("healerNumbers"))
+  button.back:SetShown(Q.Get("healerDarkBack") and (not online or dead) or false)
+  local deadColour = dead and Q.Get("healerRedDead") and DEAD_TEXT
   paintPower(button, unit)
   paintPrediction(button, unit)
   button.name:SetText(H.ShortName(UnitName(unit), Q.Get("healerNameChars")))
-  local nameColour = Q.Get("healerNameColour") == "class" and classColour or WHITE_TEXT
+  local nameColour = deadColour or Q.Get("healerNameColour") == "class" and classColour or WHITE_TEXT
   button.name:SetTextColor(nameColour[1], nameColour[2], nameColour[3], 0.95)
-  button.value:SetText(H.HealthText(unit, Q.Get("healerHealthText"), Q.Get("healerNumbers")))
-  local valueColour = Q.Get("healerHealthColour") == "class" and classColour or WHITE_TEXT
+  button.value:SetText(healthText)
+  local valueColour = deadColour or Q.Get("healerHealthColour") == "class" and classColour or WHITE_TEXT
   button.value:SetTextColor(valueColour[1], valueColour[2], valueColour[3], 0.95)
   -- aggro dots (threat may be secret in combat; then the dots stay as they are)
   local threat = Q.Get("healerAggro") and plain(UnitThreatSituation(unit))

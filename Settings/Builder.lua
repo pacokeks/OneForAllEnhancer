@@ -272,6 +272,7 @@ function Builder:picker(holder, width, options, key, menuWidth, pick)
     UI.OpenDropDown(self, choices, Q.Get(key), pick and function(value) pick(value, choose) end or choose, menuWidth)
   end)
   self:addRefresher(show)
+  return button
 end
 
 function Builder:addRefresher(refresh)
