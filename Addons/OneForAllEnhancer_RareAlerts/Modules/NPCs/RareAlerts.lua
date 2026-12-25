@@ -3,13 +3,13 @@ local FLT = enhancer.OneForAll
 local view = enhancer.RareAlertView
 if not (FLT and view) then return end
 
--- Detection: every source reports, a five-minute lock per entity, silent in instances.
+-- Detection: every source reports, a five-minute lock per entity.
 -- Kinds: "npc" (rare creatures), "container" (treasure chests), "event"; each has its own alert switch.
 local Q, L = FLT.QoL, FLT.L
 local isSecret = FLT.IsSecret
 local rareIDs = enhancer.RareNpcIDs
 local key, lootKey, historyKey = "nearbyRareAlerts", "nearbyRareLootFound", "nearbyRareHistory"
-local LOCK_SECONDS, WORLD_MAP_DELAY = 300, 10
+local LOCK_SECONDS, WORLD_MAP_DELAY = 300, 1
 local IGNORED = { [471] = true } -- never alerts
 local alertKeys = { npc = "rareAlertNpcs", container = "rareAlertContainers", event = "rareAlertEvents" }
 local lockPrefix = { npc = "", container = "o", event = "e" }
@@ -37,7 +37,7 @@ local function creatureID(guid)
 end
 local function objectID(guid)
   local kind, id = guidID(guid)
-  if kind == "GameObject" then return id end
+  if kind == "GameObject" or kind == "Object" then return id end
 end
 
 -- A chest counts as done once one of its hidden quests is completed; NPCs have no quests here.
@@ -119,14 +119,25 @@ local function recordLoot()
   if opened then remember("container", opened, "done") end
 end
 
+local function chestKey(id, guid)
+  local spawn = spawns.container and spawns.container[id]
+  return spawn and spawn.repeatable and guid or lockPrefix.container .. id
+end
+
 local function alert(kind, alertKey, id, name, fromTarget)
   if not Q.Get(alertKeys[kind]) or (kind == "npc" and IGNORED[id]) then return end
-  if type(name) ~= "string" or isSecret(name) or name == "" or name == UNKNOWNOBJECT then return end
+  if isSecret(name) then return end
   local last = seen[alertKey]
   if last and GetTime() - last < LOCK_SECONDS then return end
-  if IsInInstance() or (InCinematic and InCinematic()) then return end
+  local inside, instanceType = IsInInstance()
+  if inside and not (instanceType == "party" and kind == "npc" and Q.Get("rareDungeonNpcs")) then return end
+  if InCinematic and InCinematic() then return end
   if kind == "npc" and id and not fromTarget and creatureID(UnitGUID("target")) == id then return end
   if isDone(kind, id) then return end
+  if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT then
+    if kind ~= "npc" or not rareIDs[id] then return end
+    name = enhancer.RareNpcName(id, rareIDs[id])
+  end
   seen[alertKey] = GetTime()
   if id then remember(kind, id, "seen") end
   view.Show(kind, id, name, lootFor(kind, id))
@@ -137,27 +148,34 @@ local function validName(name)
 end
 
 -- A known chest under the mouse, targeted or with a nameplate alerts even without a map marker.
-local function checkObject(chest, unit)
+local function checkObject(chest, unit, guid)
   local known = spawns.container and spawns.container[chest]
   if not (known or enhancer.RareHistory("container", chest)) then return end
   local name = validName(UnitName(unit)) or (known and known.name) or L["Treasure"]
-  alert("container", lockPrefix.container .. chest, chest, name)
+  alert("container", chestKey(chest, guid), chest, name)
 end
 
 local function checkUnit(unit, fromTarget)
   if type(unit) ~= "string" or isSecret(unit) then return end
   local guid = UnitGUID(unit)
   local chest = objectID(guid)
-  if chest then return checkObject(chest, unit) end
+  if chest then return checkObject(chest, unit, guid) end
   local id = creatureID(guid)
-  if not id then return end
+  if not id then
+    -- In dungeons a public name and classification can still be available without a readable GUID.
+    if not isSecret(guid) or not Q.Get("rareDungeonNpcs") then return end
+    local inside, instanceType = IsInInstance()
+    if not inside or instanceType ~= "party" then return end
+  end
   local dead = UnitIsDeadOrGhost(unit)
   if isSecret(dead) or dead then return end
   if not rareIDs[id] then
     local classification = UnitClassification(unit)
     if isSecret(classification) or (classification ~= "rare" and classification ~= "rareelite") then return end
   end
-  alert("npc", id, id, UnitName(unit), fromTarget)
+  local name = UnitName(unit)
+  if not id and not validName(name) then return end
+  alert("npc", id or ("dungeon:" .. name), id, name, fromTarget)
 end
 
 local vignetteAPI = C_VignetteInfo
@@ -169,7 +187,7 @@ local function checkVignette(guid, fromMinimap)
   local id, objectGUID, name = nil, info.objectGUID, info.name
   -- A known chest is a chest whatever its marker icon, and keeps its listed name.
   local guidKind, entity = guidID(objectGUID)
-  local chest = guidKind == "GameObject" and entity
+  local chest = (guidKind == "GameObject" or guidKind == "Object") and entity
   local known = chest and spawns.container and spawns.container[chest]
   local kind = known and "container" or vignetteKinds[info.atlasName]
   if not kind or not (fromMinimap or info.onMinimap or (info.onWorldMap and Q.Get("rareScanWorldMap"))) then return end
@@ -181,12 +199,31 @@ local function checkVignette(guid, fromMinimap)
     if not id then return end
   end
   if kind == "container" then name = validName(name) or (known and known.name) or L["Treasure"] end
-  alert(kind, kind == "npc" and (id or guid) or lockPrefix[kind] .. (id or guid), id, name)
+  local alertKey = kind == "npc" and (id or guid) or lockPrefix[kind] .. (id or guid)
+  if known then alertKey = chestKey(id, objectGUID) end
+  alert(kind, alertKey, id, name)
 end
 
 local function scanVignettes()
   if not (vignetteAPI and vignetteAPI.GetVignettes and vignetteAPI.GetVignetteInfo) then return end
   for _, guid in ipairs(vignetteAPI.GetVignettes() or {}) do checkVignette(guid) end
+end
+
+-- One trailing scan catches markers that arrive during the cooldown.
+local pendingScan
+local function worldMapChanged()
+  if pendingScan or not Q.Get("rareScanWorldMap") then return end
+  local now = GetTime()
+  if now >= nextWorldMapScan then
+    nextWorldMapScan = now + WORLD_MAP_DELAY
+    scanVignettes()
+  elseif C_Timer and C_Timer.After then
+    pendingScan = true
+    C_Timer.After(nextWorldMapScan - now, function()
+      pendingScan = nil
+      if Q.Get(key) then worldMapChanged() end
+    end)
+  end
 end
 
 local function scanVisible()
@@ -214,12 +251,15 @@ end
 
 -- Soft interact: the game picks an interaction target in front of you (chests without a nameplate too).
 -- These settings widen it; the player's own values come back when the scan stops or on logout.
-local softEvents = { "PLAYER_SOFT_INTERACT_CHANGED", "PLAYER_LOGOUT" }
+local softEvents = { "PLAYER_SOFT_INTERACT_CHANGED", "PLAYER_LOGOUT", "CVAR_UPDATE" }
 local softCVars = { SoftTargetInteract = "3", SoftTargetInteractArc = "2", SoftTargetInteractRange = "30" }
 local cvars, ownValues = C_CVar or {}, {}
 local function softInteract(on)
-  -- shortcut: a change in combat is skipped until the next login or toggle; add PLAYER_REGEN_ENABLED if that bites.
-  if (InCombatLockdown and InCombatLockdown()) or not (cvars.GetCVar and cvars.SetCVar) then return end
+  if not (cvars.GetCVar and cvars.SetCVar) then return end
+  if InCombatLockdown and InCombatLockdown() then
+    events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return
+  end
   for name, value in pairs(softCVars) do
     local current = cvars.GetCVar(name)
     if on and current ~= value then
@@ -256,7 +296,23 @@ events:SetScript("OnEvent", function(self, event, ...)
   if event == "PLAYER_LOGIN" then
     self:UnregisterEvent(event)
     apply()
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    self:UnregisterEvent(event)
+    softInteract(Q.Get(key) and Q.Get("rareScanSoftInteract"))
+  elseif event == "CVAR_UPDATE" then
+    local changed, value = ...
+    if not isSecret(changed, value) and type(changed) == "string" and changed:lower() == "softtargetinteractrange"
+        and tonumber(value) == 15 and Q.Get("nodeGlow") and cvars.GetCVar and cvars.SetCVar
+        and tonumber(cvars.GetCVar("SoftTargetInteractRange")) == 15 then
+      ownValues.SoftTargetInteractRange = "15"
+      if InCombatLockdown and InCombatLockdown() then
+        self:RegisterEvent("PLAYER_REGEN_ENABLED")
+      else
+        cvars.SetCVar("SoftTargetInteractRange", "30")
+      end
+    end
   elseif event == "PLAYER_LOGOUT" then
+    self:UnregisterEvent("CVAR_UPDATE")
     softInteract(false)
   elseif not Q.Get(key) then
     return
@@ -271,10 +327,7 @@ events:SetScript("OnEvent", function(self, event, ...)
   elseif event == "VIGNETTE_MINIMAP_UPDATED" then
     checkVignette((...), true)
   elseif event == "VIGNETTES_UPDATED" then
-    if Q.Get("rareScanWorldMap") and GetTime() >= nextWorldMapScan then
-      nextWorldMapScan = GetTime() + WORLD_MAP_DELAY
-      scanVignettes()
-    end
+    worldMapChanged()
   elseif event == "LOOT_OPENED" then
     recordLoot()
   elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
@@ -283,9 +336,11 @@ events:SetScript("OnEvent", function(self, event, ...)
     local id = creatureID(target)
     if id and rareIDs[id] then remember("npc", id, "done") end
   elseif chatEvents[event] then
-    -- shortcut: no name lookup when the GUID is missing; add a name table if alerts show without names.
-    local id = creatureID((select(12, ...)))
-    if id and rareIDs[id] then alert("npc", id, id, (select(2, ...))) end
+    local sender, name = select(12, ...), select(2, ...)
+    if isSecret(sender, name) or not Q.Get("rareAlertNpcs") then return end
+    local id = creatureID(sender)
+    if not sender or sender == "" then id = enhancer.RareChatID(name) end
+    if id and rareIDs[id] then alert("npc", id, id, name) end
   else
     scanVisible()
   end

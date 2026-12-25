@@ -8,7 +8,7 @@
 ## Dependencies: OneForAllEnhancer
 ## OptionalDeps: PallyPower
 ## DefaultState: enabled
-## Version: 1.3.4
+## Version: 1.3.5
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 

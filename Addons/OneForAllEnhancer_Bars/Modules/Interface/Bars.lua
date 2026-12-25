@@ -318,5 +318,7 @@ events:SetScript("OnEvent", function(_, event, ...)
   elseif event == "PLAYER_REGEN_ENABLED" and C.pendingElements then
     C.pendingElements = nil
     C.Elements()
+  elseif event == "PLAYER_REGEN_ENABLED" and C.active and C.CheckStance then
+    C.CheckStance()
   end
 end)

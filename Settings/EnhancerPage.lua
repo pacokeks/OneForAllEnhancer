@@ -247,6 +247,26 @@ function Settings.pages.enhancer(page)
     page:option("mapSpiritHealers", "Spirit Healers on the world map", "Shows Spirit Healer locations on supported zone maps.", nil,
     tips.mapSpiritHealers)
   end
+  page:checkbox("Felwood plants", "Shows flower and fruit locations on the Felwood world map.", nil,
+    function() return Q.Get("mapFelwood") end,
+    function(value) Q.Set("mapFelwood", value); page.refreshLayout() end)
+  local finishFelwood = page:collapsible(function() return Q.Get("mapFelwood") end)
+  if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("FelwoodSongflowerFruits") then
+    page:row("Another Felwood addon draws its own icons", "They keep their size. Type /fsf map to hide them.")
+  end
+  page:option("felwoodSong", "Songflower", "10 locations")
+  page:option("felwoodBerries", "Windblossom Berries", "10 locations")
+  page:option("felwoodRoots", "Whipper Root Tuber", "6 locations")
+  page:option("felwoodBreath", "Night Dragon's Breath", "4 locations")
+  page:option("felwoodBlack", "Black icon background", "Improves contrast on bright terrain.")
+  page:option("felwoodRound", "Round icons", "Shows circles that always keep their background.")
+  local size = page:row("Icon size", "Size of Felwood icons in pixels.")
+  page:slider(size, 2, 20, function() return Q.Get("felwoodSize") end,
+    function(value) Q.Set("felwoodSize", value) end)
+  local opacity = page:row("Opacity in percent", "Lower values dim the Felwood icons.")
+  page:slider(opacity, 10, 100, function() return Q.Get("felwoodAlpha") end,
+    function(value) Q.Set("felwoodAlpha", value) end)
+  finishFelwood()
   page:option("mapFishingLevels", "Fishing skill on the world map", "Shows the minimum fishing skill when hovering over a zone and at the top right of its map.")
   page:option("mapWowheadLinks", "Wowhead quest links", "Shows a copyable Wowhead link for the selected quest at the top of the world map.", nil,
     "Click the link, press Ctrl+C and paste it into your browser.")

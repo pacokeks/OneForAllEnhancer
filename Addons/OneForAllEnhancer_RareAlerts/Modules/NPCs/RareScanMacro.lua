@@ -12,7 +12,7 @@ local Q, L = FLT.QoL, FLT.L
 local MACRO, ICON = "Rares OFAE", "Interface\\Icons\\INV_Misc_Spyglass_02"
 local RANGE, TICK, MAX_BODY, LOGIN_DELAY = 140, 2, 255, 5
 local events = CreateFrame("Frame")
-local byMap, glows, gameNames, retries = {}, {}, {}, {}
+local byMap, glows, retries = {}, {}, {}
 local ready, ticker, written, nearby = false, nil, nil, false
 local english = GetLocale and (GetLocale() == "enUS" or GetLocale() == "enGB")
 local NAME_RETRIES = 10
@@ -56,14 +56,8 @@ local function gameName(rare)
   -- shortcut: without C_TooltipInfo the English name is used; a localized table would be needed on such a client.
   if english or not (C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return rare.name end
   for _, id in ipairs(rare.ids) do
-    if gameNames[id] then return gameNames[id] end
-    local ok, data = pcall(C_TooltipInfo.GetHyperlink, "unit:Creature-0-0-0-0-" .. id .. "-0")
-    local line = ok and data and data.lines and data.lines[1]
-    local name = line and line.leftText
-    if not (FLT.IsSecret and FLT.IsSecret(name)) and type(name) == "string" and name ~= "" then
-      gameNames[id] = name
-      return name
-    end
+    local name = enhancer.RareNpcName(id)
+    if name then return name end
   end
 end
 

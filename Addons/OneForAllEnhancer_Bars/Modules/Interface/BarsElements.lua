@@ -7,6 +7,7 @@ local names = {
   pet = "PetActionBar", stance = "StanceBar", vehicle = "MainMenuBarVehicleLeaveButton",
   extra = "ExtraActionBarFrame", queue = "QueueStatusButton",
 }
+local buttons = { stance = "StanceButton", pet = "PetActionButton" }
 local micro = { "CharacterMicroButton", "ProfessionMicroButton", "SpellbookMicroButton", "TalentMicroButton",
   "LegacyMicroButton", "QuestLogMicroButton", "GuildMicroButton", "LFDMicroButton", "CollectionsMicroButton",
   "HelpMicroButton", "StoreMicroButton", "MainMenuMicroButton" }
@@ -29,7 +30,11 @@ local function watch(frame, id)
     end)
   end
   hooksecurefunc(frame, "SetPoint", queue)
-  if id == "stance" then
+  if id == "stance" and (frame == StanceBar or frame == StanceButton1) then
+    hooksecurefunc(frame, "ClearAllPoints", queue)
+    frame:HookScript("OnShow", queue)
+  end
+  if buttons[id] and frame == rawget(_G, names[id]) then
     hooksecurefunc(frame, "SetParent", queue)
     UIParent:HookScript("OnSizeChanged", queue)
   end
@@ -42,7 +47,7 @@ local function anchor(frame, holder, id, x, point)
   point = point or "TOPLEFT"
   if frame:GetParent() ~= holder then
     -- Opt out before combat, when we can no longer repair Blizzard's layout changes.
-    if id == "stance" then
+    if buttons[id] then
       if frame.SetIgnoreFramePositionManager then
         frame:SetIgnoreFramePositionManager(true)
       else
@@ -56,6 +61,53 @@ local function anchor(frame, holder, id, x, point)
   end
   frame:ClearAllPoints()
   frame:SetPoint(point, holder, point, x or 0, 0)
+end
+
+-- The first stance button carries the whole chain. Keep its original inset across layout resets.
+local stanceRoot, stanceAnchor
+local function stancePlaced(button, holder)
+  if button:GetNumPoints() ~= 1 then return false end
+  local point, parent, relative, x, y = button:GetPoint()
+  if not stanceAnchor then return parent == holder and point == "TOPLEFT" and x == 0 and y == 0 end
+  return parent == holder and point == stanceAnchor[1] and relative == stanceAnchor[3]
+    and x == stanceAnchor[4] and y == stanceAnchor[5]
+end
+
+function C.CheckStance()
+  local holder = C.bars.stance
+  local first = rawget(_G, "StanceButton1")
+  if holder and first and (first ~= stanceRoot or not stancePlaced(first, holder)) then C.Elements("stance") end
+end
+
+local function pinStanceRoot(button, frame, holder)
+  if button ~= stanceRoot then stanceRoot, stanceAnchor = button, nil end
+  if stancePlaced(button, holder) then return end
+  if not stanceAnchor and button:GetNumPoints() == 1 then
+    local point, parent, relative, x, y = button:GetPoint()
+    if parent == frame then stanceAnchor = { point, holder, relative, x, y } end
+  end
+  button:ClearAllPoints()
+  if stanceAnchor then button:SetPoint(unpack(stanceAnchor))
+  else button:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0) end
+end
+
+-- Keep native visibility and button chains, but detach their anchors from Blizzard's combat layout.
+local function pinButtons(frame, holder, id)
+  for i = 1, 10 do
+    local button = rawget(_G, buttons[id] .. i)
+    if button then
+      watch(button, id)
+      if id == "stance" and i == 1 then
+        pinStanceRoot(button, frame, holder)
+      elseif button:GetNumPoints() == 1 then
+        local point, parent, relative, x, y = button:GetPoint()
+        if parent == frame then
+          button:ClearAllPoints()
+          button:SetPoint(point, holder, relative, x, y)
+        end
+      end
+    end
+  end
 end
 
 local function strip(frame)
@@ -73,8 +125,8 @@ end
 
 -- Expand the native clamp rectangle to the screen edges at the saved position.
 -- Blizzard can change the anchor in combat, when our SetPoint hook cannot repair it.
-function C.ClampStance(holder)
-  local frame = rawget(_G, "StanceBar")
+function C.ClampBar(holder)
+  local frame = rawget(_G, names[holder.id])
   local left, top = holder:GetLeft(), holder:GetTop()
   if not (frame and left and top and frame.SetClampRectInsets and frame.SetClampedToScreen) then return end
   local scale = holder:GetScale()
@@ -162,7 +214,10 @@ local function arrange(id)
   end
   local left = s.rightInset and (-s.rightInset / s.scale - holder:GetWidth()) or s.x / s.scale
   holder:SetPoint("TOPLEFT", UIParent, s.point, left, s.y / s.scale)
-  if id == "stance" then C.ClampStance(holder) end
+  if buttons[id] then
+    C.ClampBar(holder)
+    pinButtons(frame, holder, id)
+  end
   if s.enabled then holder:Show() else holder:Hide() end
 end
 

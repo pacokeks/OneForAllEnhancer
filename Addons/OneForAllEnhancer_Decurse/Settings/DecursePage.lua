@@ -27,6 +27,8 @@ function Settings.pages.decurse(page)
   reset:SetPoint("RIGHT", -10, 0)
   reset:SetScript("OnClick", D.ResetPosition)
   finish()
+  page:option("decurseEnemy", "Enemy dispels", "Shows enemy Magic buffs. Drag the title to move.",
+    nil, "Tracks your target and visible enemy nameplates. Indicators only. Dispel manually.")
   local function frameOptions(key, label, description, tip, size, sizeText, x, xText, y, yText)
     page:checkbox(label, description, nil,
       function() return Q.Get(key) end,

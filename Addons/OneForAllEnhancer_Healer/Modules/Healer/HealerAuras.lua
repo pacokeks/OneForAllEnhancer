@@ -170,12 +170,11 @@ function H.ListEntries(text, lookup)
 end
 
 -- Colour steps of a duration text over the remaining seconds: hidden above `show` seconds, white down to `warn`,
--- then the warning colour (green on buffs, red on debuffs). A shown number is floor(remaining - 0.5), so a step for
+-- then the warning colour (red on debuffs; buffs stay white). A shown number is floor(remaining - 0.5), so a step for
 -- n seconds starts at n + 1.5. Returns { seconds, r, g, b, a } from 0 upwards.
 function H.DurationSteps(show, warn, helpful)
-  local r, g, b = 1, 0, 0
-  if helpful then r, g = 0, 1 end
-  local steps = { { 0, r, g, b, 1 } }
+  local rest = helpful and 1 or 0
+  local steps = { { 0, 1, rest, rest, 1 } }
   if warn < show then steps[#steps + 1] = { warn + 1.5, 1, 1, 1, 1 } end
   steps[#steps + 1] = { show + 1.5, 1, 1, 1, 0 }
   return steps

@@ -13,6 +13,23 @@ local Tip = {}
 enhancer.RareMapTooltip = Tip
 local frame, owner, entered, hideAt
 local lines, icons = {}, {}
+local loot, page, pages, pageLabel
+
+local function showPage(index)
+  page = index
+  for i, icon in ipairs(icons) do
+    local item = loot[(page - 1) * MAX_ICONS + i]
+    if item then
+      icon.itemID = item[1]
+      icon.texture:SetTexture(item.texture)
+      icon:Show()
+      if GameTooltip and GameTooltip:IsOwned(icon) then GameTooltip:SetItemByID(icon.itemID) end
+    else
+      icon:Hide()
+    end
+  end
+  if pageLabel then pageLabel:SetText(L["Mouse wheel: loot %d/%d"]:format(page, pages)) end
+end
 
 local function ago(stamp) return SecondsToTime(math.max(1, time() - stamp)) end
 
@@ -22,6 +39,12 @@ local function build()
   frame:SetFrameStrata("FULLSCREEN_DIALOG") -- above the map, below the item tooltips (TOOLTIP)
   frame:SetClampedToScreen(true)
   frame:EnableMouse(true)
+  frame:EnableMouseWheel(true)
+  frame:SetScript("OnMouseWheel", function(_, delta)
+    if not pageLabel then return end
+    local nextPage = page + (delta < 0 and 1 or -1)
+    if nextPage >= 1 and nextPage <= pages then showPage(nextPage) end
+  end)
   if frame.SetBackdrop then
     if enhancer.NativeSkin then
       enhancer.NativeSkin.alertBackdrop(frame) -- the Native UI skin's tooltip box
@@ -46,6 +69,7 @@ end
 function Tip.Show(pin, entry, label)
   if not frame then build() end
   owner, entered, hideAt = pin, false, nil
+  loot, pageLabel = nil, nil
   for _, line in ipairs(lines) do line:Hide() end
   for _, icon in ipairs(icons) do icon:Hide() end
   local y, width, count = -PADDING, 0, 0
@@ -65,6 +89,13 @@ function Tip.Show(pin, entry, label)
   add(entry.name, "GameFontNormal", 1, 0.82, 0)
   add(label, "GameFontHighlightSmall", 1, 1, 1)
   if entry.id and entry.kind ~= "event" then
+    local spawn = entry.kind == "npc" and enhancer.RareSpawns and enhancer.RareSpawns.npc[entry.id]
+    if spawn and spawn.respawn then
+      add(L["Estimated respawn: %d-%d min"]:format(spawn.respawn[1] / 60, spawn.respawn[2] / 60),
+        "GameFontHighlightSmall", 1, 0.82, 0)
+    elseif spawn and spawn.triggered then
+      add(L["Requires a spawn trigger"], "GameFontHighlightSmall", 1, 0.82, 0)
+    end
     local history = enhancer.RareHistory and enhancer.RareHistory(entry.kind, entry.id)
     if history and history.seen then
       add(L["Seen %s ago"]:format(ago(history.seen)), "GameFontHighlightSmall", 1, 0.5, 0)
@@ -75,23 +106,27 @@ function Tip.Show(pin, entry, label)
       add((entry.kind == "npc" and L["Killed %s ago"] or L["Opened %s ago"]):format(ago(history.done)),
         "GameFontHighlightSmall", 1, 0.82, 0)
     end
-    local shown = 0
+    loot = {}
     for _, item in ipairs(enhancer.RareLootFor and enhancer.RareLootFor(entry.kind, entry.id) or {}) do
-      local texture = shown < MAX_ICONS and view.ItemIcon(item[1])
-      if texture then
-        shown = shown + 1
-        local icon = icons[shown] or view.ItemButton(frame, ICON)
-        icons[shown] = icon
-        icon.itemID = item[1]
-        icon.texture:SetTexture(texture)
-        icon:ClearAllPoints()
-        icon:SetPoint("TOPLEFT", PADDING + ((shown - 1) % ROW) * (ICON + 2), y - 2 - math.floor((shown - 1) / ROW) * (ICON + 2))
-        icon:Show()
-      end
+      item.texture = view.ItemIcon(item[1])
+      if item.texture then loot[#loot + 1] = item end
+    end
+    local shown = math.min(MAX_ICONS, #loot)
+    for i = 1, shown do
+      local icon = icons[i] or view.ItemButton(frame, ICON)
+      icons[i] = icon
+      icon:ClearAllPoints()
+      icon:SetPoint("TOPLEFT", PADDING + ((i - 1) % ROW) * (ICON + 2), y - 2 - math.floor((i - 1) / ROW) * (ICON + 2))
     end
     if shown > 0 then
       y = y - 4 - math.ceil(shown / ROW) * (ICON + 2)
       width = math.max(width, math.min(shown, ROW) * (ICON + 2))
+      pages = math.ceil(#loot / MAX_ICONS)
+      if pages > 1 then
+        add(L["Mouse wheel: loot %d/%d"]:format(1, pages), "GameFontDisableSmall", 1, 0.82, 0)
+        pageLabel = lines[count]
+      end
+      showPage(1)
     end
   end
   if entry.overlay then add(L["Left-click: show every spawn spot"], "GameFontDisableSmall", 0.6, 0.6, 0.6) end
@@ -103,7 +138,7 @@ function Tip.Show(pin, entry, label)
 end
 
 function Tip.Hide()
-  owner = nil
+  owner, loot, pageLabel = nil, nil, nil
   if frame then frame:Hide() end
 end
 

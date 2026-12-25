@@ -268,7 +268,7 @@ Tabs[5] = { label = N"Auras", hint = N"Debuff and buff icons, their size, number
   page:heading(N"Time left")
   h.slider("healerDurationShow", N"Debuff time below (seconds)", 1, 60, N"The time shows only below this.")
   h.slider("healerBuffDurationShow", N"Buff time below (seconds)", 1, 60, N"The time shows only below this.")
-  h.slider("healerDurationWarn", N"Warning colour below (seconds)", 0, 30, N"Red on debuffs, green on buffs.")
+  h.slider("healerDurationWarn", N"Warning colour below (seconds)", 0, 30, N"Red on debuffs. Buffs stay white.")
 end }
 
 -- Clicks: per modifier and mouse button, a kind (spell, item, macro, command) and what it casts.

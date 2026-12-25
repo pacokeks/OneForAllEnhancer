@@ -36,11 +36,20 @@ local function durationCurve(helpful)
   return durationCurves[key]
 end
 
+-- Bare seconds: the client's own format adds a unit, which runs out of the small icon and reads like a second timer.
+local secondsFormat
+if C_StringUtil and C_StringUtil.CreateNumericRuleFormatter and Enum.NumericRuleFormatRounding then
+  local formatter = C_StringUtil.CreateNumericRuleFormatter()
+  if pcall(formatter.AddBreakpoint, formatter, { threshold = 0, step = 1, min = 0, format = "%d",
+    rounding = Enum.NumericRuleFormatRounding.Down }) then secondsFormat = formatter end
+end
+
 -- Time and stacks on the icons: "Debuff icon text" and "Buff icon text" on the Text tab.
 local function iconFont(text, prefix)
   local font = H.FONTS[Q.Get(prefix .. "Font")] or H.FONTS[Q.Get("healerFont")] or H.FONTS.roboto -- "same": as the names
   local outlined = Q.Get(prefix .. "Outline")
-  text:SetFont(font, Q.Get(prefix .. "TextSize"), outlined and "OUTLINE" or "")
+  text:SetFont(font, Q.Get(prefix .. "TextSize"),
+    outlined and (prefix == "healerBuff" and "THICKOUTLINE" or "OUTLINE") or "")
   if not outlined then
     text:SetShadowColor(0, 0, 0, 1)
     text:SetShadowOffset(1, -1)
@@ -68,16 +77,25 @@ local function iconInit(size, helpful)
         swirl:SetAllPoints()
         swirl:SetReverse(true)
         swirl:SetDrawEdge(false)
-        if swirl.SetHideCountdownNumbers then swirl:SetHideCountdownNumbers(true) end
+        swirl.noCooldownCount = true
         aura:SetDurationCooldown(swirl)
+        if swirl.SetHideCountdownNumbers then swirl:SetHideCountdownNumbers(true) end
+        local countdown = swirl.GetCountdownFontString and swirl:GetCountdownFontString()
+        if countdown then countdown:SetAlpha(0) end
         aura.ofaeSwirl = swirl
       end
       if showTime and aura.SetDurationText and not aura.ofaeTime then
-        local text = aura:CreateFontString(nil, "OVERLAY")
+        local top = CreateFrame("Frame", nil, aura) -- above the swipe, which would darken the number
+        top:SetAllPoints()
+        if aura.ofaeSwirl then top:SetFrameLevel(aura.ofaeSwirl:GetFrameLevel() + 1) end
+        local text = top:CreateFontString(nil, "OVERLAY")
         iconFont(text, prefix)
         text:SetPoint("BOTTOMRIGHT", aura, "BOTTOMRIGHT", 1, -1)
-        aura:SetDurationText(text, { textColor = { curve = durationCurve(helpful),
-          property = Enum.DurationTextBindingProperty and Enum.DurationTextBindingProperty.RemainingDuration } })
+        local colour = { curve = durationCurve(helpful),
+          property = Enum.DurationTextBindingProperty and Enum.DurationTextBindingProperty.RemainingDuration }
+        if not pcall(aura.SetDurationText, aura, text, { textFormatter = secondsFormat, textColor = colour }) then
+          aura:SetDurationText(text, { textColor = colour })
+        end
         aura.ofaeTime = text
       end
       if showStacks and aura.SetApplicationCount and not aura.ofaeStacks then

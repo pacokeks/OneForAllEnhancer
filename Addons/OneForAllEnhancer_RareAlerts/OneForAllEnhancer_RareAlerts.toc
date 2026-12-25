@@ -7,7 +7,7 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.3.4
+## Version: 1.3.5
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -17,6 +17,7 @@ Data\RareLoot.lua
 Data\RareSpawns.lua
 Modules\NPCs\RareAlertView.lua
 Modules\NPCs\RareAlerts.lua
+Modules\NPCs\RareNames.lua
 Modules\NPCs\RareScanMacro.lua
 Modules\NPCs\RareMapPins.lua
 Modules\NPCs\RareMapTooltip.lua

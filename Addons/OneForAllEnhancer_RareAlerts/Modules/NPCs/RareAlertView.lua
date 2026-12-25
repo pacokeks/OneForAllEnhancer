@@ -182,7 +182,7 @@ local function update()
   titleText:SetText(L[HEADERS[current.kind]])
   nameText:SetText(current.name)
   hintText:SetText(npc and L["Click to target"] or L["Not targetable"])
-  button:SetAttribute("macrotext", npc and "/cleartarget\n/targetexact " .. current.name or "")
+  button:SetAttribute("macrotext", npc and "/cleartarget\n/targetexact " .. current.target or "")
   -- shortcut: model by creature ID, no display ID table. Add one if models stay empty.
   if npc and current.id and model.SetCreature then
     model:ClearModel()
@@ -208,6 +208,8 @@ end
 
 -- kind: "npc", "container" or "event"; sound, messages, button and loot bar each have a switch.
 function View.Show(kind, id, name, loot)
+  local target = name
+  if kind == "npc" then name = enhancer.RareDisplayName(id, name) end
   if Q.Get("rareAlertSound") and (not lastSound or GetTime() - lastSound > 0.9) then
     lastSound = GetTime()
     PlaySound(kind == "npc" and SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK, "Master")
@@ -218,7 +220,7 @@ function View.Show(kind, id, name, loot)
     if RaidWarningFrame then FLT.SafeCall("RareAlerts", announce, message) end
     print("|cffffd200OneForAll Enhancer:|r " .. message)
   end
-  current = Q.Get("rareAlertButton") and { kind = kind, id = id, name = name, loot = loot } or nil
+  current = Q.Get("rareAlertButton") and { kind = kind, id = id, name = name, target = target, loot = loot } or nil
   if current or button then update() end
 end
 

@@ -175,3 +175,4 @@ for _, family in ipairs(D.weapon) do family.kind = "item" end
 
 D.SHARD = 6265
 D.FOOD, D.DRINK = 433, 430 -- every food and drink in Classic uses these aura names
+D.SLEEPING_BAG = 1331671 -- "Resting": only up while lying in a sleeping bag, not in inns or cities

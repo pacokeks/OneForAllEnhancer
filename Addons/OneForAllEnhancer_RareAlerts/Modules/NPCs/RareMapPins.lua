@@ -41,8 +41,16 @@ local function buildIndex()
   end
 end
 
+local function displayName(entry)
+  if entry.kind == "npc" then return enhancer.RareDisplayName(entry.id, entry.liveName) or entry.name end
+  return entry.name
+end
+
 local function onEnter(pin)
-  if enhancer.RareMapTooltip then enhancer.RareMapTooltip.Show(pin, pin.entry, L[KINDS[pin.entry.kind].label]) end
+  local entry = pin.entry
+  if not entry or not enhancer.RareMapTooltip then return end
+  entry.name = displayName(entry)
+  enhancer.RareMapTooltip.Show(pin, entry, L[KINDS[entry.kind].label])
 end
 
 local function hideAll()
@@ -82,7 +90,7 @@ end
 
 local function onSpotEnter(spot)
   GameTooltip:SetOwner(spot, "ANCHOR_CURSOR")
-  GameTooltip:AddLine(spot.spot.name)
+  GameTooltip:AddLine(displayName(spot.spot.entry))
   GameTooltip:AddLine(L["Right-click: hide spawn spots"], 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
@@ -109,7 +117,7 @@ local function placeSpots(entry, child, width, height, scale, level)
       spot:SetScript("OnLeave", function() GameTooltip:Hide() end)
       spotPool[spotsUsed] = spot
     end
-    spot.spot = { key = key, id = entry.id, name = entry.name }
+    spot.spot = { key = key, id = entry.id, entry = entry }
     spot.tex:SetColorTexture(colour[1], colour[2], colour[3], 0.25)
     spot:SetScale(scale)
     spot:SetFrameLevel(level) -- under the icons, which stay visible and clickable
@@ -181,7 +189,7 @@ function Pins.Refresh()
     if position then
       local x, y = position:GetXY()
       local spawn = id and enhancer.RareSpawns and enhancer.RareSpawns[kind] and enhancer.RareSpawns[kind][id]
-      place({ kind = kind, id = id, name = info.name, x = x, y = y, overlay = spawn and spawn.overlay and spawn.overlay[mapID] },
+      place({ kind = kind, id = id, name = info.name, liveName = info.name, x = x, y = y, overlay = spawn and spawn.overlay and spawn.overlay[mapID] },
         true, child, width, height, scale, level)
     end
   end
