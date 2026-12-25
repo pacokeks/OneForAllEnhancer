@@ -12,6 +12,7 @@ if not (view and Q and Q.Get and Q.On and itemInfo and recipeClass and ITEM_SPEL
     and SetItemButtonTextureVertexColor and SetItemButtonNormalTextureVertexColor) then return end
 
 local key = "merchantKnownRecipes"
+local bagKey = "bagKnownRecipes"
 local blockedKey = "merchantBlockedRecipes"
 local bagLink = C_Container and C_Container.GetContainerItemLink or GetContainerItemLink
 local bagID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
@@ -116,8 +117,12 @@ local function markRecipes()
 end
 
 local watched, queued, bagPending = {}, false, {}
--- [link or ID] = unmet requirement or false. Reading a tooltip also runs every other addon's tooltip hooks, and moving
--- items rescans on many frames in a row.
+local function bagsEnabled()
+  return Q.Get(bagKey) or Q.Get(blockedKey)
+end
+
+-- Cache true for learned, a string for unmet requirements and false otherwise.
+-- Reading a tooltip runs other addons' hooks on every scan while moving items.
 local checked = {}
 local function inspectItem(button, item)
   if not item then return end
@@ -127,40 +132,37 @@ local function inspectItem(button, item)
     bagPending[id] = true
     if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
   elseif class == recipeClass then
-    local required = checked[item]
-    if required == nil then
-      local _
-      _, required = inspect(type(item) == "string" and item or "item:" .. item, true)
-      if tooltip:NumLines() > 1 then checked[item] = required or false end
+    local result = checked[item]
+    if result == nil then
+      local known, required = inspect(type(item) == "string" and item or "item:" .. item, Q.Get(blockedKey))
+      result = known or required or false
+      if tooltip:NumLines() > 1 then checked[item] = result end
     end
-    if required then view.Show(view.bags, button, required) end
+    if result == true then
+      if Q.Get(bagKey) then view.Green(button) end
+    elseif result then
+      view.Show(view.bags, button, result)
+    end
   end
 end
 
-local function inspectBag(button, bag)
-  local slot = button:GetID()
+local function inspectBag(button, bag, slot)
+  slot = slot or button:GetID()
   inspectItem(button, bagLink(bag, slot) or (bagID and bagID(bag, slot)))
 end
 
 local function scanBags()
   queued, bagPending = false, {}
   view.Clear(view.bags)
-  if not bagLink or not Q.Get(blockedKey) then return end
-  for frame in pairs(watched) do
-    if frame:IsVisible() then
-      if frame == BankFrame then
-        for i = 1, NUM_BANKGENERIC_SLOTS or 28 do
-          local button = _G["BankFrameItem" .. i] or (frame.Items and frame.Items[i])
-          if button then inspectBag(button, BANK_CONTAINER or -1) end
-        end
-      elseif frame.EnumerateValidItems then
-        for _, button in frame:EnumerateValidItems() do
-          inspectBag(button, button.GetBagID and button:GetBagID() or frame:GetID())
-        end
-      else
-        for _, button in ipairs(frame.Items or {}) do inspectBag(button, frame:GetID()) end
-      end
+  if not bagLink or not bagsEnabled() then return end
+  if enhancer.AddonBagSlots then
+    for button, state in pairs(enhancer.AddonBagSlots) do
+      local overlay = state.view.frame
+      if overlay:IsVisible() then inspectItem(overlay, state.hyperlink) end
     end
+  end
+  for frame in pairs(watched) do
+    if frame:IsVisible() then enhancer.BagItemInfo.visitBlizzard(frame, inspectBag) end
   end
   if enhancer.VisitBagnonInventory then
     enhancer.VisitBagnonInventory(inspectBag)
@@ -169,7 +171,7 @@ local function scanBags()
 end
 
 local function queueBags()
-  if queued or not (bagLink and C_Timer and C_Timer.After and Q.Get(blockedKey)) then return end
+  if queued or not (bagLink and C_Timer and C_Timer.After and bagsEnabled()) then return end
   queued = true
   C_Timer.After(0, scanBags)
 end
@@ -184,7 +186,7 @@ end
 
 local function applyBags()
   if not (bagLink and C_Timer and C_Timer.After) then return end
-  if Q.Get(blockedKey) then
+  if bagsEnabled() then
     watch(ContainerFrameCombinedBags)
     for i = 1, NUM_CONTAINER_FRAMES or 13 do watch(_G["ContainerFrame" .. i]) end
     watch(BankFrame)
@@ -208,6 +210,7 @@ end
 hooksecurefunc("MerchantFrame_UpdateMerchantInfo", markRecipes)
 if MerchantFrame_UpdateBuybackInfo then hooksecurefunc("MerchantFrame_UpdateBuybackInfo", clearMarkers) end
 Q.On(key, refresh)
+Q.On(bagKey, applyBags)
 Q.On(blockedKey, refresh)
 Q.On("recipeUseSkill", refresh)
 Q.On("recipeSwapSides", refresh)
@@ -225,7 +228,7 @@ events:RegisterEvent("UPDATE_FACTION") -- some recipes need a reputation
 events:SetScript("OnEvent", function(_, event, id, success)
   if event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED"
       or event == "PLAYER_ENTERING_WORLD" then
-    if Q.Get(blockedKey) then applyBags() end
+    if bagsEnabled() then applyBags() end
     return
   end
   if event == "UPDATE_FACTION" then
@@ -242,7 +245,7 @@ events:SetScript("OnEvent", function(_, event, id, success)
     if not pending[id] then return end
     pending[id] = nil
     if not success then return end
-  elseif not Q.Get(blockedKey) and (event ~= "SPELLS_CHANGED" or not Q.Get(key)) then
+  elseif not bagsEnabled() and (event ~= "SPELLS_CHANGED" or not Q.Get(key)) then
     return
   end
   refresh()

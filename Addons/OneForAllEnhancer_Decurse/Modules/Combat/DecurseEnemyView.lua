@@ -20,11 +20,15 @@ function D.EnemyWindow()
   return window
 end
 
-function D.EnemySquare(window, index, renew)
+function D.PlaceEnemySquare(box, window, place)
+  box.enemyPlace = place
+  box:SetPoint("TOPLEFT", window, "BOTTOMLEFT", 49 + (place % 4) * 126, -3 - math.floor(place / 4) * 46)
+end
+
+function D.EnemySquare(window, name, renew)
   local box = CreateFrame("AuraContainer", nil, window, "CustomAuraContainerTemplate")
-  box.enemyLabels, box.enemyUnit = {}, false
+  box.enemyLabels, box.enemyUnit, box.enemyName = {}, false, name
   box:SetSize(28, 28)
-  box:SetPoint("TOPLEFT", window, "BOTTOMLEFT", 49 + (index % 4) * 126, -3 - math.floor(index / 4) * 46)
   -- The client controls visibility even when combat hides aura data from Lua.
   local function decorate(aura)
     aura:EnableMouse(false)
@@ -41,7 +45,7 @@ function D.EnemySquare(window, index, renew)
     label:SetWidth(124)
     label:SetWordWrap(false)
     box.enemyLabels[#box.enemyLabels + 1] = label
-    if box.enemyUnit then label:SetText((UnitName(box.enemyUnit))) end
+    label:SetText(box.enemyName)
     return icon
   end
   local art = CreateFrame("Frame", nil, window)

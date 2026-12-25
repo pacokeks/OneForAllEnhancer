@@ -87,6 +87,8 @@ if IB and IB.ELEMENTS and IB.ORDER then
     tip = function(tip)
       tip:AddLine(L["Fishing"])
       tip:AddLine(F.GearActive() and L["Wearing fishing gear"] or L["Fishing gear inactive"], 1, 1, 1)
+      local contest = F.ContestText and F.ContestText()
+      if contest then tip:AddLine(contest, 0.2, 0.8, 1) end
       tip:AddLine(L["Click to switch outfits."], 0.7, 0.7, 0.7)
     end,
     click = function() if Q.Get("fishing") then F.ToggleGear() end end,

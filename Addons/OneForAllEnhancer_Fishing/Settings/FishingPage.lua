@@ -2,7 +2,7 @@
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local Settings, F = enhancer.Settings, enhancer.Fishing
-if not (FLT and Settings and F and F.Key and F.EquipGear) then return end
+if not (FLT and Settings and F and F.Key and F.EquipGear and F.Goal) then return end
 local L, Q, UI = FLT.L, FLT.QoL, FLT.UI
 local function N(s) return s end -- marks a text that is translated where it is shown
 
@@ -139,6 +139,21 @@ function Settings.pages.fishing(page)
     "WoW's volume stops at 100 %. So the master and effects volume go up by the factor, music and ambience down by it. Everything goes back a few seconds after fishing.")
   page:slider(page:row("Splash loudness", "In percent; 100 changes nothing.", 16), 100, 300,
     function() return Q.Get("fishingLoudness") or 200 end, function(value) Q.Set("fishingLoudness", value) end, 10)
+  page:option("fishingSoundBackground", "Sound in the background", "While the line is out, also when WoW is not in front.")
+  page:option("fishingMutePets", "Mute pets", "While the line is out.")
+
+  page:heading("Sounds")
+  page:option("fishingSoundEscaped", "Lost fish", "When a fish got away or nothing was hooked.")
+  page:option("fishingSoundCatch", "Catch", "When there is something on the hook.")
+  page:option("fishingSoundRecast", "Time to cast again", "Once, when the line has been in for a while.", nil,
+    "Only with a pole in hand and out of combat.")
+  page:slider(page:row(N"Wait before the reminder", N"In seconds.", 16), 3, 60,
+    function() return Q.Get("fishingRecastDelay") or 10 end, function(value) Q.Set("fishingRecastDelay", value) end)
+  page:option("fishingBagsFull", "Full bags", "A sound and a chat message.")
+
+  page:heading("Food")
+  page:option("fishingFood", "Eat for fishing skill", "Without the bonus, the next cast eats cooked fish first.", nil,
+    "Uses the food with the highest fishing bonus in your bags that your level allows. Stay seated for about ten seconds until the bonus is there. Presses during the meal do nothing.")
 
   page:heading("Lures")
   page:option("fishingAutoLure", "Auto-bait the hook", "Without a lure, the next cast applies one first.")
@@ -189,6 +204,13 @@ function Settings.pages.fishing(page)
     "Also opens with /ofafishing and from the session window.")
   button(journal, 110, L["Open"]):SetScript("OnClick", function() if F.ToggleJournal then F.ToggleJournal() end end)
   page:macro("Fishing OFAE", "/ofafishing", "Trade_Fishing")
+  page:option("fishingGoals", "Session goals", "Progress in the session window, a sound when reached.", nil,
+    "Set a number of one fish in the journal: choose the fish and use the plus button. The goals stay for every new session.")
+  for _, goal in ipairs({ { "catches", N"Catches per session", 500, 10 }, { "gold", N"Gold per session", 200, 1 },
+    { "minutes", N"Minutes per session", 240, 5 } }) do
+    page:slider(page:row(goal[2], N"0 = no goal.", 16), 0, goal[3],
+      function() return F.Goal(goal[1]) end, function(value) F.SetGoal(goal[1], value) end, goal[4])
+  end
   page:option("fishingJournal", "Button on the Fishing window", "Opens the journal beside it.", 16)
   page:option("fishingProfessionList", "Fish in the Fishing window's list", "Caught fish, lures and gear below the recipes.", 16,
     "Click an entry there to open it in the journal.")
@@ -226,12 +248,18 @@ function Settings.pages.fishing(page)
   page:option("fishingHud", "Line display", "While the line is out, below the middle of the screen.", nil,
     "It does not take clicks, so a double-click on the bobber still reaches it.")
   page:option("fishingHudTimer", "Time until the line comes in", "As a bar.", 16, "The bar drains as the cast runs out. It cannot predict when a fish will bite.")
+  page:option("fishingHudSkill", "Fishing skill", "With its bonus and what the zone asks for.", 16, "Red when your skill is below the zone's minimum. Fish get away more often then.")
+  page:option("fishingHudFood", "Food time left", nil, 16, "Shows the remaining minutes of the fishing bonus from food.")
   page:option("fishingHudLure", "Lure time left", nil, 16, "While casting, remaining minutes are rounded up. A missing lure is shown explicitly.")
   page:option("fishingHudZone", "Catches in this zone", nil, 16, "Reads catches / casts from the zone log. The line appears after the first recorded cast.")
   page:slider(page:row("Height on screen", "Distance from the middle.", 16, N"Zero centers the display vertically. Negative values move it down and positive values move it up."), -400, 300,
     function() return Q.Get("fishingHudY") or -140 end, function(value) Q.Set("fishingHudY", value) end, 10)
+  page:option("fishingFocus", "Hide the interface while fishing", "Only the line display stays.", nil,
+    "The interface comes back shortly after the line is in, and at once when a fight starts. Chat and other windows are hidden too.")
 
   page:heading("Other")
+  page:option("fishingContest", "Fishing contest", "Reminder for Stranglethorn, Sundays 14:00 server time.", nil,
+    "A chat message and a sound 15 minutes before and at the start. The Info Bar element shows the time until then, the session window your contest fish.")
   page:option("fishingFindFish", "Find Fish while the pole is in hand", "Your other tracking comes back afterwards.")
   page:option("fishingMapTrainers", "Fishing trainers on the world map", "All of them, from OneForAll's data.")
   page:option("fishingMapVendors", "Fishing supplies on the world map", "Lure vendors, and merchants you visited.")

@@ -9,11 +9,16 @@ enhancer.HearthstoneCooldownView = {
   end,
   Show = function(button, seconds)
     local cooldown = button.Cooldown or button.cooldown
+    if not cooldown and button.widgetContainer and button.GetName then
+      local name = button:GetName()
+      cooldown = name and _G[name .. "Cooldown"]
+    end
     local native = cooldown and cooldown.GetCountdownFontString and cooldown:GetCountdownFontString()
     if native and native:IsVisible() then
       local text = native:GetText()
       if not FLT.IsSecret(text) and text and text ~= "" then return end
     end
+    button = button._textOverlay or button.widgetContainer or button
     local label = labels[button]
     if not label then
       -- Bagnon can hide the cooldown swipe independently of the item.

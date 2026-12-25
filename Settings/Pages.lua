@@ -80,8 +80,8 @@ function Settings.PageSet(panel, body, content, search)
         description = N"Alerts for rare creatures, treasure chests and events nearby." },
       { key = "transport", label = N"Transport (Enh.)", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
         description = N"Boat, zeppelin, tram and lift timers." },
-      { key = "bagnon", label = N"Bagnon (Enh.)", icon = "Interface\\Icons\\INV_Misc_Bag_08",
-        description = N"Blizzard-style sorting and slot locks for Bagnon." },
+      { key = "bagnon", label = N"Bag Enhancements", icon = "Interface\\Icons\\INV_Misc_Bag_08",
+        description = N"Item labels, recipes, sorting and slot locks." },
       { key = "skins", label = N"Skins (Enh.)", icon = "Interface\\Icons\\INV_Fabric_Wool_01",
         description = N"Changes the look of OneForAll's windows. Requires a UI reload." },
     }

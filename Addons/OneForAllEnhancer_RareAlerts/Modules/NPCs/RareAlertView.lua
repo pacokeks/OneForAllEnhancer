@@ -69,8 +69,7 @@ local function build()
   end)
 end
 
--- Loot bar: the first ten existing items of the list, sorted by quality,
--- drop chance and name once their data has loaded. shortcut: no "upgrade first" order.
+-- The bar shows the first ten drops in the same order as the map.
 local MAX_ITEMS, ICON_SIZE = 10, 20
 local icons, lootQuery = {}, 0
 local function itemInfo(itemID)
@@ -109,8 +108,10 @@ local function itemIcon(index)
 end
 
 local function drawLoot(items)
+  local count = math.min(MAX_ITEMS, #items)
   for _, icon in ipairs(icons) do icon:Hide() end
-  for index, entry in ipairs(items) do
+  for index = 1, count do
+    local entry = items[index]
     local icon = itemIcon(index)
     icon.itemID = entry[1]
     icon.texture:SetTexture(View.ItemIcon(entry[1]))
@@ -118,20 +119,22 @@ local function drawLoot(items)
     icon:SetPoint("LEFT", lootBar, "LEFT", (index - 1) * ICON_SIZE, 0)
     icon:Show()
   end
-  lootBar:SetSize(math.max(1, #items) * ICON_SIZE, ICON_SIZE)
+  lootBar:SetSize(math.max(1, count) * ICON_SIZE, ICON_SIZE)
 end
 
 -- Sort key per entry, read once: { quality (unknown counts as common), drop chance, name, item ID }.
 local function sortKey(entry)
-  local name, _, quality = itemInfo(entry[1])
-  return { quality or 1, entry[2], name, entry[1] }
+  local name, _, quality, _, _, _, _, _, _, _, _, class, subclass = itemInfo(entry[1])
+  if class == 12 then quality = math.huge -- Quest
+  elseif class == 0 and subclass == 5 then quality = -1 end -- Food & Drink
+  return { quality or 1, entry[2], name or "", entry[1] }
 end
 
--- Higher quality first, then higher chance, then name A-Z (only when both are known), then item ID.
+-- Higher rank first, then higher chance, name A-Z and item ID.
 local function ranksBefore(a, b)
   if a[1] ~= b[1] then return a[1] > b[1] end
   if a[2] ~= b[2] then return a[2] > b[2] end
-  if a[3] and b[3] and a[3] ~= b[3] then return a[3] < b[3] end
+  if a[3] ~= b[3] then return a[3] < b[3] end
   return a[4] < b[4]
 end
 
@@ -141,23 +144,31 @@ local function sortLoaded(items)
   table.sort(items, function(a, b) return ranksBefore(keys[a], keys[b]) end)
 end
 
-local function fillLoot(loot)
-  lootQuery = lootQuery + 1
-  local query, items = lootQuery, {}
-  for _, entry in ipairs(loot or {}) do
-    if #items == MAX_ITEMS then break end
-    if not (C_Item and C_Item.DoesItemExistByID) or C_Item.DoesItemExistByID(entry[1]) then items[#items + 1] = entry end
-  end
-  drawLoot(items)
+function View.SortLoot(items, refresh)
+  if not Q.Get("rareSortLoot") then return end
   local waiting = #items
   for _, entry in ipairs(items) do
     Item:CreateFromItemID(entry[1]):ContinueOnItemLoad(function()
       waiting = waiting - 1
-      if waiting > 0 or query ~= lootQuery then return end
-      sortLoaded(items)
-      drawLoot(items)
+      if waiting == 0 then
+        sortLoaded(items)
+        refresh(items)
+      end
     end)
   end
+end
+
+local function fillLoot(loot)
+  lootQuery = lootQuery + 1
+  local query, items = lootQuery, {}
+  for _, entry in ipairs(loot or {}) do
+    if not (C_Item and C_Item.DoesItemExistByID) or C_Item.DoesItemExistByID(entry[1]) then items[#items + 1] = entry end
+  end
+  drawLoot(items)
+  View.SortLoot(items, function()
+    if query ~= lootQuery then return end
+    drawLoot(items)
+  end)
 end
 
 -- Only the secure close click can hide the button during combat.

@@ -6,6 +6,18 @@ if not (Q and Q.Get and Q.On) then return end
 local view = { merchant = {}, bags = {} }
 enhancer.KnownRecipesView = view
 
+local tints = {}
+function view.Green(button)
+  local tint = tints[button]
+  if not tint then
+    tint = button:CreateTexture(nil, "OVERLAY", nil, -1)
+    tint:SetAllPoints()
+    tint:SetColorTexture(0, 1, 0, 0.45)
+    tints[button] = tint
+  end
+  tint:Show()
+end
+
 local function styleCross(cross)
   local font = cross:GetFont()
   cross:SetFont(font, Q.Get("recipeXSize"), Q.Get("recipeXOutline") and "THICKOUTLINE" or "")
@@ -42,6 +54,9 @@ function view.Show(markers, button, required)
 end
 
 function view.Clear(markers)
+  if markers == view.bags then
+    for _, tint in pairs(tints) do tint:Hide() end
+  end
   for _, mark in pairs(markers) do
     mark.level:SetText("")
     mark.cross:SetText("")

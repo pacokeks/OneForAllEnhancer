@@ -11,9 +11,9 @@ local function N(s) return s end -- marks a text that is translated where it is 
 -- Labels and descriptions are the ones of the settings pages, so they are translated already.
 local PAGES = {
   { N"Bags & Vendors", {
-    { "easyItemDestroy", N"Easy item destroy", N"Skip typing the confirmation text when destroying items. You still confirm with a click." },
-    { "merchantKnownRecipes", N"Highlight learned recipes", N"Marks recipes you already know in green at merchants.", rec = true },
-    { "merchantBlockedRecipes", N"Mark recipes you can't learn yet", N"Shows a red X and the required skill or level at vendors, in bags and in the bank.", rec = true },
+    { module = "BagItemInfo", "easyItemDestroy", N"Easy item destroy", N"Skip typing the confirmation text when destroying items. You still confirm with a click." },
+    { module = "BagItemInfo", "merchantKnownRecipes", N"Highlight learned recipes", N"Marks recipes you already know in green at merchants.", rec = true },
+    { module = "BagItemInfo", "merchantBlockedRecipes", N"Mark recipes you can't learn yet", N"Shows a red X and the required skill or level at vendors, in bags and in the bank.", rec = true },
     { "questRewardVendorPrices", N"Quest reward vendor prices", N"Shows the vendor price per item on quest rewards.", rec = true },
     { "trainerTrainAll", N"Train All button", N"Adds a button to learn all available skills at class and profession trainers.", rec = true },
   } },

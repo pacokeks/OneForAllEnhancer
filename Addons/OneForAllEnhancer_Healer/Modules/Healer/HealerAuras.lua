@@ -103,9 +103,38 @@ function H.DebuffGroups(class, all, shown, hidden)
   return groups
 end
 
+local ranksByName
+local function buffName(id)
+  local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+  if name then return name end
+  local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
+  return info and info.name or (GetSpellInfo and GetSpellInfo(id))
+end
+
+-- Build once, only for nonempty buff lists. Trainer IDs include ranks not learned yet.
+function H.BuffRanks(id)
+  local name = buffName(id)
+  if not name or name == "" then return end
+  if not ranksByName then
+    ranksByName = {}
+    local function index(other)
+      local key = buffName(other)
+      if not key or key == "" then return end
+      ranksByName[key] = ranksByName[key] or {}
+      ranksByName[key][other] = true
+    end
+    for _, other in ipairs(H.WATCHED_BUFFS or {}) do index(other) end
+    for other in pairs(enhancer.TrainerCosts or FLT.TRAINER_COST or {}) do index(other) end
+  end
+  local ranks = ranksByName[name] or {}
+  ranksByName[name] = ranks
+  ranks[id] = true
+  return ranks
+end
+
 -- "Hidden buffs" setting: spell IDs or names, separated by commas. Names become the IDs `lookup` finds for them
 -- (GetSpellInfo by default; only spells the player knows resolve, which covers the player's own buffs).
-function H.HiddenSpellIDs(text, lookup)
+function H.HiddenSpellIDs(text, lookup, helpful)
   lookup = lookup or function(name)
     local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
     if info then return info.spellID end
@@ -115,7 +144,11 @@ function H.HiddenSpellIDs(text, lookup)
   for word in tostring(text or ""):gmatch("[^,]+") do
     word = word:match("^%s*(.-)%s*$")
     local id = tonumber(word) or (word ~= "" and lookup(word))
-    if id then ids[id] = true end
+    if id then
+      ids[id] = true
+      local ranks = helpful and H.BuffRanks(id)
+      if ranks then for other in pairs(ranks) do ids[other] = true end end
+    end
   end
   return next(ids) and ids or nil
 end
@@ -123,8 +156,8 @@ end
 -- Your own buffs from the watch list (H.WATCHED_BUFFS), without the hidden ones and those of the "shown buffs" list
 -- (H.ExtraBuffGroup shows them from every caster).
 function H.BuffGroup(hiddenText, lookup, extraText)
-  local hidden, ids = H.HiddenSpellIDs(hiddenText or Q.Get("healerBuffHidden"), lookup) or {}, {}
-  local extra = H.HiddenSpellIDs(extraText or Q.Get("healerBuffExtra"), lookup) or {}
+  local hidden, ids = H.HiddenSpellIDs(hiddenText or Q.Get("healerBuffHidden"), lookup, true) or {}, {}
+  local extra = H.HiddenSpellIDs(extraText or Q.Get("healerBuffExtra"), lookup, true) or {}
   for _, id in ipairs(H.WATCHED_BUFFS or {}) do
     if not hidden[id] and not extra[id] then ids[id] = true end
   end
@@ -133,8 +166,11 @@ end
 
 -- The "shown buffs" list: these buffs show from any caster (nil when the list is empty).
 function H.ExtraBuffGroup(extraText, hiddenText, lookup)
-  local hidden, ids = H.HiddenSpellIDs(hiddenText or Q.Get("healerBuffHidden"), lookup) or {}, {}
-  for id in pairs(H.HiddenSpellIDs(extraText or Q.Get("healerBuffExtra"), lookup) or {}) do
+  -- Register manually added ranks before expanding exclusions, so hidden always wins.
+  local extra = H.HiddenSpellIDs(extraText or Q.Get("healerBuffExtra"), lookup, true)
+  if not extra then return nil end
+  local hidden, ids = H.HiddenSpellIDs(hiddenText or Q.Get("healerBuffHidden"), lookup, true) or {}, {}
+  for id in pairs(extra) do
     if not hidden[id] then ids[id] = true end
   end
   if not next(ids) then return nil end
@@ -143,13 +179,19 @@ end
 
 -- Spell lists are stored as text, IDs (or older names) separated by commas. Adds the ID, or removes it when the list
 -- holds it already (as ID or as a name that `lookup` resolves to it).
-function H.ListToggle(text, id, lookup)
+function H.ListToggle(text, id, lookup, helpful, addOnly)
   local kept, found = {}, false
+  local ranks = helpful and H.BuffRanks(id)
   for word in tostring(text or ""):gmatch("[^,]+") do
     word = word:match("^%s*(.-)%s*$")
     if word ~= "" then
       local ids = H.HiddenSpellIDs(word, lookup)
-      if ids and ids[id] then found = true else kept[#kept + 1] = word end
+      if ids and (ids[id] or (ranks and ranks == H.BuffRanks(next(ids)))) then
+        if addOnly then return text end
+        found = true
+      else
+        kept[#kept + 1] = word
+      end
     end
   end
   if not found then kept[#kept + 1] = tostring(id) end
@@ -157,13 +199,18 @@ function H.ListToggle(text, id, lookup)
 end
 
 -- The entries of a stored list in order: { id = number or nil, word = text as stored }.
-function H.ListEntries(text, lookup)
-  local list = {}
+function H.ListEntries(text, lookup, helpful)
+  local list, seen = {}, {}
   for word in tostring(text or ""):gmatch("[^,]+") do
     word = word:match("^%s*(.-)%s*$")
     if word ~= "" then
       local ids = H.HiddenSpellIDs(word, lookup)
-      list[#list + 1] = { id = ids and next(ids), word = word }
+      local id = ids and next(ids)
+      local ranks = helpful and id and H.BuffRanks(id)
+      if not ranks or not seen[ranks] then
+        list[#list + 1] = { id = id, word = word }
+        if ranks then seen[ranks] = true end
+      end
     end
   end
   return list

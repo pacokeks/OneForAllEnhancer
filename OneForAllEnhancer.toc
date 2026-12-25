@@ -9,7 +9,7 @@
 # OneForAllEnhancerRollTracker belongs to OneForAllEnhancer_RollTracker; it stays here so saved rolls survive the move.
 ## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker, OneForAllEnhancerDB, OneForAllEnhancerFishing
 ## DefaultState: enabled
-## Version: 1.3.5
+## Version: 1.3.6
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -35,12 +35,11 @@ Modules\NPCs\GatheringWarning.lua
 Modules\NPCs\MobGlow.lua
 Modules\Social\BuffThanks.lua
 Modules\Bags\LootFeedStyle.lua
+Modules\Bags\WorldLoot.lua
 Modules\Bags\DungeonLoot.lua
 Modules\Tooltips\TooltipMouse.lua
 Modules\Map\QuestPinPriority.lua
 Modules\Merchant\WishlistOverview.lua
-Modules\Merchant\KnownRecipesView.lua
-Modules\Merchant\KnownRecipes.lua
 Modules\Map\Flights.lua
 Modules\Tooltips\TooltipInspect.lua
 Modules\Tooltips\TooltipView.lua
@@ -75,10 +74,7 @@ Modules\Social\GroupSearchFilter.lua
 Modules\Map\Dungeon.lua
 Modules\Merchant\Wishlist.lua
 Modules\Merchant\SetArrows.lua
-Modules\Bags\EasyItemDestroy.lua
 Modules\Bags\MailCollect.lua
-Modules\Bags\HearthstoneCooldownView.lua
-Modules\Bags\HearthstoneCooldown.lua
 Modules\Combat\ControlStops.lua
 Modules\Combat\HealBotRanks.lua
 Modules\Combat\LearnedSpellBar.lua
@@ -108,7 +104,6 @@ Modules\NPCs\DialogKeys.lua
 Modules\NPCs\SingleGossip.lua
 Modules\NPCs\QuestAcceptFilter.lua
 Modules\Merchant\GuildRepair.lua
-Modules\Bags\OpenContainers.lua
 Modules\Bags\Collections.lua
 Modules\Bags\ConfirmRoll.lua
 Modules\Bags\ConfirmLoot.lua
@@ -130,6 +125,7 @@ Settings\Previews.lua
 Settings\SetArrowsPage.lua
 Settings\TooltipOptions.lua
 Settings\ItemMacros.lua
+Settings\WorldLoot.lua
 Settings\EnhancerPage.lua
 Settings\Pages.lua
 Settings\Panel.lua

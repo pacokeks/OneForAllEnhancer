@@ -41,11 +41,13 @@ function F.Char()
   return data
 end
 
--- Account-wide records (FishingLog.lua, FishingPrices.lua, FishingNPCs.lua): zones, fish, lures, prices, npcs, sessions.
+-- Account-wide records (FishingLog.lua, FishingPrices.lua, FishingNPCs.lua): zones, fish, lures, prices,
+-- npcs, sessions, goals (FishingGoals.lua).
 function F.Store()
   if type(OneForAllEnhancerFishing) ~= "table" then OneForAllEnhancerFishing = {} end
   local s = OneForAllEnhancerFishing
-  for _, field in ipairs({ "zones", "fish", "lures", "prices", "npcs" }) do s[field] = s[field] or {} end
+  for _, field in ipairs({ "zones", "fish", "lures", "prices", "npcs", "sessions", "goals" }) do s[field] = s[field] or {} end
+  s.goals.fish = s.goals.fish or {}
   return s
 end
 
@@ -190,10 +192,19 @@ local function scaled(factor)
     return value and ("%.2f"):format(math.max(0, math.min(1, value * factor)))
   end
 end
+local function always(value) return function() return value end end
+-- the sound changes that are switched on, or nil
 local function soundWants()
-  local factor = (Q.Get("fishingLoudness") or 200) / 100
-  return { Sound_EnableSFX = function() return "1" end, Sound_MasterVolume = scaled(factor), Sound_SFXVolume = scaled(factor),
-    Sound_MusicVolume = scaled(1 / factor), Sound_AmbienceVolume = scaled(1 / factor) }
+  if not Q.Get("fishing") then return nil end
+  local wants = {}
+  if Q.Get("fishingLoud") then
+    local factor = (Q.Get("fishingLoudness") or 200) / 100
+    wants = { Sound_EnableSFX = always("1"), Sound_MasterVolume = scaled(factor), Sound_SFXVolume = scaled(factor),
+      Sound_MusicVolume = scaled(1 / factor), Sound_AmbienceVolume = scaled(1 / factor) }
+  end
+  if Q.Get("fishingSoundBackground") then wants.Sound_EnableSoundWhenGameIsInBG = always("1") end
+  if Q.Get("fishingMutePets") then wants.Sound_EnablePetSounds = always("0") end
+  return next(wants) and wants or nil
 end
 
 -- Lures ---------------------------------------------------------------------------------------------------------------
@@ -265,7 +276,8 @@ function handlers.UNIT_SPELLCAST_CHANNEL_START(_, _, spellID)
   F.fishing, try.id = true, nil
   if F.Cast then F.Cast() end
   restoreToken = restoreToken + 1
-  if Q.Get("fishing") and Q.Get("fishingLoud") then F.Override("sound", soundWants()) end
+  local wants = soundWants()
+  if wants then F.Override("sound", wants) end
   F.Changed()
 end
 
@@ -294,5 +306,5 @@ end
 handlers.LOOT_OPENED = handlers.LOOT_READY
 
 events:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
-F.Watch({ "fishing", "fishingLoud" })
-F.OnChange(function() if not (Q.Get("fishing") and Q.Get("fishingLoud")) then F.Override("sound") end end)
+F.Watch({ "fishing", "fishingLoud", "fishingSoundBackground", "fishingMutePets" })
+F.OnChange(function() if not soundWants() then F.Override("sound") end end)

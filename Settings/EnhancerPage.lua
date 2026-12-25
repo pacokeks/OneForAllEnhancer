@@ -42,7 +42,8 @@ function Settings.pages.enhancer(page)
     page:option("standaloneMinimapButton", "Minimap button", "A button at the minimap that opens these settings. Drag it to move it.")
   end
   page:option("buffMinutes", "Show buff duration in minutes", "Shows minutes under your buff icons and adds them to tooltips for buffs lasting at least an hour. Enable buff durations in WoW to see the icon text.", nil,
-    "Instead of rounded hours such as \"2 h\" you see the exact minutes. Shorter buffs keep the game's own display.")
+    "Instead of rounded hours such as \"2 h\" you see the exact minutes.")
+  page:option("buffMinutesShort", "Use m instead of min", "Shows 120 m or 14 m on buff icons and in tooltips.", 16)
   page:option("actionButtonTint", "Colour action buttons by range and mana", "Tints action bar icons red while your target is out of range and blue while you lack the mana.")
   page:option("quickCinematicSkip", "Skip cinematics with one key", "Space, Escape or Enter ends cinematics and movies at once, without asking first.")
   page:option("autoCinematicSkip", "Skip automatically when possible", "Some scenes still require a key press.", 16)
@@ -70,16 +71,13 @@ function Settings.pages.enhancer(page)
     page:option("russianContentNames", "Russian game content names", "Use the Enhancer's translated names when the WoW client and OneForAll are set to Russian. Requires a UI reload.")
   end
 
-  page:heading("Bags & Loot")
-  page:option("openContainers", "Automatically open loot containers in your bags", "Includes containers already in your bags. Close vendors and mail first.")
+  page:heading("Loot & Mail")
   page:option("unwrapCollections", "Unwrap new mounts, pets and toys", "Clears gift wrapping in the collection journal.")
   page:option("confirmRoll", "Confirm binding after choosing Need or Greed", "Skips the final binding prompt outside combat. You still choose your roll.")
   page:option("confirmLootBind", "Confirm binding when looting alone", "Skips the binding question while you are not in a group.")
   page:option("greedGreens", "Roll Greed on green items", "Rolls at once. Never on items that bind when picked up.")
   page:option("dungeonGroupLoot", "Group Loot in dungeons", "Switch to Group Loot when you enter a dungeon as party leader or become leader inside.")
-  page:option("hearthstoneCooldown", "Hearthstone cooldown", "Show the remaining cooldown on the Hearthstone icon in Blizzard bags and Bagnon.")
-  page:option("easyItemDestroy", "Easy item destroy", "Skip typing the confirmation text when destroying items. You still confirm with a click.", nil,
-    tips.easyItemDestroy)
+  Settings.WorldLoot(page)
   page:option("autoCollectMail", "Collect mail automatically", "Takes gold and items from all mails when you open the mailbox. Cash-on-delivery mails are left alone.", nil,
     "Stops when your bags are full or the game reports another error, until you open the mailbox again.")
   if withOneForAll then
@@ -110,15 +108,6 @@ function Settings.pages.enhancer(page)
   page:option("confirmEnchant", "Replace an enchantment", "Space accepts this action immediately. It may be irreversible.", 32)
   page:option("deathKeys", "Use Space for corpse recovery and resurrection", "Includes spirit healers. Never releases your spirit.", 16)
   page:option("craftKeys", "Use Space to craft or enchant", "Presses the current profession’s Create button once.", 16)
-  page:option("merchantKnownRecipes", "Highlight learned recipes", "Marks recipes you already know in green at merchants.", nil,
-    tips.merchantKnownRecipes)
-  page:option("merchantBlockedRecipes", "Mark recipes you can't learn yet", "Shows a red X and the required skill or level at vendors, in bags and in the bank.")
-  page:option("recipeUseSkill", "Compare profession skill", "Turn off to use the crafted item’s required level instead.", 16)
-  page:option("recipeSwapSides", "Swap X and level", "Puts the red X on the left and the level on the right.", 16)
-  local crossRow = page:row("Recipe X size", "Adjusts the red X in pixels.", 16)
-  page:slider(crossRow, 12, 22, function() return Q.Get("recipeXSize") end,
-    function(value) Q.Set("recipeXSize", value) end)
-  page:option("recipeXOutline", "Outline the X", "Adds a dark outline for contrast on bright icons.", 16)
   if withOneForAll then
     page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
   end

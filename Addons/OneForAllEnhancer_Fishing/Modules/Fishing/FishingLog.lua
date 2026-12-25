@@ -1,14 +1,17 @@
 -- Fishing log: counts casts and catches per zone and fish, and keeps the fishing session (time, catches, value).
 -- Fishing.lua calls F.Cast, F.CastEnded and F.Catch from its channel and loot events. Account-wide in F.Store():
---   zones[mapID] = { name, casts, catches, fish = { [itemID] = catches that held it } }
+--   zones[mapID] = { name, casts, catches, escaped, empty, fish = { [itemID] = catches that held it } }
 --   fish[itemID] = { qty, catches, first, last }   (first / last: time())
---   session = { t0, t1, time, casts, catches, fish = {} }   the last session; a pause longer than the setting starts a new one
+--   session = { t0, t1, time, casts, catches, escaped, empty, fish = {} }   the last session; a pause longer than the setting starts a new one
+--   sessions = finished sessions with a catch, newest first
+--   escaped / empty: casts whose fish got away / that were reeled in with nothing on the hook; missing means 0
 --   day     = the same for today, plus key = "YYYY-MM-DD"
 local _, enhancer = ...
 local FLT, F = enhancer.OneForAll, enhancer.Fishing
 if not (F and F.Store and time and date) then return end
 local Q = FLT.QoL
 
+local KEPT = 30 -- finished sessions in the history
 local function newPeriod(now) return { t0 = now, t1 = now, time = 0, casts = 0, catches = 0, fish = {} } end
 
 function F.Zone()
@@ -38,7 +41,13 @@ function F.Periods(now)
   local store = F.Store()
   now = now or time()
   local pause = (Q.Get("fishingSessionPause") or 10) * 60
-  if not store.session or now - store.session.t1 > pause then store.session = newPeriod(now) end
+  if not store.session or now - store.session.t1 > pause then
+    if store.session and store.session.catches > 0 then
+      table.insert(store.sessions, 1, store.session)
+      store.sessions[KEPT + 1] = nil
+    end
+    store.session = newPeriod(now)
+  end
   local key = date("%Y-%m-%d", now)
   if not store.day or store.day.key ~= key then
     store.day = newPeriod(now)
@@ -51,6 +60,7 @@ local open = false -- a cast is out and not settled yet: a second loot window is
 
 function F.Cast()
   open = true
+  if F.Alert then F.Alert("cast") end
   if not Q.Get("fishingLog") then return end
   local now = time()
   local session, day, pause = F.Periods(now)
@@ -64,6 +74,7 @@ function F.Cast()
 end
 
 function F.CastEnded()
+  if F.Alert then F.Alert("ended") end
   if not Q.Get("fishingLog") then return end
   local now = time()
   local session, day, pause = F.Periods(now)
@@ -76,6 +87,7 @@ local function add(list, id, qty) list[id] = (list[id] or 0) + qty end
 function F.Catch()
   if not open then return end
   open = false
+  if F.Alert then F.Alert("catch") end
   if not Q.Get("fishingLog") then return end
   local now = time()
   local session, day, pause = F.Periods(now)
@@ -101,6 +113,25 @@ function F.Catch()
   F.Changed()
 end
 
+-- A cast without a catch: kind = "escaped" or "empty". The game says so on screen, once or twice per cast.
+function F.Lost(kind)
+  if not open then return end
+  open = false
+  if F.Alert then F.Alert("lost") end
+  if not Q.Get("fishingLog") then return end
+  local session, day = F.Periods()
+  for _, counts in ipairs({ session, day, zoneEntry() }) do counts[kind] = (counts[kind] or 0) + 1 end
+  F.Changed()
+end
+
+local messages = CreateFrame("Frame")
+messages:RegisterEvent("UI_ERROR_MESSAGE")
+messages:RegisterEvent("UI_INFO_MESSAGE")
+messages:SetScript("OnEvent", function(_, _, _, message)
+  if message == nil or FLT.IsSecret and FLT.IsSecret(message) then return end
+  if message == ERR_FISH_ESCAPED then F.Lost("escaped") elseif message == ERR_FISH_NOT_HOOKED then F.Lost("empty") end
+end)
+
 -- Zones where a fish was caught, most first: { { id, name, qty = catches that held it, share = chance per catch } }.
 function F.ZonesOf(itemID)
   local list = {}
@@ -122,6 +153,6 @@ end
 
 function F.ResetLog()
   local store = F.Store()
-  store.zones, store.fish, store.lures, store.session, store.day = {}, {}, {}, nil, nil
+  store.zones, store.fish, store.lures, store.sessions, store.session, store.day = {}, {}, {}, {}, nil, nil
   F.Changed()
 end

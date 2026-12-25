@@ -162,6 +162,11 @@ local function ignoresCleanup(bag)
     and C.GetBagSlotFlag(bag, flags.DisableAutoSort)
 end
 
+if enhancer.BagItemInfo then
+  enhancer.BagItemInfo.arrange = arrange
+  enhancer.BagItemInfo.ignoresCleanup = ignoresCleanup
+end
+
 local function install(bagnon)
   addon = bagnon
   local sorter = addon.Sorting

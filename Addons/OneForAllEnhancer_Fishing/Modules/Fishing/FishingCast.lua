@@ -1,4 +1,4 @@
--- Casting: a hidden secure button that equips the pole, applies a lure or casts. A double right-click into the world or
+-- Casting: a hidden secure button that equips the pole, eats, applies a lure or casts. A double right-click into the world or
 -- our own key clicks it. While the line is out, the key and a double right-click reel in through WoW's interact key.
 -- The key only takes over while a pole is in hand (if wanted), so Space can stay the jump key otherwise.
 local _, enhancer = ...
@@ -18,10 +18,13 @@ local function setAction(action)
   for _, name in ipairs(ATTRIBUTES) do button:SetAttribute(name, action and action[name]) end
 end
 
--- What a press does: a lure or the cast with the pole in hand; nil when fishing is off or the pole is put on first.
+-- What a press does: food, a lure or the cast with the pole in hand; nil while eating, when fishing is off or the pole is put on first.
 local function decide()
   if not Q.Get("fishing") then return nil end
   if F.PoleEquipped() then
+    local food = F.FoodStep and F.FoodStep()
+    if food == "wait" then return nil end -- anything else would interrupt the meal
+    if food then return { type = "macro", macrotext = "/use item:" .. food } end
     local lure = F.LureToApply()
     if lure then return { type = "macro", macrotext = ("/use item:%d\n/use %d"):format(lure, F.MAIN) } end
     local spell = F.SpellName()

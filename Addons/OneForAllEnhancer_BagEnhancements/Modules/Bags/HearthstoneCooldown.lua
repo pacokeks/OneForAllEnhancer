@@ -53,6 +53,11 @@ local function scan()
         end
       end
     end
+    if enhancer.AddonBagSlots then
+      for button, state in pairs(enhancer.AddonBagSlots) do
+        if state.itemID == 6948 and button:IsVisible() then inspect(button, state.bag) end
+      end
+    end
     if enhancer.VisitBagnonInventory then enhancer.VisitBagnonInventory(inspect) end
   end
   update()

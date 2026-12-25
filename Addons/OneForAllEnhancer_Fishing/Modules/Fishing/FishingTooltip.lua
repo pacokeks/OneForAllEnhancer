@@ -3,7 +3,7 @@
 local _, enhancer = ...
 local FLT, F = enhancer.OneForAll, enhancer.Fishing
 local types = Enum and Enum.TooltipDataType
-if not (F and F.ZonesOf and F.Value and types and types.Item and types.Spell and FLT.IsSecret
+if not (F and F.ZonesOf and F.Value and F.Skill and types and types.Item and types.Spell and FLT.IsSecret
     and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall) then return end
 local L, Q = FLT.L, FLT.QoL
 local AQUA = { 0.2, 0.8, 1 }
@@ -48,8 +48,10 @@ end
 
 local function spellLines(tooltip)
   header(tooltip)
-  local rank, max = FLT.ProfSkill and FLT.ProfSkill("Fishing")
-  if rank then tooltip:AddDoubleLine(L["Skill"], ("%d / %d"):format(rank, max or rank), 1, 1, 1, 1, 1, 1) end
+  local rank, max, bonus = F.Skill()
+  if rank then
+    tooltip:AddDoubleLine(L["Skill"], ("%d / %d"):format(rank, max) .. (bonus > 0 and " +" .. bonus or ""), 1, 1, 1, 1, 1, 1)
+  end
   local key = F.Key and F.Key()
   if key then tooltip:AddDoubleLine(L["Fishing key"], key, 1, 1, 1, 1, 1, 1) end
   local id, name = F.Zone()
@@ -60,6 +62,9 @@ local function spellLines(tooltip)
   end
   tooltip:AddDoubleLine(name, L["%d casts, %d catches (%s)"]:format(zone.casts, zone.catches, percent(zone.catches / zone.casts)),
     1, 1, 1, 1, 1, 1)
+  if (zone.escaped or 0) + (zone.empty or 0) > 0 then
+    tooltip:AddDoubleLine(L["Escaped / nothing hooked"], ("%d / %d"):format(zone.escaped or 0, zone.empty or 0), 1, 1, 1, 1, 1, 1)
+  end
   for i, fish in ipairs(F.FishOf(zone)) do
     if i > 4 then break end
     tooltip:AddDoubleLine("   " .. F.ItemName(fish.id), percent(fish.qty / math.max(1, zone.catches)), 0.75, 0.75, 0.75, 0.75, 0.75, 0.75)

@@ -127,6 +127,9 @@ function Tip.Show(pin, entry, label)
         pageLabel = lines[count]
       end
       showPage(1)
+      view.SortLoot(loot, function(sorted)
+        if sorted == loot then showPage(page) end
+      end)
     end
   end
   if entry.overlay then add(L["Left-click: show every spawn spot"], "GameFontDisableSmall", 0.6, 0.6, 0.6) end

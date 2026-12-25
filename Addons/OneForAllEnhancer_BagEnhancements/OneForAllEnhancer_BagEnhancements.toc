@@ -1,0 +1,37 @@
+## Interface: 16001
+## Title: OneForAll Enhancer - Bag Enhancements
+## Title-deDE: OneForAll Enhancer - Bag Enhancements
+## Title-ruRU: OneForAll Enhancer - Bag Enhancements
+## Author: Merdos
+## Notes: Item labels, junk effects, Blizzard-style sorting and slot locks for Blizzard bags, Baganator, Bagnon and EllesmereUI Bags.
+## Group: OneForAllEnhancer
+## Dependencies: OneForAllEnhancer
+## OptionalDeps: Bagnon, Bagnon_ItemInfo, EllesmereUIBags, Baganator
+## DefaultState: enabled
+## Version: 1.3.6
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
+
+Init.lua
+Modules\Bags\BagItemInfo.lua
+Modules\Bags\BagItemInfoView.lua
+Modules\Bags\BagnonSort.lua
+Modules\Bags\BagSort.lua
+Modules\Bags\BagButtons.lua
+Modules\Bags\BagDisplayView.lua
+Modules\Bags\BagDisplay.lua
+Modules\Bags\BlizzardBags.lua
+Modules\Bags\EllesmereBags.lua
+Modules\Bags\Baganator.lua
+Modules\Bags\HearthstoneCooldownView.lua
+Modules\Bags\HearthstoneCooldown.lua
+Modules\Bags\OpenContainers.lua
+Modules\Bags\EasyItemDestroy.lua
+Modules\Merchant\KnownRecipesView.lua
+Modules\Merchant\KnownRecipes.lua
+Modules\Bags\BagnonSlots.lua
+Modules\Bags\BagnonItemInfo.lua
+Modules\Bags\BagnonItemInfoView.lua
+Settings\BagItemOptions.lua
+Settings\OpenContainersList.lua
+Settings\BagEnhancementsPage.lua

@@ -43,6 +43,43 @@ local function release(unit)
   active[unit], box.enemyUnit = nil, false
 end
 
+local function named(box, name)
+  return not D.Secret(name) and not D.Secret(box.enemyName) and box.enemyName == name
+end
+
+-- The client closes the native labels to addons after their setup while auras are secret. They come after our own
+-- label, so going backwards changes nothing on a closed square.
+local function rename(box, name)
+  for i = #box.enemyLabels, 1, -1 do
+    local label = box.enemyLabels[i]
+    if not pcall(label.SetText, label, name) then return false end
+  end
+  box.enemyName = name
+  return true
+end
+
+-- A free square that shows `name` or can be relabelled, else a new one.
+-- shortcut: secret names cannot be matched, so each new enemy adds a square until auras are readable; cap the pool if
+-- that ever adds up.
+local function acquire(name)
+  for _, box in ipairs(pool) do
+    if not box.enemyUnit and named(box, name) then return box end
+  end
+  for _, box in ipairs(pool) do
+    if not box.enemyUnit and rename(box, name) then return box end
+  end
+  local box = D.EnemySquare(window, name, renew)
+  pool[#pool + 1] = box
+  return box
+end
+
+local function freePlace()
+  local used, place = {}, 0
+  for _, box in pairs(active) do used[box.enemyPlace] = true end
+  while used[place] do place = place + 1 end
+  return place
+end
+
 local function update(unit)
   if D.Secret(unit) or not unit then return end
   local enemy, dead = UnitCanAttack("player", unit), UnitIsDeadOrGhost(unit)
@@ -51,21 +88,19 @@ local function update(unit)
     or (not D.Secret(duplicate) and duplicate) then
     return release(unit)
   end
-  local box = active[unit]
+  local box, name = active[unit], (UnitName(unit))
+  if box and not D.Secret(name) and not named(box, name) and not rename(box, name) then
+    release(unit)
+    box = nil
+  end
   if not box then
-    for _, slot in ipairs(pool) do
-      if not slot.enemyUnit then box = slot; break end
-    end
-    if not box then
-      box = D.EnemySquare(window, #pool, renew)
-      pool[#pool + 1] = box
-    end
+    box = acquire(name)
+    D.PlaceEnemySquare(box, window, freePlace())
     active[unit], box.enemyUnit = box, unit
     box:SetUnit(unit)
     box:Show()
   end
   paint(box)
-  for _, label in ipairs(box.enemyLabels) do label:SetText((UnitName(unit))) end
 end
 
 local function refresh()
@@ -88,7 +123,10 @@ local function onEvent(_, event, unit)
   elseif event == "NAME_PLATE_UNIT_ADDED" then update(unit)
   elseif event == "UNIT_FACTION" or event == "UNIT_NAME_UPDATE" or event == "UNIT_FLAGS" then
     if unit and (unit == "target" or unit:match("^nameplate%d+$")) then update(unit) end
-  else refresh() end
+  else
+    if event == "PLAYER_TARGET_CHANGED" then release("target") end -- a secret name does not tell a new target apart
+    refresh()
+  end
 end
 
 local function toggle()

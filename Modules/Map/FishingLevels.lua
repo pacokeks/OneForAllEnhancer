@@ -17,6 +17,7 @@ local skill = {
   [1451] = 330, [1452] = 330, [1453] = 1, [1454] = 1, [1455] = 1,
   [1456] = 1, [1457] = 1, [1458] = 1,
 }
+enhancer.FishingZoneSkill = skill -- also for the Fishing sub-addon's line display
 local key = "mapFishingLevels"
 local zone, label, hover, byName
 

@@ -7,8 +7,8 @@ if not (F and F.ZonesOf and F.Value and F.Stock and C_Item) then return end
 local Q = FLT.QoL
 local GetItemInfo = C_Item.GetItemInfo or GetItemInfo
 
--- Fishing poles, hats and boots with a fishing bonus (Classic item IDs); the bonus is read from the item tooltip.
-F.GEAR = { 19970, 19022, 6367, 6366, 6365, 12225, 6256, 19972, 7996, 19969 }
+-- Fishing poles, hats and boots with a fishing bonus (Classic and WoW Forever item IDs); the bonus is read from the item tooltip.
+F.GEAR = { 19970, 19022, 6367, 6366, 6365, 12225, 6256, 285094, 19972, 7996, 259846, 19969, 276274, 19979 }
 
 local function quality(id)
   return (C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)) or (GetItemInfo and select(3, GetItemInfo(id)))
@@ -130,6 +130,21 @@ function F.JournalGear(search)
   for _, id in ipairs(F.GEAR) do ids[#ids + 1] = id; seen[id] = true end
   for _, id in pairs(F.Char().gear) do if not seen[id] then ids[#ids + 1] = id; seen[id] = true end end
   return items("gear", ids, search)
+end
+
+-- Sessions, newest first: the running one, then the finished ones.
+function F.JournalSessions(search)
+  search = (search or ""):lower()
+  local store, list = F.Store(), {}
+  local function add(period)
+    local name = date("%d.%m.%Y  %H:%M", period.t0)
+    if period.catches > 0 and matches(name, search) then
+      list[#list + 1] = { kind = "session", id = period.t0, name = name, period = period, qty = period.catches }
+    end
+  end
+  if store.session then add(store.session) end
+  for _, period in ipairs(store.sessions) do add(period) end
+  return list
 end
 
 -- Totals for the journal's head line.

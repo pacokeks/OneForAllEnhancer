@@ -78,7 +78,7 @@ local function picker(row, key, helpful, content, refresh)
     check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     entry.check = check
     entry:SetScript("OnClick", function(self)
-      Q.Set(key, H.ListToggle(Q.Get(key), self.id))
+      Q.Set(key, H.ListToggle(Q.Get(key), self.id, nil, helpful))
       refresh()
       fill()
     end)
@@ -87,12 +87,14 @@ local function picker(row, key, helpful, content, refresh)
   end
   fill = function()
     local shown, used = {}, {}
-    for _, entry in ipairs(H.ListEntries(Q.Get(key))) do
-      if entry.id and not used[entry.id] then used[entry.id] = true; shown[#shown + 1] = { id = entry.id, on = true } end
+    for _, entry in ipairs(H.ListEntries(Q.Get(key), nil, helpful)) do
+      local key = helpful and entry.id and H.BuffRanks(entry.id) or entry.id
+      if key and not used[key] then used[key] = true; shown[#shown + 1] = { id = entry.id, on = true } end
     end
     local current = currentAuras(helpful)
     for _, id in ipairs(current) do
-      if not used[id] then used[id] = true; shown[#shown + 1] = { id = id, on = false } end
+      local key = helpful and H.BuffRanks(id) or id
+      if not used[key] then used[key] = true; shown[#shown + 1] = { id = id, on = false } end
     end
     local text = L["Click to add or remove. Auras come from your target and yourself."]
     if #current == 0 then
@@ -145,7 +147,7 @@ function H.SpellListRow(page, key, title, tip, helpful, content)
   row.subtitle:SetJustifyH("LEFT")
   local function refresh()
     local names = {}
-    for _, entry in ipairs(H.ListEntries(Q.Get(key))) do names[#names + 1] = spellInfo(entry.id or entry.word) or entry.word end
+    for _, entry in ipairs(H.ListEntries(Q.Get(key), nil, helpful)) do names[#names + 1] = spellInfo(entry.id or entry.word) or entry.word end
     row.subtitle:SetTextColor(0.6, 0.6, 0.6)
     row.subtitle:SetText(#names > 0 and table.concat(names, ", ") or L["Empty"])
   end
@@ -156,8 +158,9 @@ function H.SpellListRow(page, key, title, tip, helpful, content)
       row.subtitle:SetText(L["Spell not found: enter its ID or use Pick."])
       return
     end
-    local listed = H.HiddenSpellIDs(Q.Get(key)) or {}
-    if not listed[id] then Q.Set(key, H.ListToggle(Q.Get(key), id)) end
+    local old = Q.Get(key)
+    local updated = H.ListToggle(old, id, nil, helpful, true)
+    if updated ~= old then Q.Set(key, updated) end
     box:SetText("")
     box:ClearFocus()
     refresh()

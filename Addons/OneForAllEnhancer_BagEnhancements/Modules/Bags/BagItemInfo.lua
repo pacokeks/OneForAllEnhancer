@@ -1,11 +1,9 @@
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
-if not (FLT and FLT.QoL and Bagnon and Bagnon.Item) then return end
+if not (FLT and FLT.QoL) then return end
 local Q = FLT.QoL
-local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-local info = { external = loaded and loaded("Bagnon_ItemInfo") }
-enhancer.BagnonItemInfo = info
-if info.external then return end
+local info = {}
+enhancer.BagItemInfo = info
 
 -- Match the client's localized number and bag type placeholders in either order.
 local function numberPattern(format)
@@ -37,12 +35,11 @@ local function bound(lines)
   end
 end
 
-function info.labels(button)
-  local item = button.info
-  if not (button.hasItem and item) then return end
+function info.labels(item, id, slot, prefix)
+  if not item then return end
   local quality, link = item.quality, item.hyperlink
   local equip, level, bind = item.equip, item.level, item.bind
-  local numbers, binding = Q.Get("bagnonItemLevel"), Q.Get("bagnonItemBind")
+  local numbers, binding = Q.Get(prefix .. "ItemLevel"), Q.Get(prefix .. "ItemBind")
   if numbers and not equip and link then equip = select(4, C_Item.GetItemInfoInstant(link)) end
   local bag = numbers and equip == "INVTYPE_BAG"
   local gear = numbers and not bag and quality and quality > 0 and equip and _G[equip] and not excluded[equip]
@@ -54,8 +51,7 @@ function info.labels(button)
   local unbound = binding and quality and (bind == 2 or bind == 3) and not item.isBound
   local lines = {}
   -- A cached character's bag coordinates can point at an unrelated item on this character.
-  if (gear or bag or unbound) and not (button.IsCached and button:IsCached()) then
-    local id, slot = button:GetBag(), button:GetID()
+  if (gear or bag or unbound) and id and slot then
     if unbound and C_Container and C_Container.GetContainerItemInfo then
       local live = C_Container.GetContainerItemInfo(id, slot)
       if live and live.isBound then unbound = false end
@@ -65,7 +61,7 @@ function info.labels(button)
       if data then lines = data.lines or lines end
     end
   end
-  local minimum = Q.Get("bagnonMinimumLevel")
+  local minimum = Q.Get(prefix .. "MinimumLevel")
   local value = (gear or pet) and level
   if gear then
     local actual = readNumber(lines, 2, levelPattern)
@@ -78,31 +74,9 @@ function info.labels(button)
   return value and value >= minimum and value or nil, label, bag
 end
 
-function info.junk(button)
-  if button.hasItem and button.info and button.info.quality == 0 and Q.Get("bagnonJunk")
-    and not (button.locked or button.info.isLocked) then
-    return Q.Get("bagnonJunkGray"), Q.Get("bagnonJunkDark") and Q.Get("bagnonJunkIntensity")
-  end
-end
-
-local index = 1
-for _, alias in ipairs({"/bil", "/bif"}) do
-  local free = true
-  for command in pairs(SlashCmdList) do
-    local i = 1
-    while rawget(_G, "SLASH_"..command..i) do
-      if _G["SLASH_"..command..i] == alias then free = false; break end
-      i = i + 1
-    end
-    if not free then break end
-  end
-  if free then
-    _G["SLASH_ONEFORALL_ENHANCER_BIL"..index] = alias
-    index = index + 1
-  end
-end
-if index > 1 then
-  SlashCmdList.ONEFORALL_ENHANCER_BIL = function()
-    enhancer.OpenPage("bagnon")
+function info.junk(item, locked, prefix)
+  if item and item.quality == 0 and Q.Get(prefix .. "Junk")
+    and not (locked or item.isLocked) then
+    return Q.Get(prefix .. "JunkGray"), Q.Get(prefix .. "JunkDark") and Q.Get(prefix .. "JunkIntensity")
   end
 end
