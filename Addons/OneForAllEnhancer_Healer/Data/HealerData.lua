@@ -59,6 +59,20 @@ H.COMMANDS = {
   F = { kind = "stop", label = N"Stop casting" },
 }
 
+-- Status texts of a bar; the healerStatusHidden setting lists the keys switched off.
+H.STATUSES = {
+  { key = "OOR", label = N"OOR: out of range" }, { key = "DC", label = N"DC: offline" },
+  { key = "RIP", label = N"RIP, GHOST: dead" }, { key = "RES", label = N"RES: being resurrected" },
+  { key = "SUM", label = N"SUM: summon waiting" },
+}
+
+-- Roles with an icon on the bar; the healerRoleIconsHidden setting lists the keys switched off.
+H.ROLES = {
+  { key = "TANK", label = N"Tanks", atlas = "UI-LFG-RoleIcon-Tank-Micro-GroupFinder" },
+  { key = "HEALER", label = N"Healers", atlas = "UI-LFG-RoleIcon-Healer-Micro-GroupFinder" },
+  { key = "DAMAGER", label = N"Damage dealers", atlas = "UI-LFG-RoleIcon-DPS-Micro-GroupFinder" },
+}
+
 -- The parts of a bar's tooltip, in their order; the healerTooltipHidden setting lists the keys switched off.
 H.TOOLTIP_PARTS = {
   { key = "heading", label = N"Name, level and class" }, { key = "health", label = N"Zone and health" },

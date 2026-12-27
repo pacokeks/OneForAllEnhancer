@@ -25,21 +25,17 @@ local function checkbox(parent, size)
   return box
 end
 
-local query = ""
+local query, showRemoved = "", false
 local function listed()
-  local list, blessings, PA = {}, {}, enhancer.PaladinAssign
-  for _, entry in ipairs(B.List()) do
-    if query == "" or B.Label(entry):lower():find(query, 1, true) then
-      if PA and (entry.bless or entry.aura) then
-        if entry.bless then blessings[#blessings + 1] = entry end
-      else
-        list[#list + 1] = entry
-      end
+  local list = {}
+  for _, entry in ipairs(showRemoved and B.Removed() or B.List()) do
+    local name = B.Label(entry)
+    if name and not (enhancer.PaladinAssign and entry.aura)
+        and (query == "" or name:lower():find(query, 1, true)) then
+      list[#list + 1] = entry
     end
   end
-  local count = #list
-  for _, entry in ipairs(blessings) do list[#list + 1] = entry end
-  return list, count
+  return list, showRemoved and 0 or #list
 end
 
 local function showRebuffTime(field, entry)
@@ -176,11 +172,19 @@ local function makeDetail()
       B.RefreshList()
     end)
     local hint = (key == "mh" or key == "oh") and L["Choose which weapon should receive this effect. Both hands can be selected."]
-      or key == "combat" and L["At the start of combat, the wheel can cast the first missing buff marked for combat once. It then returns to zooming."] or L["Only me overrides class and role filters. Enable By role to choose individual roles."]
+      or key == "combat" and L["At the start of combat, the wheel can cast the first missing buff marked for combat once. It then returns to zooming."]
+      or (key == "raidOnly" or key == "threeClass") and L["Both conditions apply when selected. The first enabled blessing that fits the class assignment and conditions wins."]
+      or key == "prayer" and L["At the selected group size, Prayer of Fortitude overrides Save reagents even if only one buff is missing. Uses candles."]
+      or L["Only me overrides class and role filters. Enable By role to choose individual roles."]
     enhancer.Settings.Hint(box, text, hint)
     detail.boxes[key] = box
   end
+  if enhancer.PaladinAssign and enhancer.PaladinAssign.Active() then
+    add("raidOnly", L[N"Only in raids"], 10, -66, function(o) return o.raidOnly end, function(o, v) o.raidOnly = v end)
+    add("threeClass", L[N"At least 3 of the same class"], 10, -90, function(o) return o.threeClass end, function(o, v) o.threeClass = v end)
+  end
   add("self", L[N"Only me"], 10, -66, function(o) return o.selfOnly end, function(o, v) o.selfOnly = v end)
+  add("prayer", L[N"Prayer in groups"], 10 + COLUMN, -66, function(o) return o.prayer end, function(o, v) o.prayer = v end)
   for i, class in ipairs(B.CLASSES) do
     local column, line = (i - 1) % 2, math.floor((i - 1) / 2)
     add(class, className(class), 10 + column * COLUMN, -90 - line * 22,
@@ -214,7 +218,7 @@ local function refreshDetail()
   detail.remove:SetLabel(L["Delete"])
   if selected and selected.custom then
     detail.source:SetText(selected.item and (B.CustomItem(selected.item) or ("item:" .. selected.item))
-      or selected.spell and (B.SpellName(selected.spell) or ("spell:" .. selected.spell)) or L["Reminder only"])
+      or selected.spell and (B.SpellName(selected.spell) or selected.name) or L["Reminder only"])
   end
   if not selected then
     detail.icon:SetTexture(nil)
@@ -224,7 +228,7 @@ local function refreshDetail()
     return
   end
   local assigned = enhancer.PaladinAssign and selected.bless
-  local o, kind = not assigned and options(selected), B.Kind(selected)
+  local o, kind = options(selected), B.Kind(selected)
   detail.icon:SetTexture(B.Icon(selected))
   detail.name:SetText(B.Label(selected))
   local items, group = selected.items ~= nil, not assigned and kind == "group"
@@ -235,8 +239,15 @@ local function refreshDetail()
   combatBox:SetPoint("TOPLEFT", 10, detail.combatTop[group and "group" or items and "items" or "other"])
   for key, box in pairs(detail.boxes) do
     local hand = key == "mh" or key == "oh"
-    local show = (items and hand) or (group and not hand and key ~= "combat") or (key == "combat" and not selected.custom and o and true)
-    box:SetShown(show)
+    local show
+    if key == "raidOnly" or key == "threeClass" then
+      show = selected.greater == true
+    elseif key == "combat" then
+      show = not assigned and not selected.custom
+    else
+      show = (items and hand) or (group and not hand and (key ~= "prayer" or selected.party))
+    end
+    box:SetShown(show or false)
     if show then
       box:SetChecked(box.read(o) and true or false)
       -- classes and roles don't matter while "Only me" is on, roles not while "By role" is off
@@ -259,9 +270,8 @@ local function fullIndex(entry)
   for index, other in ipairs(B.List()) do if other == entry then return index end end
 end
 
--- The assignment rows sit after the draggable rows.
 function B.DropAt(entry, gap)
-  if query ~= "" or reorderable == 0 or (enhancer.PaladinAssign and entry.bless) then return end
+  if query ~= "" or reorderable == 0 then return end
   local target = gap <= reorderable and shown[gap]
   local index = target and fullIndex(target) or (fullIndex(shown[reorderable]) + 1)
   if index > fullIndex(entry) then index = index - 1 end
@@ -290,6 +300,26 @@ local function stopDrag(row)
   B.DropAt(row.entry, gapAtCursor())
 end
 
+-- "-" takes a buff off the list, "+" brings it back. A custom buff is deleted instead, after a second click.
+local function removeClicked(row)
+  local entry = row.entry
+  if showRemoved then
+    B.SetRemoved(entry, false)
+    showRemoved = #B.Removed() > 0
+  elseif not entry.custom then
+    B.SetRemoved(entry, true)
+  elseif detail.confirm == entry then
+    B.RemoveCustom(entry)
+  else
+    changed(entry)
+    detail.confirm = entry
+    detail.remove:SetLabel(L["Delete buff?"])
+    row.remove:SetLabel("?")
+    return
+  end
+  changed(selected ~= entry and selected or nil)
+end
+
 local function makeRow(index)
   local row = CreateFrame("Button", nil, child)
   row:SetHeight(ROW - 2)
@@ -310,8 +340,12 @@ local function makeRow(index)
   row.icon:SetSize(18, 18); row.icon:SetPoint("LEFT", row.check, "RIGHT", 4, 0)
   row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   row.name = FLT.NewFS(row, nil, "OVERLAY", "GameFontHighlightSmall")
-  row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetPoint("RIGHT", -6, 0)
+  row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetPoint("RIGHT", -30, 0)
   row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
+  row.remove = UI.GoldButton(row, "-", 20, 18, nil, 11)
+  row.remove:SetPoint("RIGHT", -4, 0)
+  enhancer.Settings.Hint(row.remove, L["Remove or restore"], L["- takes the buff off the list for all templates, + brings it back. Custom buffs are deleted after a second click."])
+  row.remove:SetScript("OnClick", function() removeClicked(row) end)
   row:SetScript("OnClick", function() selected = row.entry; B.RefreshList() end)
   row:RegisterForDrag("LeftButton")
   attachTooltip(row)
@@ -333,6 +367,8 @@ function B.RefreshList()
       row.check:SetShown(not assigned)
     end
     if not row.assigned then row.check:SetChecked(options(entry).on and true or false) end
+    row.remove:SetLabel(showRemoved and "+" or "-")
+    row.remove:SetShown(showRemoved or not entry.bless)
     row.icon:SetTexture(B.Icon(entry))
     row.name:SetText(B.Label(entry))
     row:SetAlpha(B.Known(entry) and 1 or 0.45) -- not learned yet
@@ -341,6 +377,9 @@ function B.RefreshList()
   end
   for index = #shown + 1, #rows do rows[index]:Hide() end
   child:SetHeight(math.max(1, #shown * ROW))
+  local count = #B.Removed()
+  frame.removed:SetShown(showRemoved or count > 0)
+  frame.removed:SetLabel(showRemoved and L["Back to the list"] or L["Removed buffs (%d)"]:format(count))
   for _, t in ipairs(B.TEMPLATES) do
     if t.key == template then frame.picker:SetLabel(L[t.label]) end
   end
@@ -354,6 +393,7 @@ function B.ListRow(spellID)
   end
 end
 function B.ListDetail() return detail end
+function B.RemovedButton() return frame.removed end
 
 local function create()
   frame = CreateFrame("Frame", "OFAEnhancerBufferList", UIParent)
@@ -408,10 +448,19 @@ local function create()
   hint:SetText(L["Drag a buff to change the order."])
   makeDetail()
 
+  frame.removed = UI.GoldButton(frame, "", 150, 22, nil, 11)
+  frame.removed:SetPoint("BOTTOMLEFT", 14, 14)
+  enhancer.Settings.Hint(frame.removed, nil, L["Shows the buffs you took off the list, to bring them back."])
+  frame.removed:SetScript("OnClick", function()
+    showRemoved, selected = not showRemoved, nil
+    scroll:SetVerticalScroll(0)
+    B.RefreshList()
+  end)
   local PA = enhancer.PaladinAssign
   if PA and PA.Active() and PA.Toggle then
     local blessings = UI.GoldButton(frame, L["Blessings..."], 120, 22, nil, 11)
     blessings:SetPoint("BOTTOMLEFT", 14, 14)
+    frame.removed:SetPoint("BOTTOMLEFT", 142, 14)
     enhancer.Settings.Hint(blessings, nil, L["Choose a blessing for each class and your aura. Synced with the other paladins in your group."])
     blessings:SetScript("OnClick", PA.Toggle)
   end
@@ -420,7 +469,7 @@ local function create()
 end
 
 function B.ShowList()
-  template = Q.Get("bufferTemplate")
+  template, showRemoved = Q.Get("bufferTemplate"), false
   if not frame then create() end
   frame:Show()
   frame:Raise()

@@ -19,19 +19,24 @@ local function secret(value) return issecretvalue and issecretvalue(value) or fa
 core.secret = secret
 
 -- kind: "rate" shows "total (per second)", "count" the total only, "death" the time of death.
+-- units: the tooltip adds up the players or enemies on the other side, under this heading.
+-- targets: with a key held, the tooltip lists the enemies hit (Meter.Targets).
+-- received: put together from what every player did in that type, because C_DamageMeter has no such type.
+-- damage: always the spell's total; other meters found the amount per unit unreliable there.
 -- log: filled from the combat log by MeterLog.lua, because C_DamageMeter has no such type.
 local MODES = {
-  { key = "damage", label = N"Damage", type = TYPE.DamageDone, kind = "rate" },
-  { key = "dps", label = N"DPS", type = TYPE.Dps, kind = "rate", perSecondFirst = true },
-  { key = "healing", label = N"Healing", type = TYPE.HealingDone, kind = "rate" },
-  { key = "hps", label = N"HPS", type = TYPE.Hps, kind = "rate", perSecondFirst = true },
-  { key = "absorbs", label = N"Absorbs", type = TYPE.Absorbs, kind = "rate" },
+  { key = "damage", label = N"Damage", type = TYPE.DamageDone, kind = "rate", targets = true },
+  { key = "dps", label = N"DPS", type = TYPE.Dps, kind = "rate", perSecondFirst = true, targets = true },
+  { key = "healing", label = N"Healing", type = TYPE.HealingDone, kind = "rate", units = N"Healed players" },
+  { key = "hps", label = N"HPS", type = TYPE.Hps, kind = "rate", perSecondFirst = true, units = N"Healed players" },
+  { key = "absorbs", label = N"Absorbs", type = TYPE.Absorbs, kind = "rate", units = N"Healed players" },
   { key = "overheal", label = N"Overheal", log = "overheal", kind = "rate" },
   { key = "interrupts", label = N"Interrupts", type = TYPE.Interrupts, kind = "count" },
   { key = "dispels", label = N"Dispels", type = TYPE.Dispels, kind = "count" },
   { key = "cc", label = N"Banishes and crowd control", log = "cc", kind = "count" },
-  { key = "taken", label = N"Damage Taken", type = TYPE.DamageTaken, kind = "rate" },
-  { key = "enemy", label = N"Enemy Damage Taken", type = TYPE.EnemyDamageTaken, kind = "rate" },
+  { key = "taken", label = N"Damage Taken", type = TYPE.DamageTaken, kind = "rate", units = N"Damage from", damage = true },
+  { key = "healed", label = N"Healing Taken", received = TYPE.HealingDone, kind = "rate", spells = true, units = N"Healed by" },
+  { key = "enemy", label = N"Enemy Damage Taken", type = TYPE.EnemyDamageTaken, kind = "rate", units = N"Damage from", damage = true },
   { key = "deaths", label = N"Deaths", type = TYPE.Deaths, kind = "death" },
   { key = "kills", label = N"Kills", log = "kills", kind = "count", spells = true },
 }
@@ -72,7 +77,7 @@ function core.Mode(cfg)
   return Meter.MODES[1]
 end
 for _, mode in ipairs(MODES) do
-  if mode.type or mode.log or (mode.kind == "threat" and UnitDetailedThreatSituation) then
+  if mode.type or mode.log or mode.received or (mode.kind == "threat" and UnitDetailedThreatSituation) then
     Meter.MODES[#Meter.MODES + 1] = mode
     Meter.MODE[mode.key] = mode
   end
@@ -138,6 +143,38 @@ function Meter.Clock(seconds)
   return ("%d:%02d"):format(math.floor(seconds / 60), seconds % 60)
 end
 
+-- Healing by the player who got it: rows with their `spells`, whose unit is the healer. In combat the healers' GUIDs are
+-- secret, so nothing can be asked for and the list stays empty.
+local function received(segment, duration)
+  local rows, byName = {}, {}
+  for _, healer in ipairs((Meter.Rows("healing", segment))) do
+    if secret(healer.guid) or secret(healer.name) then return {}, 0, duration end
+    for _, spell in ipairs((Meter.Spells("healing", segment, healer.guid))) do
+      local amount = spell.share or spell.total
+      if spell.unit and not secret(amount) and amount then
+        local row = byName[spell.unit]
+        if not row then
+          -- the client gives no GUID here; the name stands in for it
+          row = { name = spell.unit, guid = spell.unit, class = spell.class, total = 0, spells = {} }
+          byName[spell.unit], rows[#rows + 1] = row, row
+        end
+        row.total = row.total + amount
+        row.spells[#row.spells + 1] = { id = spell.id, name = spell.name, icon = spell.icon, total = amount, unit = healer.name }
+      end
+    end
+  end
+  local function biggest(a, b)
+    if a.total ~= b.total then return a.total > b.total end
+    return tostring(a.name) < tostring(b.name)
+  end
+  for _, row in ipairs(rows) do
+    row.perSecond = Meter.PerSecond(row.total, nil, duration) or 0
+    table.sort(row.spells, biggest)
+  end
+  table.sort(rows, biggest)
+  return rows, rows[1] and rows[1].total or 0, duration
+end
+
 -- Rows of a mode and segment: list of { name, class, icon, guid, total, perSecond, deathRecapID, deathTime },
 -- the largest total (for the bar length) and the segment's seconds.
 function Meter.Rows(modeKey, segment, fit)
@@ -149,6 +186,7 @@ function Meter.Rows(modeKey, segment, fit)
   local mode = Meter.MODE[modeKey] or Meter.MODES[1]
   local duration = Meter.Duration(segment)
   if mode.log then return core.LogRows(mode.log, segment) end
+  if mode.received then return received(segment, duration) end
   local rows, top = {}, 0
   local data = DM and DM.GetCombatSessionFromType and DM.GetCombatSessionFromType(session(segment), mode.type)
   local sources = data and data.combatSources
@@ -210,6 +248,12 @@ function Meter.Spells(modeKey, segment, guid, creatureID)
     if secret(guid) then return {}, nil, {} end
     return core.KillSpells(segment, guid)
   end
+  if mode and mode.received then
+    for _, row in ipairs((received(segment))) do
+      if row.name == guid then return row.spells, row.total end
+    end
+    return {}, nil
+  end
   if not (mode and mode.type and DM and DM.GetCombatSessionSourceFromType) then return {}, nil end
   if secret(guid) then return {}, nil end -- in combat; the API rejects a secret GUID from addon code
   local data = DM.GetCombatSessionSourceFromType(session(segment), mode.type, guid, creatureID)
@@ -218,7 +262,14 @@ function Meter.Spells(modeKey, segment, guid, creatureID)
   for i = 1, #spells do
     local s = spells[i]
     local name, icon = core.SpellInfo(s.spellID)
-    list[#list + 1] = { id = s.spellID, name = name, icon = icon, total = s.totalAmount }
+    -- damage taken: the enemy that used the spell (for an enemy: the player who hit it). Healing: the player healed;
+    -- unconfirmed whether the client fills it there. Empty in the other displays.
+    local details = type(s.combatSpellDetails) == "table" and s.combatSpellDetails or {}
+    local unit, share = details.unitName, details.amount
+    if secret(unit) or unit == "" then unit = nil end
+    if mode.damage or secret(share) or secret(s.totalAmount) or not (share and share > 0 and share < s.totalAmount) then share = nil end
+    list[#list + 1] = { id = s.spellID, name = name, icon = icon, total = s.totalAmount, unit = unit or nil,
+      share = share, class = details.unitClassFilename }
   end
   local total = data and data.totalAmount
   if modeKey == "interrupts" and core.InterruptGaps and not secret(total) then
@@ -241,6 +292,55 @@ function Meter.Spells(modeKey, segment, guid, creatureID)
     end
   end
   return list, total
+end
+
+-- The units behind a list of spells, biggest first: list of { name, total }. A spell's share is the part of its total
+-- that belongs to its unit, when that is not all of it.
+function Meter.Units(spells)
+  local list, byName = {}, {}
+  for _, spell in ipairs(spells) do
+    if spell.unit and not secret(spell.total) and spell.total then
+      local entry = byName[spell.unit]
+      if not entry then
+        entry = { name = spell.unit, total = 0 }
+        byName[spell.unit], list[#list + 1] = entry, entry
+      end
+      entry.total = entry.total + (spell.share or spell.total)
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.total ~= b.total then return a.total > b.total end
+    return a.name < b.name
+  end)
+  return list
+end
+
+-- The enemies one player damaged, biggest first: list of { name, total, spells }. Damage done names no targets, but
+-- every enemy names its attackers. The client may give one entry per attacker without a spell; `spells` is empty then.
+function Meter.Targets(segment, player)
+  local list, byName = {}, {}
+  if secret(player) or not Meter.MODE.enemy then return list end
+  for _, enemy in ipairs((Meter.Rows("enemy", segment))) do
+    if secret(enemy.name) or secret(enemy.guid) or secret(enemy.creatureID) then return {} end
+    if enemy.guid or enemy.creatureID then
+      for _, spell in ipairs((Meter.Spells("enemy", segment, enemy.guid, enemy.creatureID))) do
+        if spell.unit == player and not secret(spell.total) and spell.total then
+          local entry = byName[enemy.name]
+          if not entry then
+            entry = { name = enemy.name, total = 0, spells = {} }
+            byName[enemy.name], list[#list + 1] = entry, entry
+          end
+          entry.total = entry.total + spell.total
+          if spell.name then entry.spells[#entry.spells + 1] = spell end
+        end
+      end
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.total ~= b.total then return a.total > b.total end
+    return a.name < b.name
+  end)
+  return list
 end
 
 -- Clears every segment. The data is the server's, so this also clears Details, which reads the same data.

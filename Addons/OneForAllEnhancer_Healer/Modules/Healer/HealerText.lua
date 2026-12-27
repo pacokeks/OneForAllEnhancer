@@ -5,8 +5,6 @@ if not (FLT and H) then return end
 -- Texts and colours of a bar. Health values may be secret on WoW Forever (in combat): they only go into native sinks
 -- (AbbreviateNumbers, format, StatusBar) and are never compared here.
 
-H.DEAD_TAG, H.OFFLINE_TAG = "RIP", "DC"
-
 -- decimals for the "healerNumbers" setting; "auto" picks 0-2 by size (123K, 12.3K, 1.23K), "full" shows 12345
 local PLACES = { auto = 9, ["0"] = 0, ["1"] = 1, ["2"] = 2, ["3"] = 3, full = -1 }
 
@@ -76,22 +74,21 @@ function H.NativeHealthColour(unit)
   return UnitHealthPercent(unit, true, healthCurve):GetRGB()
 end
 
--- The health text of a unit. kind: "current", "missing", "percent" or "none".
+-- The health text of a unit, or its status (HealerStatus.lua), and whether it is dead. kind: "current", "missing",
+-- "percent" or "none".
 function H.HealthText(unit, kind, numbers, api)
   api = api or _G
-  local secret = FLT.IsSecret or function() return false end -- a secret flag may not even be compared
-  local online, dead = api.UnitIsConnected and api.UnitIsConnected(unit), api.UnitIsDeadOrGhost and api.UnitIsDeadOrGhost(unit)
-  if not secret(online) and online == false then return kind == "none" and "" or H.OFFLINE_TAG end
   -- Return death separately so the view never compares potentially secret health text.
-  if not secret(dead) and dead == true then return kind == "none" and "" or H.DEAD_TAG, true end
-  if kind == "none" then return "" end
-  if kind == "current" then return (H.Number(api.UnitHealth(unit), numbers, api)) end
+  local status, dead = H.Status(unit, api)
+  if status then return status, dead end
+  if kind == "none" then return "", dead end
+  if kind == "current" then return (H.Number(api.UnitHealth(unit), numbers, api)), dead end
   if kind == "missing" and api.UnitHealthMissing then
-    return "-" .. H.Number(api.UnitHealthMissing(unit, false), numbers, api)
+    return "-" .. H.Number(api.UnitHealthMissing(unit, false), numbers, api), dead
   end
   local places = PLACES[numbers] or 9
   local pattern = (places == 1 or places == 2) and ("%." .. places .. "f%%") or "%i%%"
-  return string.format(pattern, percent(unit, api))
+  return string.format(pattern, percent(unit, api)), dead
 end
 
 -- A name cut to at most `chars` letters (0 = no limit); UTF-8 safe.

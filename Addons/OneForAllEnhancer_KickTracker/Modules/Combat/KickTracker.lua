@@ -11,20 +11,28 @@ local Q, L = FLT.QoL, FLT.L
 -- KickTracker: counts per group member how often they interrupted a cast (kick), dispelled (dispel) and removed a debuff
 -- from a friend (cleanse). Counts always come from Blizzard's damage meter
 -- (C_DamageMeter, as in Details and our DamageMeter): its overall Interrupts and Dispels per player and spell, pets
--- included. It does not say whom a dispel hit, so spells that only work on friends count as cleanse, all others as dispel.
+-- included. Its dispel spells are the removed effects (Poison), not the spells that removed them (Cleanse).
 local KT = {}
 enhancer.KickTracker = KT
 KT.KINDS = { "kick", "dispel", "cleanse" }
+local FRIENDS_ONLY = { PALADIN = true, DRUID = true, MAGE = true } -- these remove nothing from enemies
 local CLEANSE = { -- Remove Lesser Curse, Remove Curse, Cleanse, Purify, Cure Poison (shaman, druid), Abolish Poison,
   [475] = true, [2782] = true, [4987] = true, [1152] = true, [526] = true, [8946] = true, [2893] = true,
   [528] = true, [2870] = true, [552] = true, -- Cure Disease (priest, shaman), Abolish Disease
 }
 
 for id in pairs(dispels.totems) do CLEANSE[id] = true end
+local function secret(value) return issecretvalue and issecretvalue(value) or false end
+-- cleanse: a debuff taken off a friend; dispel: a buff taken off an enemy, or unknown (the ID is secret in combat).
+local function dispelKind(id, class)
+  if FRIENDS_ONLY[class] then return "cleanse" end
+  if secret(id) then return "dispel" end
+  local harmful = CLEANSE[id] or C_Spell and C_Spell.IsSpellHarmful and C_Spell.IsSpellHarmful(id)
+  return harmful and "cleanse" or "dispel"
+end
 function KT.Enabled() return Q.Get("kickTracker") and true or false end
 local function info(text) DEFAULT_CHAT_FRAME:AddMessage("KickTracker: " .. text, 1, 1, 1) end
 local function changed() if KT.Refresh then KT.Refresh() end end
-local function secret(value) return issecretvalue and issecretvalue(value) or false end
 
 -- Saved in the settings store, so a /reload keeps them. Keyed by the member's GUID, so two players with the same
 -- name (from different realms) stay apart:
@@ -86,7 +94,7 @@ function KT.ConfirmReset()
 end
 
 -- The group: every raid slot, or you and the party; GUIDs of members and their pets lead to the member's GUID.
--- byName: a name without realm, to the member's GUID, or false when two members share it.
+-- members: the class (or true) by GUID. byName: a name without realm, to the member's GUID, or false when two members share it.
 local roster, members, guids, byName = {}, {}, {}, {}
 function KT.UpdateRoster()
   roster, members, guids, byName = {}, {}, {}, {}
@@ -102,7 +110,7 @@ function KT.UpdateRoster()
     if name and member and not secret(member) then
       local _, class = UnitClass(pair[1])
       roster[#roster + 1] = { guid = member, name = name, class = class }
-      members[member] = true
+      members[member] = class or true
       if not secret(name) then byName[name] = byName[name] == nil and member end
       for _, unit in ipairs(pair) do
         local guid = UnitGUID(unit)
@@ -134,6 +142,7 @@ local function amounts()
   for _, meterType in ipairs({ TYPE.Interrupts, TYPE.Dispels }) do
     local session = DM.GetCombatSessionFromType(SESSION.Overall, meterType)
     local sources = session and session.combatSources
+    if session and secret(session.totalAmount) then return nil end -- also secret while the session is still empty
     if type(sources) == "table" then
       for i = 1, #sources do
         local source = sources[i]
@@ -147,7 +156,7 @@ local function amounts()
           for j = 1, type(spells) == "table" and #spells or 0 do
             local spell = spells[j]
             if secret(spell.spellID) or secret(spell.totalAmount) then return nil end
-            local kind = meterType == TYPE.Interrupts and "kick" or CLEANSE[spell.spellID] and "cleanse" or "dispel"
+            local kind = meterType == TYPE.Interrupts and "kick" or dispelKind(spell.spellID, members[member])
             local key = kind .. "\t" .. tostring(spell.spellID)
             result[member] = result[member] or {}
             result[member][key] = (result[member][key] or 0) + (tonumber(spell.totalAmount) or 0)
@@ -169,21 +178,25 @@ end
 -- secret amount is never tested.
 -- shortcut: pets are left out (their amounts can't be added to the owner's), they count after the fight.
 local secretNow = false
-local function liveOf(guid)
+local function liveOf(guid, class)
   if not (secretNow and SESSION.Current) then return nil end
   local live = {}
   local kicks = DM.GetCombatSessionSourceFromType(SESSION.Current, TYPE.Interrupts, guid)
-  if not pending[guid] and kicks and type(kicks.combatSpells) == "table" and #kicks.combatSpells > 0 then live.kick = { kicks.totalAmount } end
+  if kicks and type(kicks.combatSpells) == "table" and #kicks.combatSpells > 0 then live.kick = { kicks.totalAmount } end
+  local own = 0 -- control stops of this fight: already in the saved count, shown green like the kicks
+  for _, amount in pairs(pending[guid] or {}) do own = own + amount end
+  if own > 0 then live.kick = { live.kick and ("%d+%s"):format(own, live.kick[1]) or own, own = own } end
   local sessionDispels = DM.GetCombatSessionSourceFromType(SESSION.Current, TYPE.Dispels, guid)
   local spells, uses = sessionDispels and sessionDispels.combatSpells, {}
   for i = 1, type(spells) == "table" and #spells or 0 do
     local spell = spells[i]
-    if secret(spell.spellID) then return live end
-    local kind = CLEANSE[spell.spellID] and "cleanse" or "dispel"
+    local kind = dispelKind(spell.spellID, class)
     uses[kind] = (uses[kind] or 0) + 1
     live[kind] = { spell.totalAmount }
   end
-  -- two spells of one kind would need adding: then that kind waits for the fight's end
+  local only = next(uses)
+  if only and not next(uses, only) then live[only] = { sessionDispels.totalAmount }; return live end
+  -- both kinds, and two effects of one would need adding: then that kind waits for the fight's end
   for kind, count in pairs(uses) do if count > 1 then live[kind] = nil end end
   return live
 end
@@ -231,7 +244,7 @@ function KT.Rows()
   local counts, rows = data().counts, {}
   for _, member in ipairs(roster) do
     local row = { guid = member.guid, name = member.name, class = member.class, kick = 0, dispel = 0, cleanse = 0,
-      live = liveOf(member.guid) }
+      live = liveOf(member.guid, member.class) }
     for key, count in pairs(counts[member.guid] or {}) do
       local kind = key:match("^(%a+)\t")
       if row[kind] then row[kind] = row[kind] + count end
@@ -387,6 +400,7 @@ events:SetScript("OnEvent", function(frame, event, isLogin, ...)
   elseif event == "PLAYER_REGEN_DISABLED" then
     frame:SetScript("OnUpdate", nil)
     startFight()
+    news = true -- the next look notices the fight
   elseif event == "PLAYER_REGEN_ENABLED" then
     KT.Poll()
     if secretNow and KT.Enabled() then frame:SetScript("OnUpdate", catchUp) end

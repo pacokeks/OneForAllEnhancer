@@ -195,7 +195,7 @@ end
 local function clickLines(lines, unit, costs)
   local binds, mod, c = H.Binds(), heldModifier(), H.POWER_COLOURS[0]
   for _, click in ipairs(CLICKS) do
-    local stored = binds[mod .. click[1]]
+    local stored = mod .. click[1] == "Left" and H.ResurrectSpell and H.ResurrectSpell(unit) or binds[mod .. click[1]]
     local action = H.ParseBind(stored)
     if action then
       local text, r, g, b = described(action, unit, stored)

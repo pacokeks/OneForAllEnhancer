@@ -98,6 +98,7 @@ function H.ApplyBinds(button, unit)
   for name in pairs(attributes) do names[#names + 1] = name end
   table.sort(names) -- a fixed order keeps the golden trace stable
   for _, name in ipairs(names) do button:SetAttribute(name, attributes[name] or nil) end
+  if H.ApplyResurrect then H.ApplyResurrect(button, unit, attributes) end
 end
 
 -- Changes one binding (value nil or "" clears it) and reapplies them to every bar once out of combat.

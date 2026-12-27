@@ -78,7 +78,7 @@ local FOLLOWER_UNITS = { targettarget = true, focustarget = true }
 
 local UNIT_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
   "UNIT_CONNECTION", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_THREAT_SITUATION_UPDATE",
-  "UNIT_NAME_UPDATE", "UNIT_AURA", "UNIT_FLAGS" }
+  "UNIT_NAME_UPDATE", "UNIT_AURA", "UNIT_FLAGS", "INCOMING_RESURRECT_CHANGED", "INCOMING_SUMMON_CHANGED" }
 -- In combat these events come many times a second and change only one part of a bar. Out of combat the whole bar is
 -- painted: missing buffs and removable debuffs become readable again without an event of their own.
 local PART = { UNIT_POWER_UPDATE = "PaintPower", UNIT_MAXPOWER = "PaintPower", UNIT_DISPLAYPOWER = "PaintPower",
@@ -86,7 +86,8 @@ local PART = { UNIT_POWER_UPDATE = "PaintPower", UNIT_MAXPOWER = "PaintPower", U
 local events = CreateFrame("Frame")
 for _, event in ipairs(UNIT_EVENTS) do pcall(events.RegisterEvent, events, event) end
 for _, event in ipairs({ "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE", "UNIT_PET", "PLAYER_TARGET_CHANGED",
-  "PLAYER_FOCUS_CHANGED", "UNIT_TARGET", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PARTY_LEADER_CHANGED" }) do
+  "PLAYER_FOCUS_CHANGED", "UNIT_TARGET", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PARTY_LEADER_CHANGED",
+  "PLAYER_ROLES_ASSIGNED" }) do
   pcall(events.RegisterEvent, events, event)
 end
 
@@ -145,7 +146,8 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
     waitingForAuras = nil
     refreshSouls()
     H.PaintAll() -- the "healthy" dimming uses another level in combat
-  elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_PET" or event == "PARTY_LEADER_CHANGED" then
+  elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_PET" or event == "PARTY_LEADER_CHANGED"
+    or event == "PLAYER_ROLES_ASSIGNED" then
     H.Rebuild()
     -- in combat the layout waits, but a player who joined already has a reserve button to paint
     if InCombatLockdown() and H.frame then H.PaintAll() end
@@ -164,6 +166,8 @@ end)
 local LAYOUT = { "healer", "healerLocked", "healerPos", "healerOptionsButton", "healerScale", "healerSelf",
   "healerTanks", "healerHealers", "healerGroup", "healerRaid", "healerPets", "healerPetPosition", "healerTarget", "healerTargetTarget",
   "healerFocus", "healerFocusTarget", "healerSort", "healerPlayerFirst", "healerGroupColumns", "healerColumns",
+  "healerTanksTitle", "healerHealersTitle", "healerGroupTitles", "healerStackHealers", "healerRoleIconSize",
+  "healerRoleIconX", "healerRoleIconY",
   "healerSolo", "healerWidth", "healerHeight", "healerColGap", "healerRowGap", "healerPadding", "healerTexture",
   "healerBorder", "healerBorderSize", "healerBorderColour", "healerFrameColour", "healerFrameBorderColour",
   "healerFont", "healerNameSize", "healerHealthSize", "healerOutline", "healerCastOnDown", "healerRounded",
@@ -177,7 +181,8 @@ end)
 for _, key in ipairs({ "healerBarColour", "healerCustomColour", "healerOORAlpha", "healerDimHealthy",
   "healerDimAlpha", "healerAlertOOC", "healerAlertIC", "healerNameChars", "healerNameColour", "healerHealthColour",
   "healerHealthText", "healerNumbers", "healerPower", "healerPowerHeight", "healerPowerManaOnly",
-  "healerPowerHealersOnly", "healerIncomingHeals", "healerAbsorbs", "healerAggro", "healerAggroColour", "healerDarkBack", "healerRedDead",
+  "healerPowerHealersOnly", "healerIncomingHeals", "healerAbsorbs", "healerAggro", "healerAggroColour", "healerRoleIcons", "healerRoleIconsHidden",
+  "healerStatus", "healerStatusHidden", "healerDarkBack", "healerRedDead",
   "healerBuffWatch" }) do
   Q.On(key, function() if H.frame then H.PaintAll() end end)
 end

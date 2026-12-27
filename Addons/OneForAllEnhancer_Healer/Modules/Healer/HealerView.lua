@@ -163,6 +163,8 @@ local function newButton(index)
   button.name:SetPoint("CENTER", button.health, "CENTER", 0, 5)
   button.value = top:CreateFontString(nil, "OVERLAY")
   button.value:SetPoint("CENTER", button.health, "CENTER", 0, -7)
+  H.NewRole(button, top)
+  H.NewFarText(button, top)
   button.watch = top:CreateTexture(nil, "OVERLAY")
   button.watch:SetPoint("TOPRIGHT", button.health, "TOPRIGHT", -1, -1)
   button.watch:Hide()
@@ -217,12 +219,36 @@ local function styleButton(button)
   end
   button.name:SetFont(font(), Q.Get("healerNameSize"), outline())
   button.value:SetFont(font(), Q.Get("healerHealthSize"), outline())
-  for _, text in ipairs({ button.name, button.value }) do
+  button.far:SetFont(font(), Q.Get("healerHealthSize"), outline())
+  for _, text in ipairs({ button.name, button.value, button.far }) do
     text:SetShadowColor(0, 0, 0, 1)
     text:SetShadowOffset(1, -1)
   end
   local size = H.IconSize(h, Q.Get("healerBuffScale"))
   button.watch:SetSize(size, size)
+  H.StyleRole(button)
+end
+
+-- The headings above the columns of a raid (from H.Layout).
+local function N(s) return s end
+local TITLES = { tanks = N"Tanks", healers = N"Healers", pets = N"Pets" }
+local function showTitles(frame, titles, o)
+  frame.titles = frame.titles or {}
+  for i, title in ipairs(titles) do
+    local text = frame.titles[i]
+    if not text then
+      text = FLT.NewFS(frame, nil, "OVERLAY", "GameFontNormal")
+      text:SetWordWrap(false)
+      frame.titles[i] = text
+    end
+    text:SetFont(font(), Q.Get("healerNameSize"), outline())
+    text:SetSize(o.width, o.titleHeight)
+    text:ClearAllPoints()
+    text:SetPoint("TOPLEFT", frame, "TOPLEFT", title.x, title.y)
+    text:SetText(title.group and L["Group %d"]:format(title.group) or L[TITLES[title.kind]])
+    text:Show()
+  end
+  for i = #titles + 1, #frame.titles do frame.titles[i]:Hide() end
 end
 
 -- Places the buttons for `roster` (H.Roster) and gives each its unit; out of combat only.
@@ -234,11 +260,14 @@ function H.ApplyLayout(roster)
     beside = Q.Get("healerPetPosition") == "beside",
     colGap = H.ColumnGap(Q.Get("healerColGap")), rowGap = Q.Get("healerRowGap"), padding = Q.Get("healerPadding"),
     columns = Q.Get("healerColumns"), groupColumns = Q.Get("healerGroupColumns"), inRaid = IsInRaid(),
-    options = Q.Get("healerOptionsButton") }
+    options = Q.Get("healerOptionsButton"), titleHeight = Q.Get("healerNameSize") + 6,
+    stackHealers = Q.Get("healerStackHealers"),
+    titles = { tanks = Q.Get("healerTanksTitle"), healers = Q.Get("healerHealersTitle"), groups = Q.Get("healerGroupTitles") } }
   -- the target and focus bars come last in the roster and keep out of the frame's size (see H.FollowerCells)
   local players = {}
   for _, entry in ipairs(roster) do if entry.group ~= 0 then players[#players + 1] = entry end end
-  local cells, width, height = H.Layout(players, o)
+  local cells, width, height, titles = H.Layout(players, o)
+  showTitles(frame, titles, o)
   for i, cell in ipairs(H.FollowerCells(cells, #roster - #players, o)) do cells[#players + i] = cell end
   frame:SetSize(width, height)
   frame.colGap = nil
@@ -342,26 +371,6 @@ local function paintPrediction(button, unit)
   button.absorb:SetShown(Q.Get("healerAbsorbs"))
 end
 
--- Out-of-range and "healthy" dimming. Range may be secret in combat: the client then picks the alpha itself.
--- Far units fade their bars to the out-of-range alpha but keep names, numbers and icons readable (at least 75%):
--- the button gets the text alpha, its bars the rest.
-local TEXT_FAR = 0.75
--- `value` may be a secret boolean in combat: it must not be compared or tested, only handed to SetAlphaFromBoolean.
-local function fade(part, value, secret, alpha)
-  if not secret then part:SetAlpha(value and 1 or alpha)
-  elseif part.SetAlphaFromBoolean then part:SetAlphaFromBoolean(value, 1, alpha)
-  else part:SetAlpha(1) end
-end
--- Runs for every bar five times a second: no temporary tables.
-local function setRange(button, value, far)
-  local text = math.max(far, TEXT_FAR)
-  local secret = FLT.IsSecret and FLT.IsSecret(value)
-  fade(button, value, secret, text)
-  fade(button.health, value, secret, far / text)
-  fade(button.power, value, secret, far / text)
-  fade(button.edge, value, secret, far / text)
-end
-
 -- The target and target-of-target bars while you target yourself: your own bar already shows you. The secure button
 -- may not be hidden in combat, so it turns invisible instead and the frame does not grow for it.
 local SELF_HIDDEN = { target = true, targettarget = true }
@@ -393,26 +402,24 @@ end
 
 function H.PaintAlpha(button)
   local unit = button.unit
-  if not unit or hideSelf(button) then keepIconsBright(button, false); return end
+  if not unit or hideSelf(button) then
+    keepIconsBright(button, false)
+    H.PaintRange(button, nil)
+    return
+  end
+  local inRange = H.RangeOf(unit)
+  H.PaintRange(button, inRange)
   local far = Q.Get("healerOORAlpha") / 100
   local share = healthShare(unit)
   local alert = (InCombatLockdown() and Q.Get("healerAlertIC") or Q.Get("healerAlertOOC")) / 100
   if Q.Get("healerDimHealthy") and share and share > alert and not button.alarmed then
     keepIconsBright(button, true)
-    setRange(button, true, far)
+    H.FadeRange(button, true, far)
     button:SetAlpha(Q.Get("healerDimAlpha") / 100)
     return
   end
   keepIconsBright(button, false)
-  if plain(UnitIsUnit(unit, "player")) then setRange(button, true, far); return end
-  local inRange, checked = UnitInRange(unit)
-  if FLT.IsSecret and FLT.IsSecret(inRange, checked) then
-    setRange(button, inRange, far)
-  elseif checked == false or inRange == nil then
-    setRange(button, UnitIsVisible(unit), far) -- may be secret too; setRange copes
-  else
-    setRange(button, inRange, far)
-  end
+  H.FadeRange(button, inRange, far)
 end
 
 local WHITE_TEXT = { 1, 1, 1 }
@@ -432,6 +439,7 @@ function H.Paint(button)
   button.health:SetMinMaxValues(0, UnitHealthMax(unit))
   local online = plain(UnitIsConnected(unit)) ~= false -- unknown (secret) counts as online
   button.health:SetValue(online and UnitHealth(unit) or 0)
+  button.offline = not online
   local healthText, dead = H.HealthText(unit, Q.Get("healerHealthText"), Q.Get("healerNumbers"))
   button.back:SetShown(Q.Get("healerDarkBack") and (not online or dead) or false)
   local deadColour = dead and Q.Get("healerRedDead") and DEAD_TEXT
@@ -441,8 +449,11 @@ function H.Paint(button)
   local nameColour = deadColour or Q.Get("healerNameColour") == "class" and classColour or WHITE_TEXT
   button.name:SetTextColor(nameColour[1], nameColour[2], nameColour[3], 0.95)
   button.value:SetText(healthText)
+  H.SetFarText(button, healthText)
   local valueColour = deadColour or Q.Get("healerHealthColour") == "class" and classColour or WHITE_TEXT
   button.value:SetTextColor(valueColour[1], valueColour[2], valueColour[3], 0.95)
+  button.far:SetTextColor(valueColour[1], valueColour[2], valueColour[3], 0.95)
+  H.PaintRole(button, unit)
   -- aggro dots (threat may be secret in combat; then the dots stay as they are)
   local threat = Q.Get("healerAggro") and plain(UnitThreatSituation(unit))
   local dots, dotColour = H.AggroDots(threat), Q.Get("healerAggroColour")

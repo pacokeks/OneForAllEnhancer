@@ -119,6 +119,7 @@ local function rollTooltip(owner, entry)
 end
 -- The winner and roll with the dice / coin of the choice right before the roll: "Anna [dice] 87".
 local function winnerText(LR, entry)
+  if not entry.done and time() - (entry.t or 0) > LT.STALE then return "|cff999999" .. UNKNOWN .. "|r" end
   local text = LR.WinnerText(entry) -- also fills in the winner's class
   local player = LR.Winner(entry)
   local tex = player and player.k and LR.ChoiceTex(player.k)
@@ -168,6 +169,7 @@ local function rollRow(index)
   return row
 end
 local function refreshRolls()
+  LT.Settle()
   local LR, entries = FLT.LootRolls, LT.RollContainer().rolls or {}
   if V.query then
     local filtered = {}

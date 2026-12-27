@@ -6,6 +6,7 @@ local _, enhancer = ...
 -- kind: group (any friendly unit), self, stance, track (minimap), imbue (weapon spell), item (weapon item family)
 -- bless/aura: paladin assignment keys, greater = Greater Blessing.
 -- single: the one-target version of a party buff that costs a reagent (Save reagents).
+-- party: the party version a one-target buff may switch to (Prayer in groups).
 local NOT_MELEE = "WARRIOR;ROGUE;PET"
 local ALL = "WARRIOR;DRUID;SHAMAN;HUNTER;ROGUE;MAGE;PRIEST;PALADIN;WARLOCK;PET"
 
@@ -34,12 +35,12 @@ D.classes = {
     { 25782, "group", levels = { 52, 60 }, bless = "might", greater = true, link = "Might" },
     { 25898, "group", levels = { 60 }, bless = "kings", greater = true, link = "Kings" },
     { 25894, "group", levels = { 54, 60 }, bless = "wisdom", greater = true, link = "Wisdom" },
-    { 25899, "group", levels = { 60 }, bless = "sanctuary", greater = true, link = "Sanctuary" },
-    { 25895, "group", levels = { 60 }, bless = "salvation", greater = true, link = "Salvation" },
-    { 25890, "group", levels = { 60 }, bless = "light", greater = true, link = "Light" },
     { 19740, "group", levels = { 4, 12, 22, 32, 42, 52, 60 }, bless = "might", link = "Might" },
     { 20217, "group", levels = { 20 }, bless = "kings", link = "Kings" },
     { 19742, "group", levels = { 14, 24, 34, 44, 54, 60 }, bless = "wisdom", link = "Wisdom" },
+    { 25899, "group", levels = { 60 }, bless = "sanctuary", greater = true, link = "Sanctuary" },
+    { 25895, "group", levels = { 60 }, bless = "salvation", greater = true, link = "Salvation" },
+    { 25890, "group", levels = { 60 }, bless = "light", greater = true, link = "Light" },
     { 20911, "group", levels = { 30, 40, 50, 60 }, bless = "sanctuary", link = "Sanctuary" },
     { 1038, "group", levels = { 26 }, bless = "salvation", link = "Salvation" },
     { 19977, "group", levels = { 40, 50, 60 }, bless = "light", link = "Light" },
@@ -89,7 +90,7 @@ D.classes = {
     { 16864, "self" },
   },
   PRIEST = {
-    { 1243, "group", levels = { 1, 12, 24, 36, 48, 60 }, skip = "PET", link = "Fortitude", chain = "Fortitude" },
+    { 1243, "group", party = 21562, levels = { 1, 12, 24, 36, 48, 60 }, skip = "PET", link = "Fortitude", chain = "Fortitude" },
     { 21562, "group", single = 1243, levels = { 48, 60 }, skip = "PET", link = "Fortitude", chain = "Fortitude" },
     { 14752, "group", levels = { 30, 40, 50, 60 }, skip = NOT_MELEE, link = "Spirit", chain = "Spirit" },
     { 27681, "group", single = 14752, levels = { 60 }, skip = NOT_MELEE, link = "Spirit", chain = "Spirit" },

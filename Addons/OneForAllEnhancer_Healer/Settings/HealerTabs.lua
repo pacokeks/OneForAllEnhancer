@@ -99,8 +99,8 @@ end
 local SECTION_TEXT = {
   healerSelf = { N"Your bar above all others, even before tanks and healers.",
     N"Off: your bar moves into your group's section, below the tanks and healers shown." },
-  healerTanks = { N"Players with the tank role or the main tank mark.", N"Each player shows only once: in the first section from the top that is on." },
-  healerHealers = { N"Players with the healer role.", N"Each player shows only once: in the first section from the top that is on." },
+  healerTanks = { N"Players with the tank role or the main tank mark.", N"In raids they stand on the right. Each player shows only once: in the first section from the top that is on." },
+  healerHealers = { N"Players with the healer role.", N"In raids they stand on the right. Each player shows only once: in the first section from the top that is on." },
   healerGroup = { N"The others in your party or your raid group.", N"Each player shows only once: in the first section from the top that is on." },
   healerRaid = { N"Everyone in the raid not shown above.", N"Each player shows only once: in the first section from the top that is on." },
   healerTarget = { N"A bar for your current target." },
@@ -135,8 +135,16 @@ Tabs[1] = { label = N"General", hint = N"Which units get a bar, their order, and
   h.option("healerPlayerFirst", N"Myself first", N"Your bar comes first in its section.")
   h.option("healerGroupColumns", N"Columns by raid group", N"Each raid group gets its own column.",
     N"Off: all bars are spread evenly over the number of columns below.")
+  h.option("healerStackHealers", N"Healers below the tanks", N"In raids both share one column on the right.",
+    N"Off: the healers get their own column beside the tanks.")
+  h.option("healerGroupTitles", N"Raid group headings", N"The group number above each raid group's column.",
+    N"Needs Columns by raid group. The pet column gets a heading, too.")
+  h.option("healerTanksTitle", N"Tank heading", N"A heading above the tank column in raids.")
+  h.option("healerHealersTitle", N"Healer heading", N"A heading above the healer column in raids.")
   h.slider("healerColumns", N"Number of columns", 1, 10, N"Only used without a column per section.")
   page:heading(N"Frame")
+  h.option("healerHideBlizzard", N"Hide Blizzard's group frames", N"Only Healer's bars remain. Turning it off needs /reload.",
+    N"Hides Blizzard's party and raid frames while Healer is on. The raid sidebar has its own switch: Hide party sidebar.")
   h.option("healerLocked", N"Lock position", N"While unlocked, drag the frame by its background.")
   h.option("healerOptionsButton", N"Options button", N"The text under the bars that opens this window.")
   h.slider("healerScale", N"Frame scale (%)", 50, 200, N"Size of the whole frame; 100 is normal.")
@@ -186,6 +194,17 @@ Tabs[2] = { label = N"Bars", hint = N"Size, spacing, colours and dimming of the 
     N"The frame's corners follow the bars' with the space around the bars added, so both curves line up.")
   h.slider("healerRoundRadius", N"Corner radius", 1, 15, N"Pixels; at most half the bar height.")
   h.colour("healerBorderColour", N"Border colour", N"Colour of the line around each bar.")
+  page:heading(N"Role icons")
+  local function rolesOn() return Q.Get("healerRoleIcons") end
+  page:checkbox(N"Show role icons", N"Blizzard's role symbol on each bar.", 0, rolesOn,
+    function(value) Q.Set("healerRoleIcons", value); page.refreshLayout() end,
+    N"Only players with an assigned role have one.")
+  local finish = page:collapsible(rolesOn)
+  h.multi("healerRoleIconsHidden", N"Roles with an icon", H.ROLES, N"Pick the roles; click one to switch it.")
+  h.slider("healerRoleIconSize", N"Icon size (% of bar height)", 10, 100, N"Size of the role icons.")
+  h.slider("healerRoleIconX", N"Icon distance from the left", -20, 300, N"Pixels; below 0 it sticks out of the bar.")
+  h.slider("healerRoleIconY", N"Icon distance from the top", -20, 100, N"Pixels; below 0 it sticks out of the bar.")
+  finish()
   page:heading(N"Aggro and heals")
   h.option("healerAggro", N"Aggro dots", N"Dots in the top corners of a player with aggro.",
     N"2 dots: high threat, about to pull. 3 dots: the player is tanking. Shows only what the game reports.")
@@ -226,6 +245,14 @@ Tabs[3] = { label = N"Text", hint = N"Fonts, sizes and what the bars say.", buil
     { key = "2", label = N"Short, 2 decimals" }, { key = "full", label = N"Full number" } }, N"How big numbers are shortened.")
   h.choice("healerHealthColour", N"Health text colour", { { key = "class", label = N"Class colour" },
     { key = "white", label = N"White" } }, N"Colour of the health number.")
+  page:heading(N"Status texts")
+  local function statusOn() return Q.Get("healerStatus") end
+  page:checkbox(N"Show status texts", N"OOR, DC, RIP and more at the health number.", 0, statusOn,
+    function(value) Q.Set("healerStatus", value); page.refreshLayout() end,
+    N"OOR stands before the health number, the other texts replace it. They also show without a health number.")
+  local finish = page:collapsible(statusOn)
+  h.multi("healerStatusHidden", N"Texts shown", H.STATUSES, N"Pick the texts; click one to switch it.")
+  finish()
   for _, kind in ipairs({ { "healerDebuff", N"Debuff icon text" }, { "healerBuff", N"Buff icon text" } }) do
     page:heading(kind[2])
     h.choice(kind[1] .. "Font", N"Font", ICON_FONTS, N"Typeface of time and stacks.")
@@ -367,6 +394,8 @@ Tabs[6] = { label = N"Spells", hint = N"What each mouse button casts, with Shift
   again:SetPoint("RIGHT", -10, 0)
   page:shareHelp(row, again)
   again:SetScript("OnClick", function() if H.Import and H.Import() then page.refreshAll() end end)
+  h.option("healerResurrect", N"Left click resurrects the dead", N"Out of combat, if you know a resurrection spell.",
+    N"Replaces only the plain left click, and only while the player is dead. Druids use Revive, or Rebirth without it.")
   h.option("healerCastOnDown", N"Cast on key down", N"Casts when you press the button, not when you release it.")
   h.option("healerClickTabs", N"Modifier buttons", N"A button per modifier at the top; shows one at a time.",
     N"Off: all modifiers in one long list.")

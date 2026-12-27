@@ -7,7 +7,7 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.3.6
+## Version: 1.3.7
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -15,16 +15,21 @@ Init.lua
 Data\HealerData.lua
 Modules\Healer\HealerUnits.lua
 Modules\Healer\HealerLayout.lua
+Modules\Healer\HealerStatus.lua
+Modules\Healer\HealerRange.lua
 Modules\Healer\HealerText.lua
 Modules\Healer\HealerAuras.lua
 Modules\Healer\HealerShield.lua
 Modules\Healer\HealerBinds.lua
+Modules\Healer\HealerResurrect.lua
 Modules\Healer\HealerImport.lua
 Modules\Healer\HealerRound.lua
+Modules\Healer\HealerRole.lua
 Modules\Healer\HealerView.lua
 Modules\Healer\HealerAuraView.lua
 Modules\Healer\HealerTooltip.lua
 Modules\Healer\HealerFrames.lua
+Modules\Healer\HealerBlizzard.lua
 Modules\Healer\HealerCompare.lua
 Settings\HealerSpellList.lua
 Settings\HealerSpellPicker.lua

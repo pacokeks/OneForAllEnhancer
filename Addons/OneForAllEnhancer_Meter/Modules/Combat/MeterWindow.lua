@@ -57,19 +57,52 @@ end
 -- The tooltip of a row: the player's spells in this display, or the events before a death.
 local function spellTooltip(win, row, mode)
   local spells, total, mobs = Meter.Spells(mode.key, win.cfg.segment, row.guid, row.creatureID)
-  for i = 1, math.min(#spells, 12) do
-    local s = spells[i]
-    local right = Meter.Short(s.total)
-    if not core.secret(total) and not core.secret(s.total) and total and s.total and total > 0 then
-      right = ("%s (%.1f%%)"):format(right, s.total / total * 100)
-    end
-    GameTooltip:AddDoubleLine(iconText(s.icon) .. tostring(s.name or s.id), right, 1, 1, 1, 1, 1, 1)
+  local function amount(value)
+    local text = Meter.Short(value)
+    if core.secret(total) or core.secret(value) or not (total and value and total > 0) then return text end
+    return ("%s (%.1f%%)"):format(text, value / total * 100)
+  end
+  local named = {} -- an enemy's list may name only its attackers, no spells
+  for _, s in ipairs(spells) do
+    if s.name or not s.unit then named[#named + 1] = s end
+  end
+  for i = 1, math.min(#named, 12) do
+    local s = named[i]
+    local name = tostring(s.name or s.id)
+    if s.unit and not s.share then name = ("%s (%s)"):format(name, Meter.DisplayName(s.unit)) end
+    GameTooltip:AddDoubleLine(iconText(s.icon) .. name, amount(s.total), 1, 1, 1, 1, 1, 1)
     for id, count in pairs(s.casts or {}) do
       local name = core.SpellInfo(id)
       GameTooltip:AddDoubleLine("   → " .. (name or tostring(id)), count .. "x", 0.75, 0.75, 0.75, 0.75, 0.75, 0.75)
     end
   end
   if #spells == 0 then GameTooltip:AddLine(L["No spells recorded."], 0.7, 0.7, 0.7) end
+  local units = mode.units and Meter.Units(spells) or {}
+  if #units > 0 then
+    if #named > 0 then GameTooltip:AddLine(" ") end
+    GameTooltip:AddLine(L[mode.units], 1, 0.82, 0)
+    for i = 1, math.min(#units, 12) do
+      GameTooltip:AddDoubleLine(Meter.DisplayName(units[i].name), amount(units[i].total), 1, 1, 1, 1, 1, 1)
+    end
+  end
+  if mode.targets and Q.Get("meterTargets") and not core.secret(row.guid) then
+    local held, key = core.KeyHeld("meterTargetsKey")
+    GameTooltip:AddLine(" ")
+    if not held then
+      GameTooltip:AddLine(L["Hold %s to see the enemies hit."]:format(key), 0.6, 0.6, 0.6)
+    else
+      GameTooltip:AddLine(L["Enemies hit"], 1, 0.82, 0)
+      local targets = Meter.Targets(win.cfg.segment, row.name)
+      for i = 1, math.min(#targets, 12) do
+        GameTooltip:AddDoubleLine(targets[i].name, amount(targets[i].total), 1, 1, 1, 1, 1, 1)
+        for n = 1, math.min(#targets[i].spells, 5) do
+          local s = targets[i].spells[n]
+          GameTooltip:AddDoubleLine("   " .. iconText(s.icon) .. s.name, amount(s.total), 0.75, 0.75, 0.75, 0.75, 0.75, 0.75)
+        end
+      end
+      if #targets == 0 then GameTooltip:AddLine(L["No enemies recorded."], 0.7, 0.7, 0.7) end
+    end
+  end
   if mobs and #mobs > 0 then
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(L["Enemies killed"], 1, 0.82, 0)
@@ -109,6 +142,8 @@ local function rowEnter(bar)
   else GameTooltip:AddDoubleLine(L[mode.label], Meter.RightText(mode, row), 1, 1, 1, 1, 1, 1) end
   GameTooltip:Show()
 end
+
+core.ShowRowTooltip = rowEnter
 
 local function dragScripts(frame, win)
   frame:RegisterForDrag("LeftButton")
@@ -176,6 +211,7 @@ function core.NewWindow(cfg)
   win.clockText = title:CreateFontString(nil, "OVERLAY")
   win.clockText:SetJustifyH("RIGHT")
   frame:SetScript("OnSizeChanged", function() win:Refresh() end)
+  core.BuildScroll(win)
   core.BuildToolbar(win)
   core.BuildControls(win)
   win:ApplyLook()
@@ -268,8 +304,8 @@ function Window:Refresh()
   local mode = core.Mode(cfg)
   if not mode then return end
   local threat = mode.key == "threat"
-  local fit = threat and core.RowsThatFit(self.frame:GetHeight())
-  local rows, top, duration = Meter.Rows(mode.key, cfg.segment, fit)
+  local fit = core.RowsThatFit(self.frame:GetHeight())
+  local rows, top, duration = Meter.Rows(mode.key, cfg.segment)
   local title = L[mode.label]
   local tracker = mode.key == "kicktracker"
   if tracker ~= (self.tracker or false) or threat ~= (self.threat or false) then
@@ -285,7 +321,6 @@ function Window:Refresh()
   local clock = Meter.Clock(duration)
   self.titleText:SetText(title)
   self.clockText:SetText(clock ~= "" and ("[" .. clock .. "]") or "")
-  fit = fit or core.RowsThatFit(self.frame:GetHeight())
   local width, offset = nil, 0
   if tracker then
     width = math.min(40, math.floor((self.frame:GetWidth() - 32) / 4))
@@ -293,9 +328,12 @@ function Window:Refresh()
     trackerHeader(self, fit, width)
     if fit > 1 then fit, offset = fit - 1, ROW_H + GAP end
   end
+  local scroll = core.Scroll(self, mode.key .. tostring(cfg.segment), #rows, fit)
+  -- unscrolled, the threat list keeps your own row in sight
+  if threat and scroll == 0 then rows, top = Meter.Rows(mode.key, cfg.segment, fit) end
   if not core.secret(top) and (type(top) ~= "number" or top <= 0) then top = 1 end
   for i = 1, math.max(fit, #self.rows) do
-    local row = rows[i]
+    local row = rows[i + scroll]
     local bar = self.rows[i]
     if row and i <= fit then
       bar = bar or newRow(self, i)
@@ -310,7 +348,7 @@ function Window:Refresh()
       else
         local name = Meter.DisplayName(row.name)
         if row.pet then name = L["%s (pet)"]:format(name) end
-        bar.left:SetText(("%d. %s"):format(row.rank or i, name))
+        bar.left:SetText(("%d. %s"):format(row.rank or i + scroll, name))
       end
       if bar.countWidth ~= width or (bar.offset or 0) ~= offset then
         bar.countWidth, bar.offset = width, offset

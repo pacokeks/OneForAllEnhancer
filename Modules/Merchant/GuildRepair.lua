@@ -2,17 +2,11 @@ local _, enhancer = ...
 local FLT = enhancer.OneForAll
 if not (FLT and FLT.QoL and GetRepairAllCost and RepairAllItems and C_Timer and enhancer.OptionEvents) then return end
 local Q, L = FLT.QoL, FLT.L
-local get = Q.Get
-local handled, pending
+local key = enhancer.Standalone and "autoRepair" or "enhancerAutoRepair"
+local pending
 
--- OneForAll reads autoRepair immediately after opening the merchant and before selling junk.
--- Suppress that one purchase while the guild option owns the bill.
-local function merchantGet(key)
-  if key == "autoRepair" and Q._merchantOpen and not handled then
-    handled = true
-    return false
-  end
-  return get(key)
+local function enabled()
+  return Q.Get(key) and (enhancer.Standalone or not Q.Get("autoRepair"))
 end
 
 local function repair(frame, event)
@@ -26,11 +20,11 @@ local function repair(frame, event)
   end
   if event == "MERCHANT_CLOSED" then
     frame:UnregisterEvent("PLAYER_MONEY")
-    handled, pending = nil, nil
+    pending = nil
     return
   end
   if pending then return end
-  if not get("autoRepair") or IsShiftKeyDown() or InCombatLockdown() or not CanMerchantRepair() then return end
+  if not enabled() or IsShiftKeyDown() or InCombatLockdown() or not CanMerchantRepair() then return end
   local cost, possible = GetRepairAllCost()
   if not possible or not cost or cost <= 0 then return end
   local guild = Q.Get("guildRepair") and CanGuildBankRepair and CanGuildBankRepair()
@@ -39,8 +33,8 @@ local function repair(frame, event)
     if guild and pending ~= bill then return end
     pending = nil
     frame:UnregisterEvent("PLAYER_MONEY")
-    if InCombatLockdown() or not MerchantFrame or not MerchantFrame:IsShown() or not get("autoRepair")
-        or guild and not Q.Get("guildRepair") then return end
+    if not enabled() or InCombatLockdown() or not CanMerchantRepair() then return end
+    if guild and (not Q.Get("guildRepair") or not MerchantFrame or not MerchantFrame:IsShown()) then return end
     local left = GetRepairAllCost()
     if not left or left > cost then return end
     -- Server-side guild repairs can already include the personal remainder.
@@ -61,12 +55,4 @@ local function repair(frame, event)
   else pay() end
 end
 
-if enhancer.Standalone then
-  enhancer.OptionEvents("autoRepair", "MERCHANT_SHOW MERCHANT_CLOSED", repair, function() pending = nil end)
-else
-  enhancer.OptionEvents("guildRepair", "MERCHANT_SHOW MERCHANT_CLOSED", repair, function(on)
-    handled, pending = nil, nil
-    if on and Q.Get == get then Q.Get = merchantGet
-    elseif not on and Q.Get == merchantGet then Q.Get = get end
-  end)
-end
+enhancer.OptionEvents(key, "MERCHANT_SHOW MERCHANT_CLOSED", repair, function() pending = nil end)

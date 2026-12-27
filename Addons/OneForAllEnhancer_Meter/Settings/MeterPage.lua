@@ -7,6 +7,8 @@ if not (FLT and Settings and Meter and Meter.SetEnabled) then return end
 local Q, L, UI = FLT.QoL, FLT.L, FLT.UI
 local function N(text) return text end -- texts passed on to page:row
 
+local KEYS = { { key = "SHIFT", label = N"Shift" }, { key = "ALT", label = N"Alt" }, { key = "CTRL", label = N"Ctrl" } }
+
 local function button(holder, label, width, onClick, anchor)
   local b = UI.GoldButton(holder, L[label], width, 22, nil, 11)
   if anchor then b:SetPoint("RIGHT", anchor, "LEFT", -8, 0) else b:SetPoint("RIGHT", -10, 0) end
@@ -47,6 +49,29 @@ function Settings.pages.meter(page)
     function() return Q.Get("meterFirstName") end, function(value) Q.Set("meterFirstName", value); Meter.Refresh() end)
   page:checkbox("Keep meter windows on screen", "Windows and their groups stop at the edge of the game window.", nil,
     function() return Q.Get("meterClampToScreen") end, function(value) Q.Set("meterClampToScreen", value); Meter.ApplyLook() end)
+  -- collapsible blocks follow each other; the builder cannot nest them
+  local function toggle(label, description, key, tip)
+    page:checkbox(label, description, nil, function() return Q.Get(key) end,
+      function(value) Q.Set(key, value); page.refreshLayout() end, tip)
+  end
+  toggle(N"Scroll with the mouse wheel", N"When more players are listed than the window shows.", "meterScroll",
+    N"The wheel only scrolls while the mouse is over a window with more players. Otherwise it zooms the camera as usual.")
+  finish()
+  local function scrolls() return enabled() and Q.Get("meterScroll") end
+  finish = page:collapsible(scrolls)
+  toggle(N"Scroll only with a key held", N"Without the key, the mouse wheel zooms the camera.", "meterScrollModifier")
+  finish()
+  finish = page:collapsible(function() return scrolls() and Q.Get("meterScrollModifier") end)
+  page:picker(page:row(N"Scroll key", N"Hold this key to scroll."), 110, KEYS, "meterScrollKey")
+  finish()
+  finish = page:collapsible(enabled)
+  toggle(N"Enemies hit in the tooltip", N"Hold a key over a player in Damage or DPS.", "meterTargets",
+    N"Lists the enemies the player damaged and how much each one took. Only outside combat, because WoW hides these details during a fight.")
+  finish()
+  finish = page:collapsible(function() return enabled() and Q.Get("meterTargets") end)
+  page:picker(page:row(N"Key for the enemies hit", N"Hold this key while the tooltip is open."), 110, KEYS, "meterTargetsKey")
+  finish()
+  finish = page:collapsible(enabled)
   local speed = page:row("Update interval", "Seconds between updates.", nil, "Lower values update the numbers more often in combat. Out of combat, the windows update when something changes, otherwise about every two seconds. Threat has its own interval.")
   page:slider(speed, 0.2, 3, function() return Q.Get("meterUpdateSpeed") or 0.5 end,
     function(value) Q.Set("meterUpdateSpeed", value) end, 0.1)

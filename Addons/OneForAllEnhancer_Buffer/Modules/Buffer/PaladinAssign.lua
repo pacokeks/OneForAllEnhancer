@@ -38,20 +38,11 @@ local function entries(field, key)
   return found
 end
 
--- The spell this paladin casts for a key: Greater Blessing when known, else the normal one.
+-- Advertise learned spells independently of the active template.
 function PA.Preferred(kind, key)
   for _, entry in ipairs(entries(kind == "aura" and "aura" or "bless", key)) do
     if B.Known(entry) then return entry end
   end
-end
-
-function PA.Allows(entry, class)
-  local mine = PA.Mine()
-  if entry.bless then
-    return class ~= nil and mine.blessings[class] == entry.bless and PA.Preferred("bless", entry.bless) == entry
-  end
-  if entry.aura then return mine.aura == entry.aura and PA.Preferred("aura", entry.aura) == entry end
-  return true
 end
 
 function PA.KnownKeys()
@@ -94,6 +85,37 @@ local function forEachGroupUnit(fn)
   elseif IsInGroup() then
     for index = 1, 4 do fn("party" .. index) end
   end
+end
+
+-- One roster count per scan. Raid tokens already include the caster.
+local function classCounts()
+  local counts = {}
+  local function count(unit)
+    if not UnitExists(unit) then return end
+    local _, class = UnitClass(unit)
+    if class then counts[class] = (counts[class] or 0) + 1 end
+  end
+  if not IsInRaid() then count("player") end
+  forEachGroupUnit(count)
+  return counts
+end
+
+function PA.Allows(entry, class, scan)
+  local mine = PA.Mine()
+  if entry.bless then
+    if not class or mine.blessings[class] ~= entry.bless or not B.Known(entry) then return false end
+    local options = B.Options(entry)
+    if not options.on or not entry.greater then return options.on end
+    if options.raidOnly and not IsInRaid() then return false end
+    if options.threeClass then
+      scan = scan or {}
+      scan.classCounts = scan.classCounts or classCounts()
+      return (scan.classCounts[class] or 0) >= 3
+    end
+    return true
+  end
+  if entry.aura then return mine.aura == entry.aura and PA.Preferred("aura", entry.aura) == entry end
+  return true
 end
 
 -- Resolve a bare first name only when it identifies one group member.

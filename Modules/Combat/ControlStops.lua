@@ -75,8 +75,8 @@ local function aura(cast, info, added)
 end
 
 local function resolve(cast)
-  if casts[cast.guid] ~= cast then return end
-  casts[cast.guid] = nil
+  if casts[cast.key] ~= cast then return end
+  casts[cast.key] = nil
   if cast.ambiguous or cast.success or (not cast.finish and not cast.failed) then return end
   -- Full aura updates have no addedAuras. Only accept freshly applied debuffs.
   local scan = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
@@ -90,7 +90,7 @@ local function resolve(cast)
   end
   if not cast.at or math.abs(cast.ended - cast.at) > WINDOW then
     for _, use in ipairs(used) do
-      if use.target == cast.guid and math.abs(use.at - cast.ended) <= WINDOW then
+      if (use.target == cast.guid or cast.endedOn[use.target]) and math.abs(use.at - cast.ended) <= WINDOW then
         applied(cast, use.source, use.ability, nil, use.at)
       end
     end
@@ -111,15 +111,27 @@ local function combatLog()
 end
 
 -- A group member's own control spell on their target. In combat it is the only proof left of who stopped a cast:
--- the interrupter and the aura's source are secret then.
+-- the interrupter and the aura's source are secret then. The mob's GUID is secret too, so the player's target is
+-- remembered as the unit token "target", which the broken cast also reports.
+-- shortcut: in combat only the player's own control spell on their target counts; the client hides group members'
+-- spells and whom a focus or mouseover cast hit. Extend it once the client shows them.
 local function controlCast(unit, source, ability)
   if not (unit == "player" or unit:match("^party%d+$") or unit:match("^raid%d+$")) then return end
   if secret(ability) or not ability or not stops.IsControl(ability) then return end
-  local target = UnitGUID(unit .. "target")
-  if secret(target) or not target then return end
+  local target = UnitGUID(unit == "player" and "target" or unit .. "target")
+  if secret(target) then target = unit == "player" and "target" or nil end
+  if not target then return end
   local now = GetTime()
   for i = #used, 1, -1 do if now - used[i].at > 1 then table.remove(used, i) end end
   used[#used + 1] = { source = source, ability = ability, target = target, at = now }
+end
+
+-- The followed cast an event belongs to: by the cast bar ID, which is never secret, else by the mob's GUID.
+local function find(guid, bar)
+  if bar then
+    for _, cast in pairs(casts) do if cast.bar == bar then return cast end end
+  end
+  return guid and casts[guid]
 end
 
 if not (UnitGUID and UnitCastingInfo and GetTime and C_Timer and C_Timer.After) then return end
@@ -129,7 +141,7 @@ for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START",
     "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_AURA", "UNIT_SPELLCAST_FAILED",
     "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do frame:RegisterEvent(event) end
 if CombatLogGetCurrentEventInfo then frame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
-frame:SetScript("OnEvent", function(_, event, unit, id, spell, by)
+frame:SetScript("OnEvent", function(_, event, unit, id, spell, by, bar)
   if not (stops.tracker or stops.meter) then return end
   if event == "PLAYER_REGEN_ENABLED" then
     for guid, cast in pairs(casts) do if not cast.ended then casts[guid] = nil end end
@@ -139,28 +151,34 @@ frame:SetScript("OnEvent", function(_, event, unit, id, spell, by)
   if event == "COMBAT_LOG_EVENT_UNFILTERED" then combatLog(); return end
   if secret(unit) or not unit or (event == "UNIT_AURA" and not next(casts)) then return end
   local guid = UnitGUID(unit)
-  if secret(guid) or not guid then return end
-  local cast = casts[guid]
-  if event == "UNIT_SPELLCAST_SUCCEEDED" and not cast then controlCast(unit, guid, spell); return end
+  if secret(guid) then guid = nil elseif not guid then return end
+  if event == "UNIT_AURA" then by = nil -- by: the interrupter on these two events, the cast bar ID on the others
+  elseif event ~= "UNIT_SPELLCAST_INTERRUPTED" and event ~= "UNIT_SPELLCAST_CHANNEL_STOP" then by, bar = nil, by end
+  if secret(bar) then bar = nil end
+  local cast = find(guid, bar)
+  if event == "UNIT_SPELLCAST_SUCCEEDED" and not cast and guid then controlCast(unit, guid, spell); return end
   if event == "UNIT_AURA" then
     if cast and not protected(id) and id and not protected(id.addedAuras) then
       for _, info in ipairs(id.addedAuras or {}) do aura(cast, info, true) end
     end
     return
   end
-  if secret(id) or not id then return end
+  if secret(id) then id = nil end
+  if not id and not bar then return end
   if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
-    if cast and cast.id == id then return end
+    if cast and (bar and cast.bar == bar or id and cast.id == id) then return end
     local hostile = UnitCanAttack and UnitCanAttack("player", unit)
     if secret(hostile) or not hostile then return end
     local mob = UnitName(unit)
-    cast = { id = id, unit = unit, guid = guid, channel = event == "UNIT_SPELLCAST_CHANNEL_START" }
+    cast = { id = id or bar, bar = bar, key = guid or bar, unit = unit, guid = guid, endedOn = {},
+      channel = event == "UNIT_SPELLCAST_CHANNEL_START" }
+    if not cast.key then return end
     if not secret(spell) then cast.spell = spell end
     if not secret(mob) then cast.mob = mob end
-    casts[guid] = cast
-  elseif not cast or cast.id ~= id then return end
+    casts[cast.key] = cast
+  elseif not cast or not (bar and cast.bar == bar or id and cast.id == id) then return end
   if event == "UNIT_SPELLCAST_SUCCEEDED" then
-    if not cast.channel then cast.success = true; casts[guid] = nil end
+    if not cast.channel then cast.success = true; casts[cast.key] = nil end
   elseif event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED"
       or event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
     -- STOP can arrive before the explicit failure for the same cast.
@@ -168,9 +186,12 @@ frame:SetScript("OnEvent", function(_, event, unit, id, spell, by)
     if event == "UNIT_SPELLCAST_INTERRUPTED" then
       if by and not secret(by) then cast.by = by end -- secret in combat: the aura or the control cast still proves it
     end
+    cast.endedOn[unit] = true
     if cast.ended then return end
     cast.ended = GetTime()
-    if cast.finish and cast.finish - cast.ended < 0.05 then casts[guid] = nil; return end
+    -- A channel's end time is secret in combat: a control spell landing just then is what ended it.
+    if cast.channel and not cast.finish then cast.failed = true end
+    if cast.finish and cast.finish - cast.ended < 0.05 then casts[cast.key] = nil; return end
     cast.tracker, cast.meter = stops.tracker, stops.meter
     C_Timer.After(WINDOW, function() resolve(cast) end)
   else

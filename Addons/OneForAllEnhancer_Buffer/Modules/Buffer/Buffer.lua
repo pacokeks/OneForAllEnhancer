@@ -102,7 +102,7 @@ function B.Options(entry, template)
   local options = templates[template][key]
   if not options then
     local skip = entry.skip or ""
-    options = { on = false, mh = true, oh = false, classes = { PET = not skip:find("PET", 1, true) } }
+    options = { on = entry.bless ~= nil, mh = true, oh = false, classes = { PET = not skip:find("PET", 1, true) } }
     for _, class in ipairs(B.CLASSES) do options.classes[class] = not skip:find(class, 1, true) end
     templates[template][key] = options
   end
@@ -122,7 +122,8 @@ function B.Label(entry)
     local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(first)
     return name or ("item:" .. first)
   end
-  return spellName(entry[1]) or ("spell:" .. entry[1])
+  local name = spellName(entry[1])
+  if name and name:find("%S") and not name:match("^spell:%s*%d+$") then return name end
 end
 
 -- The spell's or the first item's icon (texture id or path), nil while unknown.
@@ -161,7 +162,7 @@ local function rebuildRanks()
   end
 end
 
-local list
+local list, removed
 function B.Invalidate() ranks, list = nil, nil end
 
 local function knownRanks(entry)
@@ -230,7 +231,25 @@ function B.List()
       return ra < rb
     end)
   end
+  removed = {}
+  local gone = B.Settings().removed or {}
+  for index = #list, 1, -1 do
+    if gone[B.Key(list[index])] then table.insert(removed, 1, table.remove(list, index)) end
+  end
   return list
+end
+
+-- The buffs the player took off the list: not cast, not reminded, in no template. Their settings stay saved.
+function B.Removed()
+  B.List()
+  return removed
+end
+
+function B.SetRemoved(entry, on)
+  local settings = B.Settings()
+  settings.removed = settings.removed or {}
+  settings.removed[B.Key(entry)] = on or nil
+  list = nil
 end
 
 -- Moves a buff to a new place in the list and saves the whole order.

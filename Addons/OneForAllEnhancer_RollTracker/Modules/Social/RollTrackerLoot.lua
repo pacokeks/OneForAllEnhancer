@@ -39,6 +39,36 @@ function LT.RollsEnabled() return RT.Enabled() and Q.Get("rollLootRolls") and tr
 function LT.List() return data().loot end
 function LT.RollContainer() return data().rolls end
 
+-- Loot rolls ------------------------------------------------------------------------------------------------------------------
+-- OneForAll reads "Gewonnen von NAME: ITEM" (German client) up to the last ": ", which cuts items like "Muster: Robe" in
+-- two, and the roll never ends. A no-break space after the colon in the item's name keeps the name whole.
+local LR = FLT.LootRolls
+if LR and LR.OnChat then
+  local onChat = LR.OnChat
+  function LR.OnChat(container, text)
+    if type(text) == "string" then
+      text = text:gsub("|h%[[^%]|]*%]|h", function(name) return (name:gsub(": ", ":\194\160")) end)
+    end
+    return onChat(container, text)
+  end
+end
+
+LT.STALE = 300 -- seconds; no roll runs that long
+-- Rolls whose winner line never came: the best roll won (need before greed). A tie or no known roll stays open.
+function LT.Settle()
+  for _, entry in ipairs(data().rolls.rolls or {}) do
+    if not entry.done and time() - (entry.t or 0) > LT.STALE then
+      local winner, top, tie
+      for _, player in ipairs(entry.p or {}) do
+        local rank = player.r and player.r + (player.k == "need" and 1000 or 0)
+        if rank and (not top or rank > top) then winner, top, tie = player.n, rank, false
+        elseif rank and rank == top then tie = true end
+      end
+      if winner and not tie then entry.done, entry.winner = true, winner end
+    end
+  end
+end
+
 -- Loot lines ----------------------------------------------------------------------------------------------------------------
 -- "x3" lines first: the plain pattern would read "item|rx3" as the item.
 local OTHERS, MINE = {}, {}
@@ -197,7 +227,7 @@ function LT.OnEvent(_, event, text, isReload)
     RT.Clear()
     return
   end
-  if event == "PLAYER_LOGIN" then data(); LT.Apply(); return end
+  if event == "PLAYER_LOGIN" then data(); LT.Settle(); LT.Apply(); return end
   local LR = FLT.LootRolls
   if event == "START_LOOT_ROLL" then
     if LR and LT.RollsEnabled() then LR.OnStart(data().rolls, text); changed() end

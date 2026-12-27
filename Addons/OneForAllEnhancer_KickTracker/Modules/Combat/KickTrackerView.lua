@@ -103,7 +103,7 @@ function KT.SetCounts(counts, data)
   for kind, count in pairs(counts) do
     local live = data.live and data.live[kind]
     if live then -- the running fight, maybe secret: shown, never added (like the DamageMeter)
-      count:SetText(("%d|cff33ff33+%s|r"):format(data[kind], live[1]))
+      count:SetText(("%d|cff33ff33+%s|r"):format(data[kind] - (live.own or 0), live[1]))
     else
       count:SetText(data[kind] > 0 and data[kind] or "|cff6666660|r")
     end

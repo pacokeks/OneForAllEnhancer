@@ -89,8 +89,10 @@ function Settings.pages.enhancer(page)
   end
 
   page:heading("NPCs & Vendors")
-  page:option("autoRepair", "Repair automatically at merchants", "Hold Shift to skip repairs. Shares OneForAll’s repair setting.")
+  local finishRepair = withOneForAll and page:collapsible(function() return not Q.Get("autoRepair") end)
+  page:option(withOneForAll and "enhancerAutoRepair" or "autoRepair", "Repair automatically at merchants", "Hold Shift to skip repairs.")
   page:option("guildRepair", "Use guild funds first and show the cost split", "Your own money covers any remaining cost.", 16)
+  if finishRepair then finishRepair() end
   page:option("skipNPCDialogs", "Skip service NPC dialogs", "Use Shift to pause. Existing service choices still apply.")
   page:option("skipAnyGossip", "Also select any single free option without quests", "May start an event immediately. Hold Shift to choose manually.", 16)
   if withOneForAll then
@@ -157,6 +159,7 @@ function Settings.pages.enhancer(page)
     tips.questObjectGlow)
 
   page:heading("Group & Chat")
+  page:option("raidClassNames", "Class-colored player names", "Colors names on Blizzard raid frames, including raid-style party frames.")
   page:option("hidePartySidebar", "Hide party sidebar", "Hide the panel and arrow in parties. Changes wait until combat ends.", nil,
     "Changes made in combat take effect when combat ends.")
   page:option("hideRaidSidebar", "Also hide the sidebar in raids", "Requires Hide party sidebar. Also hides raid controls.", 16)

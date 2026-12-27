@@ -70,6 +70,12 @@ function Settings.pages.buffer(page)
   page:option("bufferTarget", "Buff your target first", "A friendly player you target is buffed before your group.")
   page:option("bufferGroupOnly", "Buff group only", "Players outside your group are not buffed, even when you target them.")
   page:option("bufferSaveReagents", "Save reagents", "Party buffs with a reagent only when two or more need them.")
+  page:option("bufferOwnGroupFirst", "Own group first", "Buff your raid subgroup before other groups and outside targets.")
+  if select(2, UnitClass("player")) == "PRIEST" then
+    local size = page:row("Prayer in groups from", "Players per party or raid subgroup, including you.", nil, "At the selected group size, Prayer of Fortitude overrides Save reagents even if only one buff is missing. Uses candles.")
+    page:slider(size, 2, 5,
+      function() return Q.Get("bufferPrayerSize") end, function(value) Q.Set("bufferPrayerSize", value) end)
+  end
   local rebuff = page:row("Rebuff time", "Seconds left on a buff before it is cast again.")
   page:slider(rebuff, 0, 600,
     function() return Q.Get("bufferRebuffTime") end, function(value) Q.Set("bufferRebuffTime", value) end, 5)
