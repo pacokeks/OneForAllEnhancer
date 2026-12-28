@@ -134,6 +134,8 @@ owner:SetScript("OnEvent", function(_, event, unit, message)
       B.UpdateTemplate()
       B.Refresh()
     end
+  elseif event == "BAG_UPDATE_DELAYED" then
+    B.BagsChanged()
   elseif event == "SPELLS_CHANGED" then
     B.Invalidate()
   elseif event == "UNIT_SPELLCAST_FAILED" then
@@ -150,7 +152,7 @@ owner:SetScript("OnEvent", function(_, event, unit, message)
 end)
 for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
   "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "UNIT_SPELLCAST_FAILED",
-  "UI_ERROR_MESSAGE" }) do
+  "UI_ERROR_MESSAGE", "BAG_UPDATE_DELAYED" }) do
   owner:RegisterEvent(event)
 end
 -- role changes switch the template, mounting frees the wheel at once instead of on the next tick;

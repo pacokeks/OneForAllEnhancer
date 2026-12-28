@@ -7,6 +7,7 @@ local Q = FLT.QoL
 -- Keep frames seen while disabled too, so both toggle directions apply immediately.
 local originals = {}
 local function update(frame)
+  if frame:IsForbidden() then return end
   local name = frame.name
   if not name then return end
   local original = originals[frame]

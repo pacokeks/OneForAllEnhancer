@@ -143,6 +143,13 @@ local function newButton(index)
   button.edge = CreateFrame("Frame", nil, button, "BackdropTemplate")
   button.edge:SetAllPoints()
   button.edge:SetFrameLevel(button:GetFrameLevel())
+  -- the line around a player being resurrected: over the bar and its icons, under the texts
+  button.raise = CreateFrame("Frame", nil, button, "BackdropTemplate")
+  button.raise:SetAllPoints()
+  button.raise:SetFrameLevel(button:GetFrameLevel() + 10)
+  button.raise:Hide()
+  button:HookScript("PreClick", H.BeforeMenuClick)
+  button:HookScript("PostClick", H.AfterMenuClick)
   button:HookScript("OnShow", queueFit)
   button:HookScript("OnHide", queueFit)
   if H.HookTooltip then H.HookTooltip(button) end
@@ -200,6 +207,11 @@ local function styleButton(button)
   button.edge:SetBackdropBorderColor(colour[1], colour[2], colour[3], alpha)
   -- rounded: a rounded line around the bar, its curve concentric with the bar's corners
   H.RoundRing(button.edge, 0, edge, radius > 0 and radius + edge or 0, { colour[1], colour[2], colour[3], alpha })
+  -- at least 2 pixels, so it also shows without a normal border
+  local raise, width = Q.Get("healerRaiseColour"), math.max(edge, 2)
+  button.raise:SetBackdrop(radius == 0 and { edgeFile = WHITE, edgeSize = width } or nil)
+  button.raise:SetBackdropBorderColor(raise[1], raise[2], raise[3], 1)
+  H.RoundRing(button.raise, 0, width, radius > 0 and radius + edge or 0, raise)
   button.health:ClearAllPoints()
   button.health:SetPoint("TOPLEFT", edge, -edge)
   button.health:SetPoint("TOPRIGHT", -edge, -edge)
@@ -442,6 +454,7 @@ function H.Paint(button)
   button.offline = not online
   local healthText, dead = H.HealthText(unit, Q.Get("healerHealthText"), Q.Get("healerNumbers"))
   button.back:SetShown(Q.Get("healerDarkBack") and (not online or dead) or false)
+  button.raise:SetShown(Q.Get("healerRaiseBorder") and H.BeingRaised(unit) or false)
   local deadColour = dead and Q.Get("healerRedDead") and DEAD_TEXT
   paintPower(button, unit)
   paintPrediction(button, unit)

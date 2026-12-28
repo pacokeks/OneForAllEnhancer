@@ -34,6 +34,7 @@ local function switch(cvar, value, on)
     end
 end
 enhancer.OptionEvents("muteLuaErrors", "", nil, function(on) switch("scriptErrors", "0", on) end)
+enhancer.OptionEvents("disableDrunkGlow", "", nil, function(on) switch("ffxGlow", "0", on) end)
 enhancer.OptionEvents("muteErrorSpeech", "", nil, function(on) switch("Sound_EnableErrorSpeech", "0", on) end)
 enhancer.OptionEvents("hideTutorials", "", nil, function(on)
   switch("showTutorials", "0", on)

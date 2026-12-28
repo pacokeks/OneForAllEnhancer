@@ -147,7 +147,7 @@ local function build()
     end
     if S.zoneCounts then
       GameTooltip:AddLine(L["Zone players across layers"], 1, 0.82, 0)
-      GameTooltip:AddLine(L["Click to refresh outside combat."], 1, 1, 1, true)
+      GameTooltip:AddLine(L["Click to refresh."], 1, 1, 1, true)
       if S.zoneCounts.failed then
         GameTooltip:AddLine(L["No usable /who reply. Type /layer debug for details."], 1, 0.65, 0.3, true)
       end

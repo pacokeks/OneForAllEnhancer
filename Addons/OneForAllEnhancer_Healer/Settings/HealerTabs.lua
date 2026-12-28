@@ -150,6 +150,13 @@ Tabs[1] = { label = N"General", hint = N"Which units get a bar, their order, and
   h.slider("healerScale", N"Frame scale (%)", 50, 200, N"Size of the whole frame; 100 is normal.")
   h.colour("healerFrameColour", N"Frame background colour", N"The colour behind the bars.")
   h.colour("healerFrameBorderColour", N"Frame edge colour", N"The thin line around the frame.")
+  local function menuOn() return Q.Get("healerFullMenu") end
+  page:checkbox(N"Right-click opens the menu at 100% health", N"Out of combat, without modifier keys.", 0, menuOn,
+    function(value) Q.Set("healerFullMenu", value); page.refreshLayout() end)
+  local finishMenu = page:collapsible(menuOn)
+  h.option("healerFullMenuWorld", N"In the open world", N"Outside instances.")
+  h.option("healerFullMenuDungeon", N"In dungeons", N"Excludes raids.")
+  finishMenu()
   page:heading(N"Tooltip")
   local function tooltipOn() return Q.Get("healerTooltip") end
   page:checkbox(N"Tooltip on hover", N"Health, power, debuffs and your click spells of a bar.", 0, tooltipOn,
@@ -194,6 +201,9 @@ Tabs[2] = { label = N"Bars", hint = N"Size, spacing, colours and dimming of the 
     N"The frame's corners follow the bars' with the space around the bars added, so both curves line up.")
   h.slider("healerRoundRadius", N"Corner radius", 1, 15, N"Pixels; at most half the bar height.")
   h.colour("healerBorderColour", N"Border colour", N"Colour of the line around each bar.")
+  h.option("healerRaiseBorder", N"Border while being resurrected", N"A line around a dead player someone is resurrecting.",
+    N"Shows for every healer's resurrection while it is being cast, even with the normal border off.")
+  h.colour("healerRaiseColour", N"Resurrection border colour", N"Colour of the line during a resurrection.")
   page:heading(N"Role icons")
   local function rolesOn() return Q.Get("healerRoleIcons") end
   page:checkbox(N"Show role icons", N"Blizzard's role symbol on each bar.", 0, rolesOn,

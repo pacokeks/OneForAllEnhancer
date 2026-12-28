@@ -13,6 +13,8 @@ local ALL = "WARRIOR;DRUID;SHAMAN;HUNTER;ROGUE;MAGE;PRIEST;PALADIN;WARLOCK;PET"
 local D = {}
 enhancer.BufferData = D
 
+D.awareness = { 1297774, "self", item = 275730, icon = 4638533 }
+
 -- Groups by spell ID; the scan compares spell names, so every rank and the Greater version match.
 D.groups = {
   PaladinAura = { 465, 7294, 19891, 19888, 19876, 20218 },

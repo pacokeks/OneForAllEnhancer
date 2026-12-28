@@ -243,7 +243,7 @@ local function refreshDetail()
     if key == "raidOnly" or key == "threeClass" then
       show = selected.greater == true
     elseif key == "combat" then
-      show = not assigned and not selected.custom
+      show = not assigned and not selected.custom and not selected.item
     else
       show = (items and hand) or (group and not hand and (key ~= "prayer" or selected.party))
     end
@@ -358,6 +358,7 @@ end
 function B.RefreshList()
   if not (frame and frame:IsShown()) then return end
   shown, reorderable = listed()
+  if selected and selected.item and not fullIndex(selected) and not showRemoved then selected = nil end
   for index, entry in ipairs(shown) do
     local row = rows[index] or makeRow(index)
     row.entry = entry

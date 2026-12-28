@@ -114,6 +114,7 @@ end
 
 function B.Label(entry)
   if entry.custom then return spellName(entry[1]) or entry.name end
+  if entry == D.awareness then return spellName(entry[1]) or FLT.L["Magical Awareness"] end
   if entry.items then
     local first = entry.items[1]
     -- in the client's language, like the spell names around it
@@ -128,7 +129,7 @@ end
 
 -- The spell's or the first item's icon (texture id or path), nil while unknown.
 function B.Icon(entry)
-  if entry.custom then return entry.icon end
+  if entry.custom or entry.item then return entry.icon end
   if entry.items then return C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(entry.items[1]) end
   return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(entry[1])
 end
@@ -162,7 +163,13 @@ local function rebuildRanks()
   end
 end
 
-local list, removed
+local list, removed, hasAwarenessItem
+function B.BagsChanged()
+  if not list or hasAwarenessItem == (itemCount(D.awareness.item) > 0) then return end
+  list = nil
+  if B.RefreshList then B.RefreshList() end
+end
+
 function B.Invalidate() ranks, list = nil, nil end
 
 local function knownRanks(entry)
@@ -177,7 +184,7 @@ function B.BookRanks()
 end
 
 function B.Known(entry)
-  if entry.custom then return true end
+  if entry.custom or entry.item then return true end
   if entry.items then return true end
   local found = knownRanks(entry)
   return found ~= nil and #found > 0
@@ -219,7 +226,15 @@ function B.List()
     end
   end
   -- the order the player arranged in the buff window; the scan casts in this order too
-  for _, entry in ipairs(B.Settings().custom or {}) do list[#list + 1] = entry end
+  hasAwarenessItem = itemCount(D.awareness.item) > 0
+  local offer = hasAwarenessItem
+  for _, entry in ipairs(B.Settings().custom or {}) do
+    -- Keep an existing custom source and its template choices instead of adding a second row.
+    local same = entry[1] == D.awareness[1]
+    if same then offer = false end
+    if not same or entry.item ~= D.awareness.item or hasAwarenessItem then list[#list + 1] = entry end
+  end
+  if offer then list[#list + 1] = D.awareness end
   local order = B.Settings().order
   if type(order) == "table" then
     local rank, position = {}, {}

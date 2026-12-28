@@ -169,7 +169,7 @@ local LAYOUT = { "healer", "healerLocked", "healerPos", "healerOptionsButton", "
   "healerTanksTitle", "healerHealersTitle", "healerGroupTitles", "healerStackHealers", "healerRoleIconSize",
   "healerRoleIconX", "healerRoleIconY",
   "healerSolo", "healerWidth", "healerHeight", "healerColGap", "healerRowGap", "healerPadding", "healerTexture",
-  "healerBorder", "healerBorderSize", "healerBorderColour", "healerFrameColour", "healerFrameBorderColour",
+  "healerBorder", "healerBorderSize", "healerBorderColour", "healerRaiseColour", "healerFrameColour", "healerFrameBorderColour",
   "healerFont", "healerNameSize", "healerHealthSize", "healerOutline", "healerCastOnDown", "healerRounded",
   "healerRoundRadius" }
 for _, key in ipairs(LAYOUT) do Q.On(key, H.Rebuild) end
@@ -182,7 +182,7 @@ for _, key in ipairs({ "healerBarColour", "healerCustomColour", "healerOORAlpha"
   "healerDimAlpha", "healerAlertOOC", "healerAlertIC", "healerNameChars", "healerNameColour", "healerHealthColour",
   "healerHealthText", "healerNumbers", "healerPower", "healerPowerHeight", "healerPowerManaOnly",
   "healerPowerHealersOnly", "healerIncomingHeals", "healerAbsorbs", "healerAggro", "healerAggroColour", "healerRoleIcons", "healerRoleIconsHidden",
-  "healerStatus", "healerStatusHidden", "healerDarkBack", "healerRedDead",
+  "healerStatus", "healerStatusHidden", "healerDarkBack", "healerRedDead", "healerRaiseBorder",
   "healerBuffWatch" }) do
   Q.On(key, function() if H.frame then H.PaintAll() end end)
 end

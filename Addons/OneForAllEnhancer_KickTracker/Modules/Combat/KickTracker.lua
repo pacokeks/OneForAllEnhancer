@@ -9,7 +9,7 @@ if not (dispels and FLT and FLT.QoL and FLT.L and DM and DM.GetCombatSessionFrom
 local Q, L = FLT.QoL, FLT.L
 
 -- KickTracker: counts per group member how often they interrupted a cast (kick), dispelled (dispel) and removed a debuff
--- from a friend (cleanse). Counts always come from Blizzard's damage meter
+-- from a friend (cleanse). Confirmed control stops supplement counts from Blizzard's damage meter
 -- (C_DamageMeter, as in Details and our DamageMeter): its overall Interrupts and Dispels per player and spell, pets
 -- included. Its dispel spells are the removed effects (Poison), not the spells that removed them (Cleanse).
 local KT = {}
@@ -69,6 +69,7 @@ local function startFight()
   observed, reported, pending = {}, {}, {}
 end
 function KT.Reset()
+  if KT.ClearSync then KT.ClearSync() end
   stops.CancelPending("tracker")
   startFight()
   local saved = data()
@@ -109,7 +110,7 @@ function KT.UpdateRoster()
     local name, member = UnitName(pair[1]), UnitGUID and UnitGUID(pair[1])
     if name and member and not secret(member) then
       local _, class = UnitClass(pair[1])
-      roster[#roster + 1] = { guid = member, name = name, class = class }
+      roster[#roster + 1] = { guid = member, name = name, class = class, unit = pair[1] }
       members[member] = class or true
       if not secret(name) then byName[name] = byName[name] == nil and member end
       for _, unit in ipairs(pair) do
@@ -119,6 +120,22 @@ function KT.UpdateRoster()
     end
   end
   changed()
+end
+
+function KT.Sender(sender, caster)
+  local found, verified
+  for _, member in ipairs(roster) do
+    if caster == member.guid then
+      local guid = UnitGUID(member.unit)
+      verified = not secret(guid) and guid == caster
+    end
+    if enhancer.SameName(sender, member.unit) then
+      local guid = UnitGUID(member.unit)
+      if found or secret(guid) or guid ~= member.guid then return end
+      found = member.guid
+    end
+  end
+  if not caster or verified then return found end
 end
 
 -- The units one meter spell hit (combatSpellDetails: a list, or a single entry), as { [unitName] = amount }.
@@ -326,6 +343,7 @@ function KT.OnInterrupted(unit, castGUID, spellID, interruptedBy, stop)
     if previous and (not stop or previous ~= member or not observed[member]) then return end
     if castsCount > 200 then castsSeen, castsCount = {}, 0 end
     castsSeen[castGUID], castsCount = stop and true or member, castsCount + 1
+    if stop and member == interruptedBy and KT.SyncStop and KT.SyncStop(stop) then return end
     local entry = observed[member] or { total = 0 }
     observed[member] = entry
     if not previous then entry.total = entry.total + 1 end
@@ -395,13 +413,19 @@ events:SetScript("OnEvent", function(frame, event, isLogin, ...)
   if METER_EVENTS[event] then news = true
   elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
     if KT.Enabled() then dispels.Record(guids, members, data, CombatLogGetCurrentEventInfo()) end
-  elseif event == "UNIT_SPELLCAST_INTERRUPTED" then KT.OnInterrupted(isLogin, ...)
+  elseif event == "UNIT_SPELLCAST_INTERRUPTED" then
+    local cast, spell, by = ...
+    KT.OnInterrupted(isLogin, cast, spell, by)
   elseif event == "PLAYER_ENTERING_WORLD" then enterWorld(isLogin)
   elseif event == "PLAYER_REGEN_DISABLED" then
     frame:SetScript("OnUpdate", nil)
     startFight()
     news = true -- the next look notices the fight
   elseif event == "PLAYER_REGEN_ENABLED" then
+    if KT.FlushSync and KT.Enabled() and Q.Get("kickTrackerSync") then
+      if #roster < GetNumGroupMembers() then KT.UpdateRoster() end
+      KT.FlushSync()
+    end
     KT.Poll()
     if secretNow and KT.Enabled() then frame:SetScript("OnUpdate", catchUp) end
   else
@@ -453,12 +477,14 @@ function KT.Slash(message)
     return
   end
   if command == "" then KT.Toggle()
+  elseif command == "sync" and KT.CheckSync then KT.CheckSync(info)
   elseif commands[command] then commands[command]()
   else
     info("/kt - " .. L["Show or hide the window"])
     info("/kt reset - " .. L["Clear all counts"])
     info("/kt detail - " .. L["Detailed tooltip"])
     info("/kt config - " .. L["Open the settings"])
+    info("/kt sync - " .. L["Sync control interrupts"])
   end
 end
 SLASH_ONEFORALL_ENHANCER_KICKTRACKER1 = "/kt"

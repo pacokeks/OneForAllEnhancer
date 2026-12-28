@@ -113,7 +113,6 @@ end
 function S.RequestPopulation()
   local zone = S.zoneCounts
   if not zone or S.run or S.inFlight or S.WhoVisible() then return end
-  if InCombatLockdown() then return S.Status(FLT.L["Try again after combat."]) end
   if GetTime() - (S.lastWho or -10) < 10 then return S.Status(FLT.L["Wait a moment before searching again."]) end
   local retry = zone.failed
   S.zoneCounts = {}

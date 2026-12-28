@@ -34,5 +34,7 @@ function Settings.pages.kicks(page)
   toggle:SetPoint("RIGHT", reset, "LEFT", -8, 0)
   toggle:SetScript("OnClick", KT.Toggle)
   page:opacity("kickTrackerBgAlpha")
+  page:option("kickTrackerSync", "Sync control interrupts",
+    "Share confirmed stops like Hammer of Justice with other KickTracker users in your group.")
   finish()
 end

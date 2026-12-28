@@ -32,6 +32,12 @@ function H.Status(unit, api)
   return nil, true
 end
 
+-- Whether someone is casting a resurrection on this dead unit right now.
+function H.BeingRaised(unit)
+  local function ask(fn) return fn and plain(fn(unit)) end
+  return ask(UnitIsDeadOrGhost) == true and not ask(UnitIsFeignDeath) and ask(UnitHasIncomingResurrection) == true
+end
+
 -- "OOR 3.2K" is a text of its own over the health number: range is secret, so only the client can choose between them.
 -- It ignores the fading of the bar, which hides healthy players almost completely.
 function H.NewFarText(button, parent)
