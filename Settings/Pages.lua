@@ -97,24 +97,52 @@ function Settings.PageSet(panel, body, content, search)
 
     -- Capture the native index before Panel adds Enhancer rows to global search.
     local nativeOptions = search and UI.QoLShow and UI.QoLOptions and UI.QoLOptions()
-    -- QoLOptions omits the tooltip. Match the original row by its full search text, which includes the group.
-  local nativeHelp = {}
-  if nativeOptions then
-    for _, source in ipairs({ content:GetChildren() }) do
-      if type(source.find) == "string" and type(source.name) == "string" then
-        local text = source.tip and L[source.tip] or (source.desc and source.desc:GetText())
-        if text and text ~= "" then nativeHelp[source.find] = text end
+    -- QoLOptions leaves out the row itself: find it by its full search text, which includes the group.
+    local nativeRows = {}
+    if nativeOptions then
+      for _, source in ipairs({ content:GetChildren() }) do
+        if type(source.find) == "string" and type(source.name) == "string" then nativeRows[source.find] = source end
       end
     end
-  end
   local results, noMatch, findOptions, buildAll
-    local own = { buttons = {} } -- the result list on the Enhancer pages; OneForAll's own search gets a second one
+    local own = { buttons = {}, headings = {} } -- the result list on the Enhancer pages; OneForAll's own search gets a second one
     local function visible(frame, stop) -- false when the row sits in a collapsed block
       while frame and frame ~= stop do
         if not frame:IsShown() then return false end
         frame = frame:GetParent()
       end
       return true
+    end
+    -- The results show the option rows themselves, with all their controls, like OneForAll's own search. Each one hangs in
+    -- a result button until giveBack returns it to its page.
+    local borrowed, listing = {}, nil -- listing: the result list that holds them
+    local function giveBack()
+      listing = nil
+      for i = #borrowed, 1, -1 do
+        local loan = borrowed[i]
+        borrowed[i] = nil
+        local source, points = loan.source, loan.points
+        local _, _, _, x, y = source:GetPoint(1)
+        -- OneForAll may have laid out its rows meanwhile (they start at x = 4, a borrowed one at 0): keep that place
+        local moved = x ~= 0
+        if moved then points = { { "TOPLEFT", loan.parent, "TOPLEFT", x, y } } end
+        source:SetParent(loan.parent)
+        source:ClearAllPoints()
+        for _, point in ipairs(points) do source:SetPoint(unpack(point)) end
+        source:EnableMouse(true)
+        if not (loan.shown or moved) then source:Hide() end
+      end
+    end
+    local function borrow(source, b)
+      local points = {}
+      for i = 1, source:GetNumPoints() do points[i] = { source:GetPoint(i) } end
+      borrowed[#borrowed + 1] = { source = source, parent = source:GetParent(), points = points, shown = source:IsShown() }
+      source:SetParent(b)
+      source:ClearAllPoints()
+      source:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+      source:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+      source:EnableMouse(false) -- a click beside the controls reaches the result button and opens the option
+      source:Show()
     end
     local function open(target, row)
       if active then active.header.box:SetText("") end
@@ -125,58 +153,58 @@ function Settings.PageSet(panel, body, content, search)
     end
     local function button(owner, i)
       local b = CreateFrame("Button", nil, owner.list)
-      b:SetHeight(34)
       local highlight = b:CreateTexture(nil, "HIGHLIGHT")
       highlight:SetAllPoints()
       highlight:SetColorTexture(FLT.SkinC(0.90, 0.66, 0.22, 0.06))
-      b.title = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlight")
-      b.title:SetPoint("TOPLEFT", 60, -3) -- room for the switch, like the rows on the pages
-      b.path = FLT.NewFS(b, nil, "OVERLAY", "GameFontDisableSmall")
-      b.path:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -3)
       b:SetScript("OnClick", function(self) open(self.target, self.row) end)
-      b.switch = FLT.SkinBlizz(CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate"))
       Settings.Builder:shareHelp(b, b)
-      Settings.Builder:shareHelp(b, b.switch)
-      b.switch:SetSize(24, 24)
-      b.switch:SetPoint("LEFT", 8, 0)
-      b.switch:SetScript("OnClick", function(self)
-        b.row.toggle(self:GetChecked() and true or false)
-        -- switching can open or close a block of options: list again
-        owner.refresh()
-      end)
       owner.buttons[i] = b
       return b
     end
-    local function fill(owner, text, top)
+    -- Lists the matches from y down like OneForAll's own search: a heading per group, its rows below.
+    -- Returns their number and the y below the last one.
+    local function fill(owner, text, y)
+      giveBack()
       buildAll()
-      local n = 0
-      local function add(target, row, label, path)
+      listing = owner
+      local n, group = 0, nil
+      for _, heading in pairs(owner.headings) do heading:Hide() end
+      local function add(target, row, source, path)
+        if path ~= group then
+          if group then y = y - 10 end
+          group = path
+          local heading = owner.headings[path]
+          if not heading then
+            heading = CreateFrame("Frame", nil, owner.list)
+            heading:SetHeight(30)
+            UI.SectionTitle(heading, path, 8, 0, -8)
+            owner.headings[path] = heading
+          end
+          heading:ClearAllPoints()
+          heading:SetPoint("TOPLEFT", 0, y)
+          heading:SetPoint("TOPRIGHT", 0, y)
+          heading:Show()
+          y = y - 30
+        end
         n = n + 1
         local b = owner.buttons[n] or button(owner, n)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", 4, top - (n - 1) * 36)
-        b:SetPoint("TOPRIGHT", 0, top - (n - 1) * 36)
-        b.target, b.row = target, row
+        b:SetPoint("TOPLEFT", 4, y)
+        b:SetPoint("TOPRIGHT", -4, y)
+        local height = source:GetHeight()
+        b:SetHeight(height)
+        y = y - height - 2
+        b.target, b.row, b.source = target, row, source
         if target then
-          b.helpText = row.holder.helpText
+          b.title, b.helpText = source.title, source.helpText
           b.helpInstruction = L["Click the title to jump to this option. A checkbox here changes it directly."]
         else
-          b.helpText = nativeHelp[row.find] or path
+          b.title, b.helpText = source.label, source.tip and L[source.tip] or source.desc:GetText()
           b.helpInstruction = nil
+          -- like OneForAll's layout: the grey line ends before the controls on the right
+          if not source.fitted then source.desc:SetWidth(content:GetWidth() - 84 - source.indent - source.rightW) end
         end
-        b.check = row.toggle and b.switch or nil
-        b.switch:SetShown(row.toggle ~= nil)
-        if row.get then b.switch:SetChecked(row.get() and true or false) end
-        b.title:SetText(label)
-        local show, tip = row.holder and row.holder.previewShow, row.holder and row.holder.previewTip
-        if b.previewButton then
-          b.previewTip = tip
-          b.previewButton:SetScript("OnClick", show)
-          b.previewButton:SetShown(show ~= nil)
-        elseif show then
-          b.previewButton = target.builder:preview(b, show, tip)
-        end
-        b.path:SetText(path)
+        borrow(source, b)
         b:Show()
       end
       local name, term = text:match("^([^:]+):%s*(.*)$")
@@ -184,26 +212,33 @@ function Settings.PageSet(panel, body, content, search)
       for _, target in ipairs(pages) do
         local byPage = target.key:lower() == pageName or L[target.label]:lower():gsub(" %([^)]*%)$", "") == pageName
           or target.label:lower():gsub(" %([^)]*%)$", "") == pageName
+        local refreshed
         for _, row in ipairs(target.builder.rows) do
           if (row.find:find(text, 1, true) or (byPage and row.find:find(term or "", 1, true)))
               and visible(row.holder, target.settings) then
-            add(target, row, L[row.label], L[target.label] .. (row.section and " - " .. L[row.section] or ""))
+            if not refreshed then -- a page that was never shown has not read its saved values yet
+              refreshed = true
+              for _, refresh in ipairs(target.builder.refreshers) do refresh() end
+            end
+            add(target, row, row.holder, L[target.label] .. (row.section and " - " .. L[row.section] or ""))
           end
         end
       end
       if owner == own and nativeOptions then
         for _, option in ipairs(nativeOptions) do
-          if (option.find or option.label:lower()):find(text, 1, true) then
-            add(nil, option, option.label, "OneForAll - " .. option.cat)
+          local source = nativeRows[option.find]
+          if source and option.find:find(text, 1, true) then
+            add(nil, option, source, "OneForAll - " .. option.cat)
           end
         end
       end
       for i = n + 1, #owner.buttons do owner.buttons[i]:Hide() end
-      return n
+      return n, y - 10
     end
     own.refresh = function() findOptions(active, active.header.box:GetText():lower()) end
     findOptions = function(page, text)
       if text == "" then
+        giveBack()
         if results and results:GetParent() == page.body then results:Hide() end
         page.scroll:Show()
         page.header:Set(page.icon, L[page.label], L[page.description])
@@ -225,9 +260,9 @@ function Settings.PageSet(panel, body, content, search)
       results:SetPoint("BOTTOMRIGHT", -28, 8)
       page.scroll:Hide()
       results:Show()
-      local n = fill(own, text, -4)
+      local n, y = fill(own, text, -6)
       noMatch:SetShown(n == 0)
-      own.list:SetHeight(math.max(40, n * 36 + 8))
+      own.list:SetHeight(math.max(40, 8 - y))
       results:SetVerticalScroll(0)
       page.header:Set("Interface\\Icons\\INV_Misc_Spyglass_02", L["Search"],
         n == 1 and L["1 setting found."] or string.format(L["%d settings found."], n))
@@ -275,7 +310,11 @@ function Settings.PageSet(panel, body, content, search)
         count:SetText(on .. "/" .. #b.checks)
         fitLabel(page.entry, count)
       end
-      b.onChange = showCount
+      b.onChange = function()
+        showCount()
+        -- switching in the results can open or close a block of options: list again
+        if listing then listing.refresh() end
+      end
       panel:HookScript("OnShow", showCount)
       showCount()
     end
@@ -288,7 +327,7 @@ function Settings.PageSet(panel, body, content, search)
         build(pages[index])
       end)
     end
-    local set = { pages = pages, extra = extra, open = open, fill = fill, hideExtra = hideExtra, buildAll = buildAll }
+    local set = { pages = pages, extra = extra, open = open, fill = fill, hideExtra = hideExtra, buildAll = buildAll, giveBack = giveBack }
   -- Adds a side-list button for each page to tabList from y down; the window's own buttons (others) are switched off
   -- while an Enhancer page shows. Returns nothing; pages[#pages].entry is the last button.
   function set.AddEntries(tabList, y, others)

@@ -11,7 +11,7 @@ for _, spec in ipairs(UI.panels) do
   if spec.key == "qol" then
     local create = spec.create
     spec.create = function(parent)
-      local nav, body, search, scroll
+      local nav, body, search, found, scroll
       local sideNav, pageHeader, placeScroll = UI.SideNav, UI.PageHeader, UI.PlaceScrollBar
       UI.SideNav = function(...)
         local frame, y = sideNav(...)
@@ -20,7 +20,7 @@ for _, spec in ipairs(UI.panels) do
       end
       UI.PageHeader = function(frame, ...)
         local header = pageHeader(frame, ...)
-        if not body then body, search = frame, header.box end
+        if not body then body, search, found = frame, header.box, header.sub end
         return header
       end
       UI.PlaceScrollBar = function(frame, ...)
@@ -82,25 +82,29 @@ for _, spec in ipairs(UI.panels) do
         end
       end
 
-      -- OneForAll's own search ("Search all settings...") lists the Enhancer options below its own results.
+      -- OneForAll's own search ("Search all settings...") lists the Enhancer options below its own results,
+      -- laid out the same way.
       -- shortcut: placed after OneForAll's layout on each typed text; if OneForAll lays out again while a search is
       -- typed, the list sits at the old height until the next key.
-      local mine, base = { buttons = {} }, 0
+      local mine, base, native = { buttons = {}, headings = {} }, 0, 0 -- native: how many matches are OneForAll's own
       mine.list = CreateFrame("Frame", nil, content)
-      local heading = FLT.NewFS(mine.list, nil, "OVERLAY", "GameFontNormalLarge")
-      heading:SetPoint("TOPLEFT", 8, -4)
-      heading:SetText(L["Enhancer"])
       mine.list:Hide()
       mine.refresh = function()
         local text = (search:GetText() or ""):lower()
-        local n = text ~= "" and fill(mine, text, -30) or 0
+        local n, y = 0, 0
+        if text ~= "" then n, y = fill(mine, text, 0) else set.giveBack() end
         mine.list:SetShown(n > 0)
         if n == 0 then return end
         mine.list:ClearAllPoints()
         mine.list:SetPoint("TOPLEFT", 0, -base)
         mine.list:SetPoint("TOPRIGHT", 0, -base)
-        mine.list:SetHeight(30 + n * 36)
-        content:SetHeight(base + 30 + n * 36 + 8)
+        mine.list:SetHeight(-y)
+        content:SetHeight(base - y + 8)
+        if found then
+          local all = native + n
+          found:SetText(all == 1 and L["1 setting found in all groups."]
+            or string.format(L["%d settings found in all groups."], all))
+        end
         -- OneForAll's "no match" line is wrong once Enhancer options are listed
         for _, region in ipairs({ content:GetRegions() }) do
           if region.GetText and region:GetText() == L["No setting matches your search."] then region:Hide() end
@@ -108,6 +112,8 @@ for _, spec in ipairs(UI.panels) do
       end
       search:HookScript("OnTextChanged", function()
         base = content:GetHeight() - 8 -- OneForAll just sized its results: child:SetHeight(-y + 8)
+        native = found and tonumber((found:GetText() or ""):match("%d+")) or 0
+        if search:GetText() ~= "" then hideExtra() end -- text from the addon-wide search while an Enhancer page shows
         mine.refresh()
       end)
 

@@ -87,7 +87,7 @@ end
 
 -- Spyglass behind a row's title, like OneForAll's previews; show() puts a sample of the feature on screen.
 function Builder:preview(holder, show, tip)
-  holder.previewShow, holder.previewTip = show, tip
+  holder.previewTip = tip
   local button = CreateFrame("Button", nil, holder)
   button:SetSize(18, 18)
   button:SetPoint("LEFT", holder.title, "RIGHT", 6, 0)
@@ -153,7 +153,6 @@ function Builder:checkbox(label, description, indent, get, set, tip)
     if page.onChange then page.onChange() end
   end
   check:SetScript("OnClick", function(self) toggle(self:GetChecked() and true or false) end)
-  -- the search result list shows this switch too
   local row = self.rows[#self.rows]
   row.get, row.toggle = get, toggle
   holder:SetScript("OnClick", function() check:Click() end)

@@ -39,4 +39,26 @@ function Settings.pages.gearscore(page)
   page:option("gsTotalScore", "Show GearScore", nil, nil, "Shows the character total or average beside the main hand slot, separately from individual items.")
   finishTotal()
   page:option("gearScoreEnchants", "Show enchants on character slots", "Shows the enchant of each equipped item next to its slot in the character window.")
+
+  page:checkbox("Show in inspect window", "Shows equipment details when you inspect another player.", nil, function() return Q.Get("gsInspect") end,
+    function(value) Q.Set("gsInspect", value); page.refreshLayout() end)
+  local finishInspect = page:collapsible(function() return Q.Get("gsInspect") end)
+  page:checkbox("Show on character slots", nil, 0, function() return Q.Get("gsInspectSlots") end,
+    function(value) Q.Set("gsInspectSlots", value); page.refreshLayout() end, "On each equipped item, GearScore appears at the top and item level at the bottom.")
+  finishInspect()
+  local finishInspectSlots = page:collapsible(function() return Q.Get("gsInspect") and Q.Get("gsInspectSlots") end)
+  page:option("gsInspectSlotLevel", "Show item level", nil, 16, "On each equipped item, GearScore appears at the top and item level at the bottom.")
+  page:option("gsInspectSlotScore", "Show GearScore", nil, 16, "On each equipped item, GearScore appears at the top and item level at the bottom.")
+  finishInspectSlots()
+  local finishInspectSummary = page:collapsible(function() return Q.Get("gsInspect") end)
+  page:checkbox("Show totals", nil, 0, function() return Q.Get("gsInspectTotal") end,
+    function(value) Q.Set("gsInspectTotal", value); page.refreshLayout() end, "Shows the character total or average beside the main hand slot, separately from individual items.")
+  finishInspectSummary()
+  local finishInspectTotal = page:collapsible(function() return Q.Get("gsInspect") and Q.Get("gsInspectTotal") end)
+  page:option("gsInspectTotalLevel", "Show average item level", nil, 16, "Shows the character total or average beside the main hand slot, separately from individual items.")
+  page:option("gsInspectTotalScore", "Show GearScore", nil, 16, "Shows the character total or average beside the main hand slot, separately from individual items.")
+  finishInspectTotal()
+  local finishInspectEnchants = page:collapsible(function() return Q.Get("gsInspect") end)
+  page:option("gsInspectEnchants", "Show enchants on character slots", "Shows permanent enchants beside equipped items.")
+  finishInspectEnchants()
 end

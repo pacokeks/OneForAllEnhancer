@@ -1,4 +1,4 @@
--- GearScore in the character window (C): item level and score on each equipped slot, its enchant beside it, the
+-- GearScore in the character and inspect windows: item level and score on each equipped slot, its enchant beside it, the
 -- total next to the main hand slot. Only adds font strings to Blizzard's slot buttons; their scripts stay untouched.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
@@ -6,13 +6,14 @@ local GS = enhancer.GearScore
 if not (GS and FLT and FLT.QoL and FLT.QoL.On and FLT.L and CreateFrame and WrapTextInColorCode) then return end
 
 local Q, L = FLT.QoL, FLT.L
+local isSecret = FLT.IsSecret or function() return false end
 -- slot name and where its enchant goes: right of the left column, left of the right column, above the weapons
 local SLOTS = { { "Head", "L" }, { "Neck", "L" }, { "Shoulder", "L" }, { "Back", "L" }, { "Chest", "L" }, { "Wrist", "L" },
   { "Hands", "R" }, { "Waist", "R" }, { "Legs", "R" }, { "Feet", "R" }, { "Finger0", "R" }, { "Finger1", "R" },
   { "Trinket0", "R" }, { "Trinket1", "R" }, { "MainHand", "W" }, { "SecondaryHand", "W" }, { "Ranged", "W" } }
 local ENCHANT_WIDTH = 90
 local LABEL_COLOR = "ffa3afbf" -- grey-blue labels in front of the numbers
-local labels, total = {}, nil -- [slot button] = { level, score, enchant }; total = { score, level }
+local labels, totals = {}, {} -- [slot button] = { level, score, enchant }; total = { score, level }
 
 local function text(parent, font, point, relPoint, x, y)
   local fs = parent:CreateFontString(nil, "OVERLAY", font)
@@ -31,13 +32,17 @@ local function enchantText(button, side)
   return fs
 end
 
-local function refresh()
-  if not (CharacterFrame and CharacterFrame:IsShown()) then return end
-  local onSlots, onEnchants = Q.Get("gearScoreSlots"), Q.Get("gearScoreEnchants")
-  local showLevel = onSlots and Q.Get("gsSlotLevel")
-  local showScore = onSlots and Q.Get("gsSlotScore")
+local character = { slots = "gearScoreSlots", level = "gsSlotLevel", score = "gsSlotScore", enchants = "gearScoreEnchants",
+  total = "gearScoreTotal", average = "gsTotalLevel", sum = "gsTotalScore" }
+local inspect = { enabled = "gsInspect", slots = "gsInspectSlots", level = "gsInspectSlotLevel", score = "gsInspectSlotScore",
+  enchants = "gsInspectEnchants", total = "gsInspectTotal", average = "gsInspectTotalLevel", sum = "gsInspectTotalScore" }
+
+local function draw(prefix, unit, keys)
+  local showLevel = unit and Q.Get(keys.slots) and Q.Get(keys.level)
+  local showScore = unit and Q.Get(keys.slots) and Q.Get(keys.score)
+  local onEnchants = unit and Q.Get(keys.enchants)
   for _, slot in ipairs(SLOTS) do
-    local button = _G["Character" .. slot[1] .. "Slot"]
+    local button = _G[prefix .. slot[1] .. "Slot"]
     if button then
       local l = labels[button]
       if not l then
@@ -45,8 +50,9 @@ local function refresh()
           score = text(button, "NumberFontNormal", "TOPLEFT", "TOPLEFT", 1, -2), enchant = enchantText(button, slot[2]) }
         labels[button] = l
       end
-      local link = GetInventoryItemLink("player", button:GetID())
-      l.enchant:SetText(onEnchants and GS.Enchant("player", button:GetID()) or "")
+      local link = unit and GetInventoryItemLink(unit, button:GetID())
+      if isSecret(link) then link = nil end
+      l.enchant:SetText(onEnchants and link and GS.Enchant(unit, button:GetID()) or "")
       local score, level, quality
       if showLevel or showScore then score, level, quality = GS.Item(link) end
       local c = score and ITEM_QUALITY_COLORS[quality] or ITEM_QUALITY_COLORS[1]
@@ -55,38 +61,82 @@ local function refresh()
       l.score:SetTextColor(c.r, c.g, c.b)
     end
   end
-  local mainHand = CharacterMainHandSlot
+  local mainHand = _G[prefix .. "MainHandSlot"]
   if not mainHand then return end
+  local total = totals[mainHand]
   if not total then
     total = { score = mainHand:CreateFontString(nil, "OVERLAY"), level = mainHand:CreateFontString(nil, "OVERLAY") }
+    totals[mainHand] = total
     total.score:SetFont(STANDARD_TEXT_FONT, 15, "")
     total.level:SetFont(STANDARD_TEXT_FONT, 15, "")
     total.level:SetTextColor(0.89, 0.91, 0.94)
   end
   -- centred in the gap between the left slot column and the main hand, a little to the left; the two lines 16 apart
-  local wrist, left = CharacterWristSlot, mainHand:GetLeft()
+  local wrist, left = _G[prefix .. "WristSlot"], mainHand:GetLeft()
   local x = wrist and wrist:GetRight() and left and (wrist:GetRight() - left) / 2 - 30 or -60
   total.score:ClearAllPoints(); total.score:SetPoint("CENTER", mainHand, "LEFT", x, -8)
   total.level:ClearAllPoints(); total.level:SetPoint("CENTER", mainHand, "LEFT", x, -24)
-  local on = Q.Get("gearScoreTotal")
-  local score, level = GS.Unit("player")
-  total.score:SetText(on and Q.Get("gsTotalScore") and WrapTextInColorCode(L["GS"], LABEL_COLOR) .. "  " .. score or "") -- the label keeps its own colour, the number takes the tier's
-  total.score:SetTextColor(GS.Color(score))
-  total.level:SetText(on and Q.Get("gsTotalLevel") and WrapTextInColorCode(L["iLvl"], LABEL_COLOR) .. "  " .. level or "")
+  local score, level, loading
+  if unit and Q.Get(keys.total) then score, level, loading = GS.Unit(unit) end
+  local on = score and (keys == character or (not loading and level > 0))
+  total.score:SetText(on and Q.Get(keys.sum) and WrapTextInColorCode(L["GS"], LABEL_COLOR) .. "  " .. score or "") -- the label keeps its own colour, the number takes the tier's
+  if on then total.score:SetTextColor(GS.Color(score)) end
+  total.level:SetText(on and Q.Get(keys.average) and WrapTextInColorCode(L["iLvl"], LABEL_COLOR) .. "  " .. level or "")
+end
+
+local function refresh()
+  if CharacterFrame and CharacterFrame:IsShown() then draw("Character", "player", character) end
+end
+
+local generation = 0
+local function inspectGUID()
+  if not (InspectFrame and InspectFrame:IsShown() and InspectFrame.unit) then return end
+  local guid = UnitGUID(InspectFrame.unit)
+  if not isSecret(guid) then return guid end
+end
+
+local function refreshInspect()
+  if not (InspectFrame and InspectFrame:IsShown()) then return end
+  local unit = Q.Get("gsInspect") and inspectGUID() and InspectFrame.unit
+  if unit or labels[InspectMainHandSlot] then draw("Inspect", unit, inspect) end
+end
+
+-- Inspect links and enchant tooltips can arrive after INSPECT_READY.
+local function inspectReady()
+  generation = generation + 1
+  local current, guid = generation, inspectGUID()
+  refreshInspect()
+  if not (guid and Q.Get("gsInspect") and C_Timer and C_Timer.After) then return end
+  for i = 1, 3 do
+    C_Timer.After(i * 0.4, function()
+      if generation == current and inspectGUID() == guid then refreshInspect() end
+    end)
+  end
 end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-events:RegisterEvent("GET_ITEM_INFO_RECEIVED") -- gear that was not cached yet
-events:SetScript("OnEvent", function(_, event)
-  if event == "PLAYER_LOGIN" and CharacterFrame then CharacterFrame:HookScript("OnShow", refresh) end
+events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+events:RegisterEvent("INSPECT_READY")
+events:SetScript("OnEvent", function(_, event, arg)
+  if event == "PLAYER_LOGIN" or event == "ADDON_LOADED" then
+    if InspectFrame then
+      if event == "ADDON_LOADED" then events:UnregisterEvent("ADDON_LOADED") end
+      InspectFrame:HookScript("OnShow", inspectReady)
+      if InspectFrame:IsShown() then inspectReady() end
+    elseif event == "PLAYER_LOGIN" then
+      events:RegisterEvent("ADDON_LOADED")
+    end
+    if event == "ADDON_LOADED" then return end
+    if CharacterFrame then CharacterFrame:HookScript("OnShow", refresh) end
+  elseif event == "INSPECT_READY" then
+    if not isSecret(arg) and arg and arg == inspectGUID() then inspectReady() end
+    return
+  elseif event == "GET_ITEM_INFO_RECEIVED" then
+    refreshInspect()
+  end
   refresh()
 end)
-Q.On("gearScoreSlots", refresh)
-Q.On("gsSlotLevel", refresh)
-Q.On("gsSlotScore", refresh)
-Q.On("gearScoreTotal", refresh)
-Q.On("gsTotalLevel", refresh)
-Q.On("gsTotalScore", refresh)
-Q.On("gearScoreEnchants", refresh)
+for _, key in pairs(character) do Q.On(key, refresh) end
+for _, key in pairs(inspect) do Q.On(key, refreshInspect) end

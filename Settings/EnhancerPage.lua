@@ -168,6 +168,7 @@ function Settings.pages.enhancer(page)
     "Only other Enhancer users see it. Handy for knowing which language to write in.")
   page:option("showGroupLanguage", "Show game language in tooltips", "Show the WoW client language shared by group members in their tooltips.", nil,
     "Only shown for members who use the Enhancer and share their language.")
+  if Settings.ChatBar then Settings.ChatBar(page) end
   page:option("chatScrollback", "Chat history", "Restores chat after reloading or logging in.", nil,
     tips.chatScrollback)
   local historyRow = page:row("Lines to keep per chat tab", nil, 16,

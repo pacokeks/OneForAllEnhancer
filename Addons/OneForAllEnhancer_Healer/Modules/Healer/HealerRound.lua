@@ -2,10 +2,8 @@ local _, enhancer = ...
 local FLT, H = enhancer.OneForAll, enhancer.Healer
 if not (FLT and H) then return end
 
--- Rounded corners for the bars and the frame. WoW cannot round a texture, so each corner gets a small mask: a quarter
--- disc that cuts the corner away and, outside its square, lets everything through (CLAMPTOWHITE). The masks keep a
--- true circle at any bar size. A rounded line (border) is a ring: four straight edges and four corner squares, each
--- cut by the quarter disc outside and by a quarter hole inside.
+-- WoW allows three masks per texture, so one sliced mask rounds all four corners of a bar or background.
+-- Border pieces use separate quarter discs and holes.
 
 local ROOT = "Interface\\AddOns\\OneForAllEnhancer\\Assets\\HealerRound\\"
 -- corner, anchor point, x and y direction into the shape
@@ -27,27 +25,31 @@ end
 local function setMasked(texture, mask, on)
   texture.ofaeMasks = texture.ofaeMasks or {}
   if (texture.ofaeMasks[mask] or false) == on then return end
-  texture.ofaeMasks[mask] = on
   if on then texture:AddMaskTexture(mask) else texture:RemoveMaskTexture(mask) end
+  texture.ofaeMasks[mask] = on
 end
 
 -- Rounds the corners of `textures` (all of `owner`, which owns the masks) to the rectangle of `region` shrunk by
 -- `inset`. radius 0 takes the masks off again. Safe in combat: masks are not protected.
 function H.RoundCorners(owner, textures, region, inset, radius)
-  local masks = owner.ofaeCorners
-  if not masks then
-    if radius <= 0 or not owner.CreateMaskTexture then return end
-    masks = {}
-    for i, corner in ipairs(CORNERS) do masks[i] = newMask(owner, "Disc-" .. corner[1]) end
-    owner.ofaeCorners = masks
-  end
-  for i, corner in ipairs(CORNERS) do
-    local mask, point = masks[i], corner[2]
+  local mask = owner.ofaeCorners
+  if radius > 0 and owner.CreateMaskTexture then
+    -- slices keep their size in pixels, so each radius has its own file (Dev/generate_healer_round.py)
+    local file = "Round-" .. radius
+    if not mask then
+      mask = newMask(owner, file)
+      owner.ofaeCorners = mask
+    else
+      mask:SetTexture(ROOT .. file, "CLAMPTOWHITE", "CLAMPTOWHITE")
+    end
+    mask:SetTextureSliceMargins(radius, radius, radius, radius)
+    mask:SetTextureSliceMode(0) -- Enum.UITextureSliceMode.Stretched
     mask:ClearAllPoints()
-    mask:SetPoint(point, region, point, corner[3] * inset, corner[4] * inset)
-    mask:SetSize(math.max(radius, 1), math.max(radius, 1))
-    for _, texture in ipairs(textures) do setMasked(texture, mask, radius > 0) end
+    mask:SetPoint("TOPLEFT", region, "TOPLEFT", inset, -inset)
+    mask:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", -inset, inset)
   end
+  if not mask then return end
+  for _, texture in ipairs(textures) do setMasked(texture, mask, radius > 0) end
 end
 
 local function newRing(frame)
