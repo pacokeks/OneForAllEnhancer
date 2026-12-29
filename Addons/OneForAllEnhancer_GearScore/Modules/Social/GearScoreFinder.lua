@@ -1,12 +1,12 @@
 local _, enhancer = ...
-local FLT, GS = enhancer.OneForAll, enhancer.GearScore
-if not (FLT and FLT.QoL and GS and CreateFrame and UnitName) then return end
+local FLT, GS, comms = enhancer.OneForAll, enhancer.GearScore, enhancer.PeerComms
+if not (FLT and FLT.QoL and GS and comms and CreateFrame and UnitName) then return end
 
 local Q, finder = FLT.QoL, {}
 GS.Finder = finder
 local known, requests, replies = {}, {}, {}
-local prefix, chat, events = "GearscoreFEV", C_ChatInfo, CreateFrame("Frame")
-local nextQuery, lastTarget, blocked = 0
+local prefix, events = "GearscoreFEV", CreateFrame("Frame")
+local nextQuery, blocked = 0
 
 local function plain(v)
   if issecretvalue and issecretvalue(v) then return nil end
@@ -25,11 +25,23 @@ local function fullName(unit)
   if plain(first) then return finder.name(first .. (plain(last) and " " .. last or "")) end
 end
 
+finder.unit = fullName
+
+-- One book for all characters. Up to 1.3.9 each character had its own: add it once, the newer result wins.
 local function restore()
-  OneForAllEnhancerCharDB = OneForAllEnhancerCharDB or {}
-  local saved = OneForAllEnhancerCharDB.gearScores
+  if type(OneForAllEnhancerDB) ~= "table" then OneForAllEnhancerDB = {} end
+  local saved = OneForAllEnhancerDB.gearScores
   if type(saved) == "table" then known = saved end
-  OneForAllEnhancerCharDB.gearScores = known
+  OneForAllEnhancerDB.gearScores = known
+  local own = type(OneForAllEnhancerCharDB) == "table" and OneForAllEnhancerCharDB.gearScores
+  if type(own) == "table" then
+    for name, e in pairs(own) do
+      local old = known[name]
+      if type(e) == "table" and type(e[3]) == "number"
+        and not (type(old) == "table" and type(old[3]) == "number" and old[3] >= e[3]) then known[name] = e end
+    end
+    OneForAllEnhancerCharDB.gearScores = nil
+  end
   local names, now = {}, time()
   for name, e in pairs(known) do
     if type(e) == "table" and type(e[1]) == "number" and type(e[2]) == "number"
@@ -39,60 +51,121 @@ local function restore()
       known[name] = nil
     end
   end
-  if #names > 1500 then
-    table.sort(names, function(a,b) return known[a][3] > known[b][3] end)
-    for i = 1501, #names do known[names[i]] = nil end
+  if #names > 5000 then
+    -- relayed results go first: TacoTip Extras passes on the scores of a whole realm
+    table.sort(names, function(a, b)
+      local x, y = known[a], known[b]
+      if (x[4] == "peer") ~= (y[4] == "peer") then return y[4] == "peer" end
+      return x[3] > y[3]
+    end)
+    for i = 5001, #names do known[names[i]] = nil end
   end
+  if GS.Talents then GS.Talents.restore(known) end
 end
 
-local function remember(name, score, level, shared)
-  known[name] = { score, level, time(), shared }
+-- shared: nil = inspected, true = told by the player, "peer" = known to another player (GearScoreRelay.lua, GearScoreTaco.lua)
+-- enchanted: the score with enchants, for inspected players and from TacoTip Extras
+-- raw: "GUID:class" while score still includes enchants, because only that one was told (GearScoreTaco.lua)
+local function remember(name, score, level, shared, at, enchanted, raw)
+  known[name] = { score, level, at or time(), shared, enchanted, raw }
   if finder.refresh then finder.refresh() end
 end
 
-function GS.RecordInspection(unit, score, level)
+function GS.RecordInspection(unit, score, level, enchanted)
   local name = fullName(unit)
-  if name then remember(name, score, level) end
+  if name then remember(name, score, level, nil, nil, enchanted) end
 end
 
 function finder.lookup(name)
   if name == fullName("player") then
-    local score, level, loading = GS.Unit("player")
-    if not loading and score > 0 then return score, level end
+    local score, level, loading, enchanted = GS.Unit("player")
+    if not loading and score > 0 then return score, level, nil, nil, enchanted end
   elseif known[name] then
     local entry = known[name]
-    return entry[1], entry[2], entry[4], time() - entry[3]
+    return entry[1], entry[2], entry[4], time() - entry[3], entry[5], entry[6]
   end
 end
 
-local listening
+-- "No player named ..." after a request to a leader who just went offline: hide it, the player did not whisper anyone.
+-- Without a chat filter the requests end at the first one instead of filling the chat.
+local failures = {} -- [message] = time of the request
+local function failed(message)
+  message = plain(message)
+  return type(message) == "string" and failures[message] and GetTime() - failures[message] < 10 or false
+end
+local addFilter = ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_AddMessageEventFilter
+
+-- A result from another player's book, age in seconds. It never replaces first-hand results younger than a day.
+function finder.learn(name, score, level, age, raw)
+  local old, at = known[name], time() - age
+  if name == fullName("player") or old and (old[3] >= at or old[4] ~= "peer" and time() - old[3] < 86400) then return end
+  local enchanted = raw and score
+  -- the plain score behind the same one with enchants is already worked out
+  if raw and old and old[5] == score and not old[6] then score, raw = old[1], nil end
+  remember(name, score, level, "peer", at, enchanted or nil, raw)
+end
+
+-- The plain score of a player whose told one included enchants.
+function finder.correct(name, score)
+  local entry = known[name]
+  if not (entry and entry[6]) then return end
+  entry[1], entry[6] = score, nil
+  if finder.refresh then finder.refresh() end
+end
+
+local listening, receive
 local function ready()
-  if not (Q.Get("gsSharing") and chat and chat.RegisterAddonMessagePrefix and chat.SendAddonMessage) then return false end
+  if not Q.Get("gsSharing") then return false end
   if not listening then
-    if not (chat.IsAddonMessagePrefixRegistered and chat.IsAddonMessagePrefixRegistered(prefix)) then
-      local ok, registered = pcall(chat.RegisterAddonMessagePrefix, prefix)
-      if not ok or registered == false then return false end
+    if not comms.ListenPrefix(prefix, receive) then return false end
+    if addFilter then
+      addFilter("CHAT_MSG_SYSTEM", function(_, _, message) return failed(message) end)
+    else
+      events:RegisterEvent("CHAT_MSG_SYSTEM")
     end
-    events:RegisterEvent("CHAT_MSG_ADDON")
-    events:RegisterEvent("CHAT_MSG_SYSTEM")
     listening = true
   end
-  return not InCombatLockdown()
+  return true
+end
+
+-- Requests go out one by one: first the leader pointed at last, then every listed leader without a score.
+local deferred, ticking
+local function askable(name)
+  return name ~= fullName("player") and GetTime() >= (requests[name] or -600) + 600
+end
+local function ask(name)
+  local now = GetTime()
+  requests[name], nextQuery = now, now + 1.5
+  if ERR_CHAT_PLAYER_NOT_FOUND_S then failures[ERR_CHAT_PLAYER_NOT_FOUND_S:format(name)] = now end
+  comms.SendPrefix(prefix, "Q", "WHISPER", name)
+end
+
+-- name: a player on screen without a score; other Enhancer users are asked about them as well.
+function finder.want(name)
+  if name and finder.seek then finder.seek(name) end
+  if ticking or blocked or not (C_Timer and Q.Get("gsSharing")) then return end
+  ticking = true
+  C_Timer.After(math.max(0.5, nextQuery - GetTime()), function()
+    ticking = false
+    if blocked or InCombatLockdown() or not ready() then return end
+    local name = deferred and askable(deferred) and deferred or finder.nextUnknown and finder.nextUnknown(askable)
+    deferred = nil
+    if name then
+      ask(name)
+      finder.want()
+    end
+  end)
 end
 
 function finder.query(name)
-  if blocked or name == fullName("player") or not ready() then return end
-  local now = GetTime()
-  if now < nextQuery or now < (requests[name] or -600) + 600 then return end
-  requests[name], nextQuery, lastTarget = now, now + 1.5, name
-  pcall(chat.SendAddonMessage, prefix, "Q", "WHISPER", name)
+  if blocked or not askable(name) or InCombatLockdown() or not ready() then return end
+  if GetTime() >= nextQuery then return ask(name) end
+  deferred = name
+  finder.want()
 end
 
-local function channel()
-  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
-  if IsInRaid() then return "RAID" end
-  if IsInGroup() then return "PARTY" end
-end
+local channel = comms.GroupChannel
+local function guilded() return IsInGuild and IsInGuild() end
 
 local function roster()
   local members = {}
@@ -105,7 +178,8 @@ local function roster()
   return members
 end
 
-local lastGroup, lastScore = -30
+-- lastScore: last score sent to anyone; guildScore: last one the guild got. The guild only hears changes.
+local lastGroup, lastScore, guildScore = -30
 local function share(target, attempt)
   if not Q.Get("gsSharing") then return end
   if not target and GetTime() < lastGroup + 30 then return end
@@ -114,23 +188,30 @@ local function share(target, attempt)
       C_Timer.After(10, function() share(nil, (attempt or 0) + 1) end)
     end
   end
-  if not ready() then return retry() end
-  local destination = target and "WHISPER" or channel()
-  if not destination then return end
+  if not ready() or (not target and InCombatLockdown()) then return retry() end
+  local group = not target and channel()
+  if not (target or group or guilded()) then return end
   local guid, name = plain(UnitGUID("player")), fullName("player")
   local _, class = UnitClass("player")
   local score, level, loading = GS.Unit("player")
   if loading or score <= 0 or not guid or not name or not plain(class) then return retry() end
   -- Tree 0 and an empty allocation are the protocol's unknown talent fields.
-  local payload = table.concat({"G",guid,score,level,class,0,"",name}, ":")
-  if pcall(chat.SendAddonMessage, prefix, payload, destination, target) and not target then
+  local tree, points = 0, ""
+  if GS.Talents then tree, points = GS.Talents.wire() end
+  local payload = table.concat({"G",guid,score,level,class,tree,points,name}, ":")
+  if target then comms.SendPrefix(prefix, payload, "WHISPER", target) return end
+  local function send(destination)
+    if not comms.SendPrefix(prefix, payload, destination) then return false end
     lastGroup, lastScore = GetTime(), score
+    return true
   end
+  if group then send(group) end
+  if guilded() and score ~= guildScore and send("GUILD") then guildScore = score end
 end
 
 local members, pending, revision = {}, false, 0
 local function schedule(delay)
-  if pending or not Q.Get("gsSharing") or not channel() then return end
+  if pending or not Q.Get("gsSharing") or not (channel() or guilded()) then return end
   pending = true
   C_Timer.After(math.max(delay, lastGroup + 30 - GetTime()), function()
     pending = false
@@ -138,10 +219,10 @@ local function schedule(delay)
   end)
 end
 
-local function receive(tag, body, medium, sender)
-  if not Q.Get("gsSharing") or plain(tag) ~= prefix or type(plain(body)) ~= "string" then return end
+function receive(body, medium, sender)
+  if not Q.Get("gsSharing") then return end
   local from = finder.name(sender)
-  if not from or from == fullName("player") or not plain(medium) then return end
+  if not from or from == fullName("player") then return end
   local now = GetTime()
   if body == "Q" then
     if medium == "WHISPER" and now >= (replies[from] or -60) + 60 and ready() then
@@ -150,7 +231,7 @@ local function receive(tag, body, medium, sender)
     end
     return
   end
-  local guid, score, level, class, owner = body:match("^G:(Player%-[^:]+):(%d+):(%d+):(%u+):%d+:[%d/]*:(.+)$")
+  local guid, score, level, class, points, owner = body:match("^G:(Player%-[^:]+):(%d+):(%d+):(%u+):%d+:([%d/]*):(.+)$")
   local name = finder.name(owner)
   if not name or name == fullName("player") or (from ~= name and from ~= name:match("^%S+")) then return end
   if RAID_CLASS_COLORS and not RAID_CLASS_COLORS[class] then return end
@@ -161,7 +242,7 @@ local function receive(tag, body, medium, sender)
     if not (IsInRaid and GetNumGroupMembers and UnitGUID and UnitClass) then return end
     local unit = roster()[guid]
     if not unit or fullName(unit) ~= name or plain(select(2, UnitClass(unit))) ~= class then return end
-  else
+  elseif medium ~= "GUILD" then
     return
   end
   if GetPlayerInfoByGUID then
@@ -169,6 +250,7 @@ local function receive(tag, body, medium, sender)
     if ok and plain(token) and token ~= class then return end
     if ok and plain(first) and first ~= "" and finder.name(first) ~= name and first ~= name:match("^%S+") then return end
   end
+  if GS.Talents then GS.Talents.learn(name, class, points) end
   local old = known[name]
   if old and not old[4] and time() - old[3] < 86400 then return end
   score, level = tonumber(score), tonumber(level)
@@ -178,10 +260,8 @@ end
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, ...)
-  if event == "CHAT_MSG_ADDON" then return receive(...) end
   if event == "CHAT_MSG_SYSTEM" then
-    if lastTarget and ERR_CHAT_PLAYER_NOT_FOUND_S and GetTime() - requests[lastTarget] < 2
-      and plain(...) == ERR_CHAT_PLAYER_NOT_FOUND_S:format(lastTarget) then blocked = true end
+    if failed((...)) then blocked = true end
     return
   end
   if event == "GROUP_ROSTER_UPDATE" then
@@ -193,13 +273,13 @@ events:SetScript("OnEvent", function(self, event, ...)
     return
   end
   if event == "PLAYER_EQUIPMENT_CHANGED" then
-    if not Q.Get("gsSharing") or not channel() then return end
+    if not Q.Get("gsSharing") or not (channel() or guilded()) then return end
     revision = revision + 1
     local current = revision
     C_Timer.After(15, function()
-      if current ~= revision or pending or not Q.Get("gsSharing") or not channel() then return end
+      if current ~= revision or pending or not Q.Get("gsSharing") or not (channel() or guilded()) then return end
       local score, _, loading = GS.Unit("player")
-      if loading or score ~= lastScore then
+      if loading or score ~= lastScore or (guilded() and score ~= guildScore) then
         if GetTime() >= lastGroup + 30 then share() else schedule(0) end
       end
     end)
@@ -207,11 +287,12 @@ events:SetScript("OnEvent", function(self, event, ...)
   end
   if event == "PLAYER_LOGIN" then
     restore()
-    if chat and C_Timer and IsInGroup and IsInRaid and GetNumGroupMembers and UnitGUID and UnitClass then
+    if C_ChatInfo and C_Timer and IsInGroup and IsInRaid and GetNumGroupMembers and UnitGUID and UnitClass then
       events:RegisterEvent("GROUP_ROSTER_UPDATE")
       events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
       local function configure()
         if Q.Get("gsSharing") then ready(); schedule(12) end
+        if finder.tacoSwitched then finder.tacoSwitched() end -- an option has only one listener
       end
       Q.On("gsSharing", configure)
       configure()

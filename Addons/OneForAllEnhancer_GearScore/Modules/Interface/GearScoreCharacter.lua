@@ -37,10 +37,21 @@ local character = { slots = "gearScoreSlots", level = "gsSlotLevel", score = "gs
 local inspect = { enabled = "gsInspect", slots = "gsInspectSlots", level = "gsInspectSlotLevel", score = "gsInspectSlotScore",
   enchants = "gsInspectEnchants", total = "gsInspectTotal", average = "gsInspectTotalLevel", sum = "gsInspectTotalScore" }
 
+-- EllesmereUI's character and inspect windows keep Blizzard's slots but write their own texts beside them.
+-- Returns whether they are in use and whether they show the enchants. Everything is on unless its option is false.
+local function ellesmere(prefix)
+  local EUI, db = EllesmereUI, EllesmereUIDB or {}
+  if not (EUI and EUI.IS_FOREVER and EUI.BlizzWindowSkinsKilled) or EUI.BlizzWindowSkinsKilled() then return false, false end
+  local own = prefix == "Character"
+  if db[own and "themedCharacterSheet" or "themedInspectSheet"] == false then return false, false end
+  return true, db[own and "showEnchants" or "inspectShowEnchants"] ~= false
+end
+
 local function draw(prefix, unit, keys)
+  local themed, theirEnchants = ellesmere(prefix)
   local showLevel = unit and Q.Get(keys.slots) and Q.Get(keys.level)
   local showScore = unit and Q.Get(keys.slots) and Q.Get(keys.score)
-  local onEnchants = unit and Q.Get(keys.enchants)
+  local onEnchants = unit and Q.Get(keys.enchants) and not theirEnchants
   for _, slot in ipairs(SLOTS) do
     local button = _G[prefix .. slot[1] .. "Slot"]
     if button then
@@ -71,13 +82,20 @@ local function draw(prefix, unit, keys)
     total.level:SetFont(STANDARD_TEXT_FONT, 15, "")
     total.level:SetTextColor(0.89, 0.91, 0.94)
   end
-  -- centred in the gap between the left slot column and the main hand, a little to the left; the two lines 16 apart
-  local wrist, left = _G[prefix .. "WristSlot"], mainHand:GetLeft()
-  local x = wrist and wrist:GetRight() and left and (wrist:GetRight() - left) / 2 - 30 or -60
-  total.score:ClearAllPoints(); total.score:SetPoint("CENTER", mainHand, "LEFT", x, -8)
-  total.level:ClearAllPoints(); total.level:SetPoint("CENTER", mainHand, "LEFT", x, -24)
+  total.score:ClearAllPoints()
+  total.level:ClearAllPoints()
+  if themed then -- its weapon texts fill that gap: one line below the slot
+    total.level:SetPoint("TOPRIGHT", mainHand, "BOTTOMRIGHT", 0, -9)
+    total.score:SetPoint("RIGHT", total.level, "LEFT", -10, 0)
+  else
+    -- centred in the gap between the left slot column and the main hand, a little to the left; the two lines 16 apart
+    local wrist, left = _G[prefix .. "WristSlot"], mainHand:GetLeft()
+    local x = wrist and wrist:GetRight() and left and (wrist:GetRight() - left) / 2 - 30 or -60
+    total.score:SetPoint("CENTER", mainHand, "LEFT", x, -8)
+    total.level:SetPoint("CENTER", mainHand, "LEFT", x, -24)
+  end
   local score, level, loading
-  if unit and Q.Get(keys.total) then score, level, loading = GS.Unit(unit) end
+  if unit and Q.Get(keys.total) then score, level, loading = GS.Total(unit) end
   local on = score and (keys == character or (not loading and level > 0))
   total.score:SetText(on and Q.Get(keys.sum) and WrapTextInColorCode(L["GS"], LABEL_COLOR) .. "  " .. score or "") -- the label keeps its own colour, the number takes the tier's
   if on then total.score:SetTextColor(GS.Color(score)) end
@@ -140,3 +158,8 @@ events:SetScript("OnEvent", function(_, event, arg)
 end)
 for _, key in pairs(character) do Q.On(key, refresh) end
 for _, key in pairs(inspect) do Q.On(key, refreshInspect) end
+Q.On("gsEnchanted", function()
+  refresh()
+  refreshInspect()
+  if GS.Finder and GS.Finder.refresh then GS.Finder.refresh() end
+end)

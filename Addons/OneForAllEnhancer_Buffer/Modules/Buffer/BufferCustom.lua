@@ -93,6 +93,7 @@ local function available(item)
   local start, duration, enabled = cooldown(item)
   return enabled ~= 0 and enabled ~= false and start and duration and start + duration <= GetTime()
 end
+B.ItemAvailable = available
 
 function B.CustomNext(entry, scan, remaining, ready, includeMana)
   if scan.buffs == nil then scan.buffs = B.PlayerBuffs() or false end

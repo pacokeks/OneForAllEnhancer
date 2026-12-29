@@ -27,6 +27,13 @@ end
 
 local function paintAll(tinted)
   for _, button in pairs(ActionBarButtonEventsFrame.frames) do paint(button, tinted) end
+  -- EllesmereUI takes its own buttons out of that list
+  if EllesmereUI then
+    for slot = 1, 180 do
+      local button = _G["EABButton" .. slot]
+      if button then paint(button, tinted) end
+    end
+  end
 end
 
 local queued

@@ -423,6 +423,7 @@ function Settings.pages.enhancer(page)
     "Only matters while OneForAll shows tooltips at the mouse.")
     page:option("playerTooltipTalents", "Player talent summary", "Shows the main talent tree and points spent in each tree on player tooltips.", nil,
     tips.playerTooltipTalents)
+    page:option("talentSharing", "Share talents", "Exchanges talent points together with your GearScore.", 16, "Sends your talent points per tree with your GearScore and receives those of other players, Gearscore Forever users included. They appear in the Group Finder and on player tooltips until you inspect the player. Requires Player talent summary and Share GearScore.")
     page:option("talentLayout", "Alternative talent design", nil, 16, "Moves the point totals below the main talent tree so the name has its own line.")
     page:option("talentIcons", "Talent tree icons", nil, 16, "Adds an icon before each tree’s points when the class has artwork available.")
     page:option("gatheringSkillRequirements", "Gathering skill requirements", "Shows required and current skill on herb and ore tooltips.", nil,

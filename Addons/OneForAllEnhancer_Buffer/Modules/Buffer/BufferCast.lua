@@ -56,6 +56,9 @@ local function prepare(cast)
   elseif cast.customItem then
     setMacro("/use [@player] item:" .. cast.item)
     B.ItemAttempt(cast)
+  elseif cast.food then
+    setMacro("/use [@player] item:" .. cast.item)
+    B.FoodAttempt(cast)
   elseif cast.kind == "item" then
     -- the popup asks before an enchant replaces another one
     setMacro("/use item:" .. cast.item .. "\n/use " .. cast.slot .. "\n/click StaticPopup1Button1")

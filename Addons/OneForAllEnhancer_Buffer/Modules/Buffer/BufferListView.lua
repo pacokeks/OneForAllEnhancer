@@ -51,6 +51,8 @@ local function showTooltip(owner)
     GameTooltip:SetSpellByID(entry[1])
   elseif entry.items then
     GameTooltip:SetItemByID(B.BestItem(entry) or entry.items[1])
+  elseif entry.food and B.FoodItem(template) then
+    GameTooltip:SetItemByID(B.FoodItem(template))
   else
     GameTooltip:SetSpellByID(B.Rank(entry) or entry[1])
   end
@@ -72,6 +74,67 @@ local function changed(entry)
   selected = entry
   B.RefreshList()
   if B.Refresh then B.Refresh() end
+end
+
+-- Well Fed: the food to eat, chosen from the bags or dropped in.
+local function foodLabel(id)
+  local icon = C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)
+  local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(id) or ("item:" .. id)
+  return (icon and ("|T" .. icon .. ":14|t ") or "") .. name .. " (" .. B.ItemCount(id) .. ")"
+end
+
+local function makeFood()
+  local food = CreateFrame("Frame", nil, detail)
+  food:SetSize(280, 100)
+  food:SetPoint("TOPLEFT", 12, -95)
+  detail.food = food
+  local label = FLT.NewFS(food, nil, "OVERLAY", "GameFontHighlightSmall")
+  label:SetPoint("TOPLEFT")
+  label:SetText(L["Food"])
+  local function choices()
+    local list = { { key = "auto", label = L["Automatic"] } }
+    for _, id in ipairs(B.FoodChoices(template)) do list[#list + 1] = { key = id, label = foodLabel(id) } end
+    return list
+  end
+  food.picker = enhancer.PopupDropdown(food, 268, choices, function() return selected and options(selected).foodItem or "auto" end,
+    function(key)
+      B.ChooseFood(key ~= "auto" and key or nil, template)
+      changed(selected)
+    end, function() return detail end,
+    L["Automatic eats the best food in your bags for your class and role. A food you choose is never replaced by another one."])
+  food.picker:SetPoint("TOPLEFT", 0, -16)
+  food.drop = CreateFrame("Button", nil, food)
+  food.drop:SetSize(32, 32)
+  food.drop:SetPoint("TOPLEFT", 0, -48)
+  local slot = food.drop:CreateTexture(nil, "BACKGROUND")
+  slot:SetAllPoints()
+  slot:SetColorTexture(0, 0, 0, 0.5)
+  food.icon = food.drop:CreateTexture(nil, "ARTWORK")
+  food.icon:SetAllPoints()
+  food.text = FLT.NewFS(food, nil, "OVERLAY", "GameFontDisableSmall")
+  food.text:SetPoint("LEFT", food.drop, "RIGHT", 8, 0)
+  food.text:SetWidth(228)
+  food.text:SetJustifyH("LEFT")
+  local function receive()
+    local kind, id = GetCursorInfo()
+    if kind ~= "item" or not id then return end
+    if B.AddFood(id, template) then
+      ClearCursor()
+      changed(selected)
+    else
+      food.text:SetText(L["This item is not food."])
+    end
+  end
+  food.drop:SetScript("OnReceiveDrag", receive)
+  food.drop:SetScript("OnClick", receive)
+  food.drop:SetScript("OnEnter", function(self)
+    local id = B.FoodItem(template)
+    if not id then return end
+    GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+    GameTooltip:SetItemByID(id)
+    GameTooltip:Show()
+  end)
+  food.drop:SetScript("OnLeave", hideTooltip)
 end
 
 local function makeDetail()
@@ -152,6 +215,7 @@ local function makeDetail()
     end
   end)
   detail.remove = remove
+  if B.FoodChoices then makeFood() end
   detail.boxes = {}
   -- one checkbox with an optional class icon; read and write get the selected buff's options
   local function add(key, text, x, y, read, write, coords)
@@ -214,6 +278,15 @@ local function refreshDetail()
   detail.timer:SetShown(selected and B.CanSetRebuffTime(selected) or false)
   if not editing then showRebuffTime(field, selected) end
   detail.custom:SetShown(selected and selected.custom or false)
+  if B.FoodChoices then
+    detail.food:SetShown(selected and selected.food or false)
+    if selected and selected.food then
+      local chosen, item = options(selected).foodItem, B.FoodItem(template)
+      detail.food.picker:SetLabel(chosen and foodLabel(chosen) or L["Automatic"])
+      detail.food.icon:SetTexture(item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(item) or nil)
+      detail.food.text:SetText(L["Drop food from your bags here if it is not in the list."])
+    end
+  end
   detail.confirm = nil
   detail.remove:SetLabel(L["Delete"])
   if selected and selected.custom then
@@ -243,7 +316,7 @@ local function refreshDetail()
     if key == "raidOnly" or key == "threeClass" then
       show = selected.greater == true
     elseif key == "combat" then
-      show = not assigned and not selected.custom and not selected.item
+      show = not assigned and not selected.custom and not selected.item and not selected.food
     else
       show = (items and hand) or (group and not hand and (key ~= "prayer" or selected.party))
     end

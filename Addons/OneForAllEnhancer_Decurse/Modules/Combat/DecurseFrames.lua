@@ -44,6 +44,18 @@ local function findBlizzardFrames()
   end
 end
 
+-- EllesmereUI's party and raid frames: secure group headers with their buttons in the array part
+local function findEllesmereFrames()
+  local function addHeader(header)
+    for _, bar in ipairs(header or {}) do addMember(bar) end
+  end
+  addHeader(ERFPartyHeader)
+  addHeader(ERFFlatHeader)
+  for group = 1, 8 do addHeader(_G["ERFGroupHeader" .. group]) end
+  addMember(ERFPartySelfButton)
+  addMember(ERFPartyRaidSelfButton)
+end
+
 local function layout(squares, key)
   local size = Q.Get(key .. "Size") or 24
   local x, y = 2 + (Q.Get(key .. "X") or 0), Q.Get(key .. "Y") or 0
@@ -85,8 +97,12 @@ local function refresh()
       if bar.unit then track(healBot, bar, bar.unit) end
     end
   end
-  if useBlizzard then findBlizzardFrames() end
-  if usePlayer and PlayerFrame then track(player, PlayerFrame, "player") end
+  if useBlizzard then
+    findBlizzardFrames()
+    findEllesmereFrames()
+  end
+  local portrait = EllesmereUIUnitFrames_Player or PlayerFrame
+  if usePlayer and portrait then track(player, portrait, "player") end
   layout(player, "decursePlayer")
   layout(healBot, "decurseHealBot")
   layout(blizzard, "decurseBlizzard")

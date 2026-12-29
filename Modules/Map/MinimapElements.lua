@@ -33,6 +33,8 @@ local function paint()
 end
 
 local function apply()
+  -- EllesmereUI's minimap hides these parts for good and draws its own, with its own options
+  if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EllesmereUIMinimap") then return end
   local hover = false
   for _, element in ipairs(elements) do
     if Q.Get(element.key) and Q.Get(element.key .. "Mode") == "hover" then hover = true end

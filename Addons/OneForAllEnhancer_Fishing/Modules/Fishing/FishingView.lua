@@ -58,12 +58,25 @@ local function makeBadge()
   badge:SetScript("OnClick", function() F.RestoreGear() end)
 end
 
+-- EllesmereUI hides Blizzard's player frame and may build its own after the badge was made
+local moved
+local function followEllesmere()
+  local frame = EllesmereUIUnitFrames_Player
+  if not frame or moved then return end
+  moved = true
+  badge:SetParent(frame)
+  badge:ClearAllPoints()
+  badge:SetPoint("CENTER", frame, "BOTTOMLEFT", 0, 0)
+  badge:SetFrameLevel(frame:GetFrameLevel() + 10)
+end
+
 local function updateBadge()
   local shown = PlayerFrame and Q.Get("fishing") and Q.Get("fishingHook") and F.PoleEquipped()
   if not badge then
     if not shown then return end -- made the first time a pole is in hand
     makeBadge()
   end
+  followEllesmere()
   badge:SetShown(shown and true or false)
   if not shown then return end
   local left = lureLeft()

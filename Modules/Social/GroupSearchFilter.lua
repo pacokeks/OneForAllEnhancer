@@ -199,6 +199,13 @@ local function createButton()
   end)
 end
 
+-- EllesmereUI's group finder turns Blizzard's list invisible and draws its own from the same results; our filters only
+-- reach Blizzard's rows
+local function showButton()
+  local list = browser.ScrollBox
+  button:SetShown(Q.Get(key) and not (list.GetAlpha and list:GetAlpha() == 0))
+end
+
 local function applySetting()
   if not browser then return end
   if InCombatLockdown() then
@@ -207,7 +214,7 @@ local function applySetting()
   end
   local enabled = Q.Get(key)
   if enabled and not button then createButton() end
-  if button then button:SetShown(enabled); refresh() end
+  if button then showButton(); refresh() end
   if enabled then
     events:RegisterEvent("LFG_LIST_SEARCH_RESULT_UPDATED")
   else
@@ -221,6 +228,9 @@ local function attach()
       and frame.ScrollBox.GetDataProvider) then return false end
   browser = frame
   hooksecurefunc(browser, "UpdateResults", afterResults)
+  if EllesmereUI and browser.ScrollBox.SetAlpha then
+    hooksecurefunc(browser.ScrollBox, "SetAlpha", function() if button then showButton() end end)
+  end
   return true
 end
 

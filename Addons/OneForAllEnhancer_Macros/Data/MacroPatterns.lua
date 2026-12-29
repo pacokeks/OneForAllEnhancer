@@ -22,6 +22,9 @@ enhancer.MacroPatterns = {
     text = N"Casts on the enemy under your mouse, otherwise on your target.", body = TIP .. "/cast " .. FOE .. " {1}" },
   melee = { cat = "damage", tag = "ATK", title = N"%s with auto attack",
     text = N"Starts your auto attack and uses the ability.", body = TIP .. "/startattack [harm,nodead]\n/cast {1}" },
+  upper = { cat = "burst", tag = "13", title = N"%s with upper trinket",
+    text = N"Starts auto attack, casts the ability and uses the upper trinket.",
+    body = TIP .. "/startattack [harm,nodead]\n/cast {1}\n/startattack\n/use 13" },
   shot = { cat = "damage", tag = "ATK", title = N"%s with Auto Shot",
     text = N"Keeps Auto Shot running and uses the ability.", body = TIP .. "/cast [harm,nodead] !{2}\n/cast [harm,nodead] {1}" },
   pet = { cat = "damage", tag = "PET", title = N"%s with pet attack",
@@ -84,6 +87,8 @@ enhancer.MacroPatterns = {
 
 -- Macros without class spells: { name, category, icon, title, text, body }.
 enhancer.MacroGeneral = {
+  { "Trinket Slot 14", "burst", "INV_Jewelry_TrinketPVP_01", N"Lower trinket", N"Uses the trinket in slot 14.", "#showtooltip\n/use 14" },
+  { "Reload", "commands", "INV_Misc_Gear_01", N"Reload", N"Reloads the user interface.", "/reload" },
   { "Next enemy", "target", "Ability_Hunter_SniperShot", N"Nearest enemy", N"Targets the nearest enemy, but keeps a living enemy you already have.", "/targetenemy [noharm][dead]" },
   { "Enemy player", "target", "INV_BannerPVP_02", N"Nearest enemy player", N"Targets enemy players only and keeps a living enemy you already have.", "/targetenemyplayer [noharm][dead]" },
   { "Last target", "target", "Ability_Rogue_FeignDeath", N"Last target", N"Returns to your previous target.", "/targetlasttarget" },
@@ -113,3 +118,14 @@ enhancer.MacroGeneral = {
   { "Pet guard", "pet", "Ability_Defend", N"Pet: stay or follow", N"Your pet stays where it is. Hold Shift to let it follow you.", "/petfollow [mod:shift]\n/petstay [nomod:shift]" },
   { "Pet mode", "pet", "Ability_Hunter_BeastCall", N"Pet: defensive or passive", N"Sets your pet to defensive. Hold Shift for passive.", "/petpassive [mod:shift]\n/petdefensive [nomod:shift]" },
 }
+
+for _, command in ipairs({
+  { "Bars OFAE", "/ofabars settings" }, { "Buffer OFAE", "/buffer" }, { "Decurse Debug", "/ofae decursedebug" },
+  { "Enhancer OFAE", "/ofae" }, { "Fishing OFAE", "/ofafishing" }, { "Healer OFAE", "/healer" },
+  { "KickTracker OFAE", "/kt" }, { "LayerSwap OFAE", "/layer" }, { "Macros OFAE", "/ofamacros" },
+  { "Priest OFAE", "/ofapriest" }, { "RollTracker OFAE", "/rt" },
+}) do
+  local list = enhancer.MacroGeneral
+  list[#list + 1] = { command[1], "commands", "INV_Misc_Note_01", N"Macro for %s",
+    N"Runs the command. The corresponding addon must be enabled.", command[2] }
+end

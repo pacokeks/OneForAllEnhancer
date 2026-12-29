@@ -293,7 +293,7 @@ P.onChange = C.Refresh
 -- The bars stay off while the option is off or another action bar addon runs.
 function C.Blocker()
   local loaded = C_AddOns and C_AddOns.IsAddOnLoaded
-  for _, name in ipairs({ "Bartender4", "Dominos" }) do
+  for _, name in ipairs({ "Bartender4", "Dominos", "EllesmereUIActionBars" }) do
     if loaded and loaded(name) then return name end
   end
 end

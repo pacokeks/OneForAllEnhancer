@@ -1,7 +1,7 @@
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
-local B, D = enhancer.Buffer, enhancer.BufferData
-if not (FLT and B and D) then return end
+local B, D, comms = enhancer.Buffer, enhancer.BufferData, enhancer.PeerComms
+if not (FLT and B and D and comms) then return end
 local Q = FLT.QoL
 
 -- Paladin blessing and aura assignment, synced with the other paladins of the group. Uses SmartBuff's addon
@@ -200,7 +200,7 @@ function PA.Paladins()
 end
 
 local function send(text, channel, target)
-  if C_ChatInfo and C_ChatInfo.SendAddonMessage then pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel, target) end
+  comms.SendPrefix(PREFIX, text, channel, target)
 end
 
 -- To the group channel and as a whisper to every paladin, because group messages can get lost.
@@ -312,7 +312,9 @@ function PA.OnMessage(text, sender)
 end
 
 local events = CreateFrame("Frame")
-if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
+comms.ListenPrefix(PREFIX, function(text, _, sender)
+  if Q.Get("buffer") then PA.OnMessage(text, sender) end
+end)
 local wasInGroup, online, generation = false, {}, 0
 local pending = false
 
@@ -348,14 +350,10 @@ function PA.RequestMissing(joined)
   end
 end
 
-events:SetScript("OnEvent", function(_, event, prefix, text, _, sender)
+events:SetScript("OnEvent", function(_, event, changed)
   if not Q.Get("buffer") then return end
-  if event == "CHAT_MSG_ADDON" then
-    if prefix == PREFIX then PA.OnMessage(text, sender) end
-    return
-  end
-  if event == "UNIT_NAME_UPDATE" and prefix and prefix ~= "player" and not prefix:match("^party%d+$")
-    and not prefix:match("^raid%d+$") then return end
+  if event == "UNIT_NAME_UPDATE" and changed and changed ~= "player" and not changed:match("^party%d+$")
+    and not changed:match("^raid%d+$") then return end
   local inGroup, nextOnline, joined = IsInGroup(), {}, false
   forEachGroupUnit(function(unit)
     if UnitExists(unit) and not UnitIsUnit(unit, "player") and UnitIsConnected(unit)
@@ -381,7 +379,6 @@ events:SetScript("OnEvent", function(_, event, prefix, text, _, sender)
   wasInGroup = inGroup
   if PA.OnChange then PA.OnChange() end
 end)
-events:RegisterEvent("CHAT_MSG_ADDON")
 events:RegisterEvent("GROUP_ROSTER_UPDATE")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("UNIT_CONNECTION")

@@ -2,11 +2,13 @@ local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local Q = FLT and FLT.QoL
 local view = enhancer.CraftCastTimeView
-enhancer.CraftCastTimeView = nil
-if not (Q and Q.Get and Q.On and view and UnitCastingInfo and GetTime and CreateFrame and C_Timer and C_Timer.After) then return end
+local findBar = enhancer.PlayerCastBar
+enhancer.CraftCastTimeView, enhancer.PlayerCastBar = nil, nil
+if not (Q and Q.Get and Q.On and view and findBar and UnitCastingInfo and GetTime and CreateFrame and C_Timer and C_Timer.After) then return end
 
 local keys = { "craftCastTime", "hearthstoneCastTime", "spellCastTime" }
 local bar, events, finish, extra, spell, elapsed
+local hooked = {}
 local function secret(v)
   return issecretvalue and issecretvalue(v)
 end
@@ -41,7 +43,17 @@ local function tick(_, dt)
   update()
 end
 
+local function attach()
+  local candidate = findBar()
+  if candidate == bar or not (candidate and candidate.CreateFontString and candidate.HookScript) then return end
+  bar = candidate
+  if hooked[bar] then return end
+  hooked[bar] = true
+  bar:HookScript("OnHide", stop)
+end
+
 local function refresh(eventID)
+  attach()
   local _, _, _, startMS, endMS, trade, _, _, id = UnitCastingInfo("player")
   if not secret(startMS) and not startMS and UnitChannelInfo then
     _, _, _, startMS, endMS, trade, _, id = UnitChannelInfo("player")
@@ -70,9 +82,8 @@ local function apply()
     return stop()
   end
   if not events then
-    bar = PlayerCastingBarFrame or CastingBarFrame
-    if not (bar and bar.CreateFontString and bar.HookScript) then return end
-    bar:HookScript("OnHide", stop)
+    attach()
+    if not bar then return end
     events = CreateFrame("Frame")
     events:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
       if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_DELAYED"

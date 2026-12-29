@@ -3,7 +3,7 @@
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
-if not (FLT and getInfo and GetInventoryItemLink and UnitClass and ITEM_QUALITY_COLORS) then return end
+if not (FLT and FLT.QoL and getInfo and GetInventoryItemLink and UnitClass and ITEM_QUALITY_COLORS) then return end
 
 local GS = {}
 enhancer.GearScore = GS
@@ -38,8 +38,13 @@ function GS.Score(level, quality, equipLoc)
   return math.max(0, math.floor((level - f[1]) / f[2] * 1.8618 * weight * scale))
 end
 
+-- TacoTip Extras' rule: 5% more for an enchanted item
+local function withEnchant(score, link)
+  return link:find("item:%d+:[1-9]") and math.floor(score * 1.05) or score
+end
+
 -- score, item level, quality of an item link; nil while the item is not cached or is not gear.
-function GS.Item(link)
+local function item(link)
   if not link then return nil end
   local _, _, quality, level, _, _, _, _, equipLoc, _, _, _, subclass = getInfo(link)
   local detailed = C_Item and C_Item.GetDetailedItemLevelInfo
@@ -48,25 +53,50 @@ function GS.Item(link)
   if score then return score, level, quality, equipLoc, subclass end
 end
 
--- Total GearScore and average item level of a unit's equipped gear; third value true while an item is not cached yet.
-local isSecret = FLT.IsSecret or function() return false end
-function GS.Unit(unit, replaceSlot, replacement, clearOtherHand)
-  local hunter = select(2, UnitClass(unit)) == "HUNTER"
-  local total, levels, count, loading = 0, 0, 0, false
+-- The same with the score as the player wants it shown: with or without its enchant.
+function GS.Item(link)
+  local score, level, quality, equipLoc, subclass = item(link)
+  if score and FLT.QoL.Get("gsEnchanted") then score = withEnchant(score, link) end
+  return score, level, quality, equipLoc, subclass
+end
+
+-- Total GearScore and average item level of gear, links by slot; third value true while an item is not cached yet.
+-- Fourth: the total with enchants. Other players always get the plain one, whatever is shown here.
+function GS.Gear(links, hunter)
+  local total, levels, count, loading, enchanted = 0, 0, 0, false, 0
   for slot = 1, 18 do
-    local link = GetInventoryItemLink(unit, slot)
-    if isSecret(link) then return 0, 0, true end
-    if slot == replaceSlot then link = replacement
-    elseif clearOtherHand and (slot == 16 or slot == 17) then link = nil end
-    local score, level = GS.Item(link)
+    local link = links[slot]
+    local score, level = item(link)
     if score then
-      total = total + score * (hunter and HUNTER[slot] or 1)
+      score = score * (hunter and HUNTER[slot] or 1)
+      total = total + score
+      enchanted = enchanted + withEnchant(score, link)
       levels, count = levels + level, count + 1
     elseif link and not getInfo(link) then
       loading = true
     end
   end
-  return math.floor(total), count > 0 and math.floor(levels / count) or 0, loading
+  return math.floor(total), count > 0 and math.floor(levels / count) or 0, loading, math.floor(enchanted)
+end
+
+-- The same for a unit's equipped gear.
+local isSecret = FLT.IsSecret or function() return false end
+function GS.Unit(unit, replaceSlot, replacement, clearOtherHand)
+  local links = {}
+  for slot = 1, 18 do
+    local link = GetInventoryItemLink(unit, slot)
+    if isSecret(link) then return 0, 0, true end
+    if slot == replaceSlot then link = replacement
+    elseif clearOtherHand and (slot == 16 or slot == 17) then link = nil end
+    links[slot] = link
+  end
+  return GS.Gear(links, select(2, UnitClass(unit)) == "HUNTER")
+end
+
+-- GS.Unit with the total as the player wants it shown.
+function GS.Total(...)
+  local score, level, loading, enchanted = GS.Unit(...)
+  return FLT.QoL.Get("gsEnchanted") and enchanted or score, level, loading
 end
 
 -- The enchant of an equipped item as its tooltip shows it ("Stamina +4 and Armor +32"): the line the game itself
@@ -109,14 +139,14 @@ function GS.Comparisons(link, loc)
   local options = slots[loc:sub(9)]
   local equippable = C_Item and C_Item.IsEquippableItem or IsEquippableItem
   if not options or (equippable and not equippable(link)) then return end
-  local current, _, loading = GS.Unit("player")
+  local current, _, loading = GS.Total("player")
   if loading then return end
   local _, _, _, main = GS.Item(GetInventoryItemLink("player", 16))
   local result = {}
   for _, slot in ipairs(options) do
     if slot ~= 17 or loc ~= "INVTYPE_WEAPON" or (CanDualWield and CanDualWield()) then
       local both = loc == "INVTYPE_2HWEAPON" or (slot == 17 and main == "INVTYPE_2HWEAPON")
-      local total, _, pending = GS.Unit("player", slot, link, both)
+      local total, _, pending = GS.Total("player", slot, link, both)
       local label = both and FLT.L["Both hands"] or names[slot] or _G[loc]
       if label and not pending then
         if #options == 2 and slot < 15 then label = label .. " " .. (slot == options[1] and 1 or 2) end

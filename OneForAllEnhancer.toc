@@ -9,7 +9,7 @@
 # OneForAllEnhancerRollTracker belongs to OneForAllEnhancer_RollTracker; it stays here so saved rolls survive the move.
 ## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker, OneForAllEnhancerDB, OneForAllEnhancerFishing
 ## DefaultState: enabled
-## Version: 1.3.9
+## Version: 1.4.0
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -81,6 +81,7 @@ Modules\Combat\LearnedSpellBar.lua
 Modules\Combat\AutoResurrect.lua
 Modules\Combat\FishingPoleWarning.lua
 Data\CastTickSpells.lua
+Modules\Combat\PlayerCastBar.lua
 Modules\Combat\CastTicks.lua
 Modules\Combat\CraftCastTimeView.lua
 Modules\Combat\CraftCastTime.lua

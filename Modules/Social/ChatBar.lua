@@ -6,6 +6,7 @@ if not (FLT and FLT.QoL and ChatEdit_ChooseBoxForSend and ChatEdit_ActivateChat 
 local Q = FLT.QoL
 local isSecret = FLT.IsSecret or function() return false end
 local types = { "SAY", "YELL", "PARTY", "RAID", "RAID_WARNING", "INSTANCE_CHAT", "GUILD", "OFFICER", "WHISPER", "EMOTE" }
+local WHISPER_PREFIX = "/w " -- SLASH_WHISPER1 can be /cw
 local bar = {}
 enhancer.ChatBar = bar
 
@@ -33,14 +34,15 @@ local function entries(all)
     if all then
       list[#list + 1] = { key = key, label = id and id .. ". " .. title or title, checked = hidden[key] or false }
     elseif not hidden[key] then
-      local label = kind == "RAID_WARNING" and "!" or kind == "INSTANCE_CHAT" and "I"
+      local label = kind == "RAID_WARNING" and "!" or kind == "INSTANCE_CHAT" and "I" or kind == "WHISPER" and "W"
         or (id and Q.Get("chatBarNumbers") and tostring(id)) or title:match("^.[\128-\191]*")
       list[#list + 1] = { kind = kind, title = title, label = label, id = id }
     end
   end
   for _, kind in ipairs(types) do
     if all or available(kind) then
-      add(kind, _G["CHAT_MSG_" .. kind] or (kind == "WHISPER" and CHAT_MSG_WHISPER_INFORM) or kind)
+      -- CHAT_MSG_WHISPER names incoming whispers only
+      add(kind, kind == "WHISPER" and WHISPER or _G["CHAT_MSG_" .. kind] or kind)
     end
   end
   local joined = all and {}
@@ -48,7 +50,7 @@ local function entries(all)
     for i = 1, 20 do
       local id, name = GetChannelName(i)
       if id and id > 0 and name and name ~= "" and
-        (all or not Q.Get("chatBarFilter") or (name ~= "GlobalComm" and not name:match("^Sky"))) then
+        (all or not Q.Get("chatBarFilter") or (name ~= "GlobalComm" and name ~= "ttgssync" and not name:match("^Sky"))) then
         add("CHANNEL", name, id)
         if all then joined[channelKey(name)] = true end
       end
@@ -76,7 +78,7 @@ function bar.Click(entry, mouse)
   if not box then return end
   if box == promptBox then
     local text = box:GetText()
-    if not isSecret(text) and text == promptText then box:SetText(text:sub(#(SLASH_WHISPER1 or "/w") + 2)) end
+    if not isSecret(text) and text == promptText then box:SetText(text:sub(#WHISPER_PREFIX + 1)) end
     promptBox, promptText = nil, nil
   end
   if kind == "WHISPER" then
@@ -93,13 +95,12 @@ function bar.Click(entry, mouse)
     if not target then
       local draft = box:GetText()
       if isSecret(draft) then return end
-      local prefix = (SLASH_WHISPER1 or "/w") .. " "
-      if draft:sub(1, #prefix) ~= prefix then
-        draft = prefix .. draft
+      if draft:sub(1, #WHISPER_PREFIX) ~= WHISPER_PREFIX then
+        draft = WHISPER_PREFIX .. draft
         promptBox, promptText = box, draft
       end
       ChatFrame_OpenChat(draft, box.chatFrame)
-      box:SetCursorPosition(#prefix)
+      box:SetCursorPosition(#WHISPER_PREFIX)
       return
     end
   end

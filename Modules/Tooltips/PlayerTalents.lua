@@ -10,10 +10,19 @@ local function N(s) return s end -- marks a text that is translated where it is 
 local L = FLT.L
 local inspectConfig = Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID or -1
 
-local function talentSummary(configID, classID, inspecting)
+-- What draw needs for these points; nil for a class without talent data.
+local function summary(classID, points)
   local class = FLT.TALENT_DATA[classID]
+  if not class then return end
+  local main = 1
+  for i = 2, 3 do if points[i] > points[main] then main = i end end
+  local name = points[main] > 0 and class.trees[main] or N"No talents"
+  return {name = name, trees = class.trees, points = points, main = main, classID = classID}, points[main]
+end
+
+local function talentSummary(configID, classID, inspecting)
   local config = configID and traits.GetConfigInfo(configID)
-  if not (class and config and config.treeIDs) then return end
+  if not (FLT.TALENT_DATA[classID] and config and config.treeIDs) then return end
 
   local columns, positions, gaps = {}, {}, {}
   local purchased = 0
@@ -48,11 +57,7 @@ local function talentSummary(configID, classID, inspecting)
     points[tree] = points[tree] + columns[x][rankField]
   end
   if tree ~= 3 then return end
-
-  local main = 1
-  for i = 2, 3 do if points[i] > points[main] then main = i end end
-  local name = points[main] > 0 and class.trees[main] or N"No talents"
-  return {name = name, trees = class.trees, points = points, main = main, classID = classID}, points[main]
+  return summary(classID, points)
 end
 
 local icons = {
@@ -114,7 +119,15 @@ local function readTalents(classID, inspecting)
   if ok then return line, mainPoints end
 end
 
+enhancer.PlayerTalents = {
+  Summary = summary,
+  Own = function() return (readTalents(plain(select(3, UnitClass("player"))), false)) end,
+}
+-- GearScoreTalents.lua in the GearScore sub-addon, which may be turned off
+local function talentBook() return enhancer.GearScore and enhancer.GearScore.Talents end
+
 local cache = {}
+local sharedShown -- the open tooltip shows talents the player told us, not inspected ones
 local hoverGUID, attempts = nil, 0
 local requests, reply = {}, nil
 local inspectTimer
@@ -125,7 +138,7 @@ hooksecurefunc("NotifyInspect", function(unit)
   local guid = unit and plain(UnitGUID(unit))
   if reply and reply.guid ~= guid then reply = nil end
   if not guid or not FLT.QoL.Get("playerTooltipTalents") then return end
-  local request = {guid = guid, classID = plain(select(3, UnitClass(unit)))}
+  local request = {guid = guid, classID = plain(select(3, UnitClass(unit))), name = enhancer.FullName(unit)}
   requests[guid] = request
   C_Timer.After(10, function()
     if requests[guid] == request then requests[guid] = nil end
@@ -166,8 +179,14 @@ local function finishInspect(result, attempt)
   local guid = result.guid
   cache[guid] = line
   C_Timer.After(30, function() cache[guid] = nil end)
+  local book = talentBook()
+  if book and result.name and mainPoints > 0 then book.record(result.name, line) end
   local _, currentGUID = displayedPlayer()
   if tooltip:IsShown() and guid == currentGUID then
+    if sharedShown == guid then
+      if tooltip.RefreshData then tooltip:RefreshData() end
+      return
+    end
     draw(line)
     tooltip:Show()
   end
@@ -184,7 +203,7 @@ events:SetScript("OnEvent", function(_, _, readyGUID)
     reply = requests[readyGUID]
     requests[readyGUID] = nil
   elseif readyGUID == guid and not plain(UnitIsUnit(unit, "player")) then
-    reply = {guid = guid, classID = plain(select(3, UnitClass(unit)))}
+    reply = {guid = guid, classID = plain(select(3, UnitClass(unit))), name = enhancer.FullName(unit)}
   end
   if reply then finishInspect(reply, 1) end
 end)
@@ -204,13 +223,19 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(fram
   if not FLT.QoL.Get("playerTooltipTalents") then setHover(nil); return end
   local unit, guid = displayedPlayer()
   if hoverGUID ~= guid then setHover(guid) end
+  sharedShown = nil
   if not guid then return end
   local line
   if plain(UnitIsUnit(unit, "player")) then
     line = readTalents(plain(select(3, UnitClass(unit))), false)
   else
     line = cache[guid]
-    if not line then queueInspect() end
+    if not line then
+      queueInspect()
+      local book = talentBook()
+      line = book and book.shared(enhancer.FullName(unit))
+      if line then sharedShown = guid end
+    end
   end
   if line then draw(line) end
 end)

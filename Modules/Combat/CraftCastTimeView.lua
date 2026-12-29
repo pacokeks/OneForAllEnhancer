@@ -5,15 +5,19 @@ if not (FLT and FLT.L) then return end
 local L = FLT.L
 local comma = { deDE = true, frFR = true, esES = true, ptBR = true, ruRU = true }
 local decimalComma = GetLocale and comma[GetLocale()]
-local label
+local label, owner
 local function hide()
   if label then label:Hide() end
 end
 
 local function draw(bar, seconds, total)
+  local host = bar == ERB_CastBar and ERB_CastBarFrame or bar -- EllesmereUI clips that bar at its edge
   if not label then
-    label = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  elseif host ~= owner then
+    label:SetParent(host)
   end
+  owner = host
   local value = string.format("%.1f", seconds)
   if decimalComma then value = value:gsub("%.", ",") end
   local text = L["%s s"]:format(value)
@@ -22,7 +26,8 @@ local function draw(bar, seconds, total)
   end
   label:SetText(text)
   -- Leave Blizzard's centred recipe name and its anchors untouched.
-  local name = bar.Text or bar.TextBorder and bar.TextBorder.Text
+  -- EllesmereUI's bars have their own timer inside, so there the text always goes beside the bar.
+  local name = bar == (PlayerCastingBarFrame or CastingBarFrame) and (bar.Text or bar.TextBorder and bar.TextBorder.Text)
   local width = name and name.GetStringWidth and name:GetStringWidth()
   label:ClearAllPoints()
   if not (issecretvalue and issecretvalue(width)) and width and width + 2 * (label:GetStringWidth() + 8) <= bar:GetWidth() then

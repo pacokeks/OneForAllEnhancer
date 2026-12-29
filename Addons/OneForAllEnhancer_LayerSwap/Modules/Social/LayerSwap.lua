@@ -162,7 +162,7 @@ function S.Invited(full, shard)
 end
 
 local frame = CreateFrame("Frame")
-local events = { "CHAT_MSG_ADDON", "CHAT_MSG_GUILD", "CHAT_MSG_CHANNEL", "WHO_LIST_UPDATE", "PLAYER_ENTERING_WORLD",
+local events = { "CHAT_MSG_GUILD", "CHAT_MSG_CHANNEL", "WHO_LIST_UPDATE", "PLAYER_ENTERING_WORLD",
   "ZONE_CHANGED_NEW_AREA", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED",
   "PLAYER_SOFT_INTERACT_CHANGED", "PLAYER_SOFT_FRIEND_CHANGED", "PLAYER_SOFT_ENEMY_CHANGED",
   "PLAYER_FOCUS_CHANGED", "GOSSIP_SHOW", "MERCHANT_SHOW", "QUEST_GREETING", "QUEST_DETAIL",
@@ -175,8 +175,10 @@ local function configure()
   S.pendingHost, S.outgoing, S.zone = nil, nil, nil
   S.ClearDirectory()
   S.ResetReading()
+  enhancer.PeerComms.ListenPrefix("LayerSwap", S.Enabled() and function(text, kind, sender)
+    if S.Enabled() then S.Receive(kind, text, sender) end
+  end or nil)
   if S.Enabled() then
-    C_ChatInfo.RegisterAddonMessagePrefix("LayerSwap")
     for _, event in ipairs(events) do frame:RegisterEvent(event) end
     S.UpdateZone()
   end
@@ -184,7 +186,7 @@ local function configure()
   S.Stop(conflict() and L["Another layer swap addon is running. Disable it and reload."] or nil)
 end
 
-frame:SetScript("OnEvent", function(_, event, a, b, c, d, _, f, zoneID, index, channel, _, _, guid)
+frame:SetScript("OnEvent", function(_, event, a, b, _, _, _, f, zoneID, index, channel, _, _, guid)
   if event == "PLAYER_LOGIN" then configure() return end
   if not S.Enabled() then return end
   local r = S.run
@@ -195,9 +197,7 @@ frame:SetScript("OnEvent", function(_, event, a, b, c, d, _, f, zoneID, index, c
     or event == "GROUP_ROSTER_UPDATE" then
     S.QueueNearby()
   end
-  if event == "CHAT_MSG_ADDON" then
-    if not S.secret(a) and a == "LayerSwap" then S.Receive(c, b, d) end
-  elseif event == "CHAT_MSG_CHANNEL" then S.Channel(a, b, zoneID, index, channel)
+  if event == "CHAT_MSG_CHANNEL" then S.Channel(a, b, zoneID, index, channel)
   elseif event == "CHAT_MSG_GUILD" then
     if not S.secret(a) and type(a) == "string" and a:match("^inv layer") then S.Receive("GUILD", a, b) end
   elseif event == "WHO_LIST_UPDATE" then S.Results()

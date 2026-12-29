@@ -10,7 +10,7 @@ if not (enhancer.TooltipInspect and GS and FLT and FLT.QoL and FLT.L and tooltip
 
 local Q, L = FLT.QoL, FLT.L
 local KEEP, GAP, TRIES = 300, 1.5, 3 -- seconds a score stays valid, seconds between inspects (server limit), asks per hover
-local cache = {} -- [GUID] = { score, level, time }
+local cache = {} -- [GUID] = { score, level, time, missing enchants, score with enchants }
 local hoverGUID, tries, shownGUID, generation = nil, 0, nil, 0
 
 local function plain(value)
@@ -40,22 +40,23 @@ end
 local function addLine(entry, guid, cached, own)
   if entry[1] <= 0 or shownGUID == guid then return end
   shownGUID, cachedShown = guid, cached
-  local r, g, b = GS.Color(entry[1])
+  local score = Q.Get("gsEnchanted") and entry[5] or entry[1]
+  local r, g, b = GS.Color(score)
   local scoreDelta, levelDelta = "", ""
   local showScore, showLevel = not Q.Get("gsPlayerHideScore"), not Q.Get("gsPlayerHideLevel")
   if not own and (Q.Get("gsCompare") or Q.Get("gsLevelCompare")) then
-    local mine, average, loading = GS.Unit("player")
+    local mine, average, loading = GS.Total("player")
     if not loading then
-      if Q.Get("gsCompare") then scoreDelta = " (" .. GS.Difference(entry[1] - mine) .. ")" end
+      if Q.Get("gsCompare") then scoreDelta = " (" .. GS.Difference(score - mine) .. ")" end
       if Q.Get("gsLevelCompare") then levelDelta = " (" .. GS.Difference(entry[2] - average) .. ")" end
     end
   end
   local level = entry[2] .. levelDelta
   if Q.Get("gsPlayerLayout") then
-    if showScore then tooltip:AddDoubleLine("|TInterface\\Icons\\INV_Shield_06:14|t " .. L["GearScore"], entry[1] .. scoreDelta, 1, 0.82, 0, r, g, b) end
+    if showScore then tooltip:AddDoubleLine("|TInterface\\Icons\\INV_Shield_06:14|t " .. L["GearScore"], score .. scoreDelta, 1, 0.82, 0, r, g, b) end
     if showLevel then tooltip:AddDoubleLine("|TInterface\\Icons\\INV_Chest_Plate04:14|t " .. L["iLvl"], level, 1, 0.82, 0, 1, 1, 1) end
   elseif showScore or showLevel then
-    local left = showScore and L["GearScore: %d"]:format(entry[1]) .. scoreDelta or ""
+    local left = showScore and L["GearScore: %d"]:format(score) .. scoreDelta or ""
     tooltip:AddDoubleLine(left, showLevel and L["iLvl"] .. " " .. level or "", r, g, b, 1, 1, 1)
   end
   if Q.Get("gsMissing") and entry[4] and entry[4] ~= "" then
@@ -85,12 +86,12 @@ end
 -- Items of an inspected player arrive a little later than INSPECT_READY: read again while some are still loading.
 local function read(unit, guid, attempt)
   if plain(UnitGUID(unit)) ~= guid then return end
-  local score, level, loading = GS.Unit(unit)
+  local score, level, loading, enchanted = GS.Unit(unit)
   if (loading or score <= 0) and attempt < 4 then return C_Timer.After(0.4, function() read(unit, guid, attempt + 1) end) end
   if loading or score <= 0 then return end
-  local entry = { score, level, GetTime(), Q.Get("gsMissing") and GS.Missing(unit) or nil }
+  local entry = { score, level, GetTime(), Q.Get("gsMissing") and GS.Missing(unit) or nil, enchanted }
   cache[guid] = entry
-  if GS.RecordInspection then GS.RecordInspection(unit, score, level) end
+  if GS.RecordInspection then GS.RecordInspection(unit, score, level, enchanted) end
   local _, shown = displayedPlayer()
   if shown == guid and tooltip:IsShown() and Q.Get("gearScorePlayerTooltip") then
     clearProgress()
@@ -109,10 +110,11 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("INSPECT_READY")
 events:SetScript("OnEvent", function(_, _, guid)
   guid = plain(guid)
-  if not guid or not (Q.Get("gearScorePlayerTooltip") or Q.Get("gsGroupFinder")) then return end
+  if not guid or not (Q.Get("gearScorePlayerTooltip") or Q.Get("gsGroupFinder") or Q.Get("gsNearby")) then return end
   local unit, shown = displayedPlayer()
   if shown ~= guid then
     unit = InspectFrame and InspectFrame.unit
+    if not (unit and plain(UnitGUID(unit)) == guid) then unit = GS.nearbyUnit end -- GearScoreNearby.lua
     if not (unit and plain(UnitGUID(unit)) == guid) then return end
   end
   read(unit, guid, 1)
@@ -130,7 +132,7 @@ TooltipDataProcessor.AddTooltipPostCall(unitType, function(frame)
   if not guid then hoverGUID = nil; return end
   if hoverGUID ~= guid then hoverGUID = nil end
   if plain(UnitIsUnit(unit, "player")) then
-    local score, level, loading = GS.Unit("player")
+    local score, level, loading = GS.Total("player")
     if loading then return end
     return addLine({ score, level, nil, Q.Get("gsMissing") and GS.Missing(unit) or nil }, guid, false, true)
   end

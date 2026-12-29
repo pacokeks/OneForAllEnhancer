@@ -1,8 +1,8 @@
 -- Exchanges transport sightings with other users in guild and group, packet encode and decode included.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
-local Q = FLT and FLT.QoL
-if not (Q and Q.Get and FLT.IsSecret) then return end
+local Q, comms = FLT and FLT.QoL, enhancer.PeerComms
+if not (Q and Q.Get and FLT.IsSecret and comms) then return end
 
 local sync = {}
 enhancer.TransportPeerSync = sync
@@ -52,18 +52,18 @@ function sync.Decode(packet, stops, now)
   return result, stamp, origin, hops
 end
 
-local frame, stops, accept, snapshots
-local joined, registered, discovery, lastQuery
+local stops, accept, snapshots
+local joined, listening, discovery, lastQuery
 local cancelRoster
 local seen, peers, queried = {}, {}, {}
 local sentAt, sent = 0, 0
 local function send(packet, distribution, target)
-  if not registered or not C_ChatInfo.SendAddonMessage or #packet > 240 then return end
+  if not listening or #packet > 240 then return end
   local now = GetServerTime()
   if now - sentAt >= 60 then sentAt, sent = now, 0 end
   if sent >= 20 then return end
   sent = sent + 1
-  pcall(C_ChatInfo.SendAddonMessage, prefix, packet, distribution, target)
+  comms.SendPrefix(prefix, packet, distribution, target)
 end
 
 local function query(sender, now)
@@ -72,13 +72,12 @@ local function query(sender, now)
   send("Q;1.8.6;;SNAP", "WHISPER", sender)
 end
 
-local function packet(_, _, tag, payload, distribution, sender)
-  if FLT.IsSecret(tag, payload, distribution, sender) or tag ~= prefix or type(sender) ~= "string"
-      or #sender == 0 or #sender > 60 then return end
+local function packet(payload, distribution, sender)
+  if #sender == 0 or #sender > 60 then return end
   if not (Q.Get(shareKey) and (distribution == "GUILD" or distribution == "PARTY" or distribution == "RAID")
       or (discovery and distribution == "WHISPER")) then return end
   local now = GetServerTime()
-  if type(payload) ~= "string" or #payload > 240 or payload:find("%c") then return end
+  if #payload > 240 or payload:find("%c") then return end
   -- WoW Forever: senders are "First Surname" (enhancer.SameName also takes the first name alone)
   if FLT.IsSecret(UnitName and UnitName("player")) or enhancer.SameName(sender, "player") then return end
   if payload:match("^Q;%d+%.%d+%.%d+;") then
@@ -184,24 +183,15 @@ function sync.Tick()
 end
 
 function sync.Start(catalog, receive, recent)
-  if not (CreateFrame and C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) then return end
+  if not (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) then return end
   stops, accept, snapshots = catalog, receive, recent
-  frame = CreateFrame("Frame")
-  frame:SetScript("OnEvent", packet)
 end
 
 function sync.Apply()
-  if not frame then return end
+  if not stops then return end
   discovery = Q.Get(discoveryKey) and true or false
-  if Q.Get(shareKey) or discovery then
-    if not registered then
-      local ok, result = pcall(C_ChatInfo.RegisterAddonMessagePrefix, prefix)
-      registered = ok and result ~= false
-    end
-    if registered then frame:RegisterEvent("CHAT_MSG_ADDON") end
-  else
-    frame:UnregisterEvent("CHAT_MSG_ADDON")
-  end
+  local wanted = Q.Get(shareKey) or discovery
+  listening = comms.ListenPrefix(prefix, wanted and packet or nil) and wanted
   if discovery and not joined and JoinTemporaryChannel and GetChannelName
       and not (InCombatLockdown and InCombatLockdown()) then
     local id = GetChannelName(channelName)

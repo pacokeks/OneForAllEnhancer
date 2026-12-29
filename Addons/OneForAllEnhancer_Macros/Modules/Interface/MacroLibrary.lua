@@ -18,6 +18,7 @@ M.CATEGORIES = {
   { "damage", N"Damage" }, { "burst", N"Burst" }, { "heal", N"Healing" }, { "group", N"Group" }, { "defense", N"Defense" },
   { "control", N"Control" }, { "target", N"Targeting" }, { "form", N"Forms and stances" }, { "combo", N"Several spells" },
   { "pet", N"Pet" }, { "item", N"Items" },
+  { "commands", N"Commands" },
 }
 local ORDER, LABEL = {}, {}
 for index, category in ipairs(M.CATEGORIES) do ORDER[category[1]], LABEL[category[1]] = index, category[2] end
@@ -82,11 +83,32 @@ local function baseName(entry)
   return table.concat(list, "/"), tag
 end
 
+-- Both the worn condition and the spell name must match the game client.
+local function rangedBody()
+  local subclass = C_Item and C_Item.GetItemSubClassInfo or GetItemSubClassInfo
+  if not subclass then return end
+  local parts = {}
+  for _, pair in ipairs({ { 18, 7919 }, { 2, 2480 }, { 3, 7918 }, { 16, 2764 } }) do
+    local weapon, spell = subclass(2, pair[1]), spellName(pair[2])
+    if not weapon or not spell then return end
+    parts[#parts + 1] = "[worn:" .. weapon .. "] " .. spell
+  end
+  return "#showtooltip\n/cast " .. table.concat(parts, "; ")
+end
+
 local entries
 -- Every macro whose spells this client knows, sorted by class, category and data order.
 function M.Entries()
   if entries then return entries end
   entries = {}
+  local ranged, fishing = rangedBody(), spellName(7620)
+  if ranged then
+    general[#general + 1] = { "Ranged attack", "damage", "Ability_Marksmanship", N"Ranged attack",
+      N"Uses your equipped crossbow, bow, gun or thrown weapon.", ranged }
+  end
+  if fishing then
+    general[#general + 1] = { "Fish", "item", "Trade_Fishing", N"Cast Fishing", N"Casts your fishing line.", "/cast " .. fishing }
+  end
   for index, fixed in ipairs(general) do
     entries[#entries + 1] = { class = "GENERAL", cat = fixed[2], fixed = fixed, spells = {}, order = index }
   end
@@ -130,7 +152,11 @@ function M.Name(entry) return entry.name end
 
 -- Titles stand around spell names, so they follow the client's language; descriptions follow OneForAll's.
 function M.Title(entry)
-  if entry.fixed then return L[entry.fixed[4]] end
+  if entry.fixed then
+    local title = L[entry.fixed[4]]
+    if entry.fixed[4] == "Macro for %s" then return title:format(entry.fixed[6]) end
+    return title
+  end
   return enhancer.ClientText(entry.pattern.title):format(unpack(names(entry)))
 end
 function M.Text(entry) return L[entry.fixed and entry.fixed[5] or entry.pattern.text] end

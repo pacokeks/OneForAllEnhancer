@@ -43,6 +43,7 @@ function H.ImportValues(spells, skins)
   for key, value in pairs(type(spells) == "table" and type(spells.EnabledKeyCombo) == "table" and spells.EnabledKeyCombo or {}) do
     if H.SplitKey(key) then binds[key] = bind(value) end
   end
+  if next(binds) then binds.Right = H.DEFAULT_BINDS.Right end -- a plain right click stays the unit menu
   local settings = {}
   local skin = type(skins) == "table" and skins.Current_Skin
   if skin then
@@ -97,6 +98,12 @@ function H.TakeOver()
   if not data.imported and loaded() and H.Import() then
     data.imported = true
     say(L["Healer took over your click bindings and frame layout from %s."]:format(ADDON))
+  end
+  -- earlier imports also replaced the right click: back to the menu once, later choices stay
+  if data.imported and not data.rightMenu then
+    data.rightMenu = true
+    data.binds.Right = H.DEFAULT_BINDS.Right
+    if H.RefreshBinds then H.RefreshBinds() end
   end
 end
 

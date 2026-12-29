@@ -184,7 +184,7 @@ function B.BookRanks()
 end
 
 function B.Known(entry)
-  if entry.custom or entry.item then return true end
+  if entry.custom or entry.item or entry.food then return true end
   if entry.items then return true end
   local found = knownRanks(entry)
   return found ~= nil and #found > 0
@@ -225,6 +225,7 @@ function B.List()
       if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(family.items[1]) end
     end
   end
+  list[#list + 1] = D.wellFed
   -- the order the player arranged in the buff window; the scan casts in this order too
   hasAwarenessItem = itemCount(D.awareness.item) > 0
   local offer = hasAwarenessItem

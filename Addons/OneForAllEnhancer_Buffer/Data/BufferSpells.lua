@@ -13,6 +13,7 @@ local ALL = "WARRIOR;DRUID;SHAMAN;HUNTER;ROGUE;MAGE;PRIEST;PALADIN;WARLOCK;PET"
 local D = {}
 enhancer.BufferData = D
 
+D.wellFed = { 19705, "self", food = true } -- any food buff; BufferFood.lua picks the food
 D.awareness = { 1297774, "self", item = 275730, icon = 4638533 }
 
 -- Groups by spell ID; the scan compares spell names, so every rank and the Greater version match.

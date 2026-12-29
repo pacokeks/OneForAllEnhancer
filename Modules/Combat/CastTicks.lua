@@ -3,12 +3,14 @@ local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local Q = FLT and FLT.QoL
 local spells = enhancer.CastTickSpells
-if not (Q and Q.Get and Q.On and spells and CreateFrame and UnitCastingInfo and UnitChannelInfo and GetTime) then return end
+local findBar = enhancer.PlayerCastBar
+if not (Q and Q.Get and Q.On and spells and findBar and CreateFrame and UnitCastingInfo and UnitChannelInfo and GetTime) then return end
 
 local MAIN, CHANNEL, QUEUE = "castTicks", "castTicksChannel", "castTicksQueue"
 local getSpellName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
 local getCVar = (C_CVar and C_CVar.GetCVar) or GetCVar
-local bar, events, queue
+local bar, events, queue, refresh
+local hooked = {}
 local marks, visibleMarks = {}, 0
 local castGUID, channelStart, interval, tickCount
 local dimAlpha, flashTime = 0.6, 0.15
@@ -118,7 +120,26 @@ local function drawQueue(duration, width, height)
   queue:Show()
 end
 
-local function refresh(event)
+local function attach()
+  local candidate = findBar()
+  if candidate == bar or not (candidate and candidate.CreateTexture and candidate.HookScript) then return end
+  clear()
+  bar = candidate
+  if queue then
+    queue:SetParent(bar)
+    queue:ClearAllPoints()
+    queue:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+  end
+  for _, mark in ipairs(marks) do mark.texture:SetParent(bar) end
+  if hooked[bar] then return end
+  hooked[bar] = true
+  bar:HookScript("OnHide", clear)
+  bar:HookScript("OnShow", function() refresh() end)
+  bar:HookScript("OnSizeChanged", function() refresh() end)
+end
+
+function refresh(event)
+  if Q.Get(MAIN) then attach() end
   if not (bar and Q.Get(MAIN)) then
     castGUID, channelStart, interval = nil, nil, nil
     clear()
@@ -158,21 +179,6 @@ local function refresh(event)
   end
 end
 
-local function attach()
-  if bar then return end
-  local candidate = PlayerCastingBarFrame
-  if not (candidate and candidate.CreateTexture and candidate.HookScript) then return end
-  bar = candidate
-  bar:HookScript("OnHide", clear)
-  bar:HookScript("OnShow", function() refresh() end)
-  bar:HookScript("OnSizeChanged", function() refresh() end)
-end
-
-local function apply()
-  if Q.Get(MAIN) then attach() end
-  refresh()
-end
-
 events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("CVAR_UPDATE")
@@ -186,7 +192,7 @@ end
 events:SetScript("OnEvent", function(_, event, unit, guid)
   if not Q.Get(MAIN) then return end
   if event == "PLAYER_LOGIN" then
-    apply()
+    refresh()
   elseif event == "CVAR_UPDATE" then
     if unit and unit:lower() == "spellqueuewindow" then refresh() end
   elseif unit == "player" then
@@ -206,7 +212,5 @@ events:SetScript("OnEvent", function(_, event, unit, guid)
   end
 end)
 
-Q.On(MAIN, apply)
-Q.On(CHANNEL, apply)
-Q.On(QUEUE, apply)
-apply()
+for _, key in ipairs({ MAIN, CHANNEL, QUEUE }) do Q.On(key, function() refresh() end) end
+refresh()

@@ -1,7 +1,7 @@
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
-local B, D, PA = enhancer.Buffer, enhancer.BufferData, enhancer.PaladinAssign
-if not (FLT and B and D and PA) then return end
+local B, D, PA, comms = enhancer.Buffer, enhancer.BufferData, enhancer.PaladinAssign, enhancer.PeerComms
+if not (FLT and B and D and PA and comms) then return end
 local Q = FLT.QoL
 
 -- Speaks PallyPower's addon messages (prefix "PLPWR") next to SmartBuff's, so paladins
@@ -26,13 +26,13 @@ local function digit(text, i) return tonumber(text:sub(i, i)) or 0 end
 local function knownAt(numbers, i) local c = numbers:sub(i * 2 - 1, i * 2 - 1); return (c ~= "" and c ~= "n") or nil end
 
 local function send(text, channel, target)
-  if not (on() and C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+  if not on() then return end
   if not channel then
     if not IsInGroup() then return end
     channel = (LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and IsInInstance()) and "INSTANCE_CHAT"
       or (IsInRaid() and "RAID" or "PARTY")
   end
-  pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel, target)
+  comms.SendPrefix(PREFIX, text, channel, target)
 end
 
 function PA.IsLeader()
@@ -175,12 +175,9 @@ function PP.OnMessage(text, sender)
   if PA.OnChange then PA.OnChange() end
 end
 
-local events = CreateFrame("Frame")
-if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
 function PA.RequestPP(target)
   send("REQ", target and "WHISPER", target)
 end
-events:SetScript("OnEvent", function(_, event, prefix, text, _, sender)
-  if on() and prefix == PREFIX then PP.OnMessage(text, sender) end
+comms.ListenPrefix(PREFIX, function(text, _, sender)
+  if on() then PP.OnMessage(text, sender) end
 end)
-events:RegisterEvent("CHAT_MSG_ADDON")

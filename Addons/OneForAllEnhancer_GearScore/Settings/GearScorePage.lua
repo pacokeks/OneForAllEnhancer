@@ -7,6 +7,7 @@ if not (FLT and FLT.QoL and Settings and enhancer.GearScore) then return end
 -- The "GearScore (Enh.)" tab.
 function Settings.pages.gearscore(page)
   page:heading("GearScore")
+  page:option("gsEnchanted", "Count enchants in GearScore", "Adds 5% for each enchanted item.", nil, "Applies to every GearScore you see: items, character and inspect window, player tooltips, comparisons and inspected players in the Group Finder. A new item without an enchant looks weaker next to your enchanted one. Scores other players sent you stay as received, and you still share your normal score.")
   page:option("gearScoreTooltip", "Show in item tooltips", "Adds the item level and GearScore to the tooltip of every piece of gear.")
   page:option("gsItemLayout", "Alternative item design", nil, 16, "The compact layout puts GearScore on the left and item level on the right. You can hide either value independently.")
   page:option("gsItemHideScore", "Hide item GearScore", nil, 16, "The compact layout puts GearScore on the left and item level on the right. You can hide either value independently.")
@@ -21,8 +22,11 @@ function Settings.pages.gearscore(page)
   page:option("gsMissing", "Show missing permanent enchants", nil, 16, "Lists slots missing a permanent enchant when equipment data is available.")
   page:option("gsProgress", "Show inspection progress", nil, 16, "Shows when inspection is pending. Stay close to the player until their equipment data arrives.")
   page:option("gsCached", "Mark cached equipment data", nil, 16, "Marks previously saved inspection results so you can tell when gear may have changed.")
-  page:option("gsGroupFinder", "Show in Group Finder", "Shows known scores and asks compatible leaders for theirs on hover.")
-  page:option("gsSharing", "Share GearScore", "Share with groups and answer score requests.", nil, "Sends your name, character ID, class, GearScore and average item level to compatible group members and players who request it. Turn off to stop sending and receiving scores and requesting them on hover.")
+  page:option("gsGroupFinder", "Show in Group Finder", "Shows known scores and asks listed leaders for theirs.")
+  page:option("gsSharing", "Share GearScore", "Share with group and guild, answer score requests.", nil, "Sends your name, character ID, class, GearScore and average item level to compatible group and guild members and players who request it. Turn off to stop sending and receiving scores and requesting them.")
+  page:option("gsRelay", "Exchange known scores", "Swaps scores of other players with Enhancer users.", 16, "Asks Enhancer users in your guild and group about players without a score in the Group Finder, and answers with scores you know. Such scores are marked as shared, and your own recent inspections take priority. Requires Share GearScore.")
+  page:option("gsTaco", "Sync with TacoTip Extras", "Exchanges scores with TacoTip Extras users.", 16, "Sends your name, character ID, class, level, GearScore, average item level and, on request, the item numbers of your gear to TacoTip Extras users in your guild, group and the hidden chat channel ttgssync, which reaches the whole realm, and receives the scores they know. The Enhancer joins this channel. These scores count 5% more for each enchanted item. ~ marks them in the Group Finder until the player's gear is known and the normal score can be worked out. Requires Share GearScore.")
+  page:option("gsNearby", "Inspect nearby players", "Fills the Group Finder with scores outside combat.", nil, "Inspects your target, focus, group and visible name plates one by one while you are out of combat and close enough. Known players are checked again after an hour. Turn off to only inspect players you point at.")
   local Q = FLT.QoL
   local function slotsEnabled() return Q.Get("gearScoreSlots") end
   page:checkbox("Show on character slots", "Shows the GearScore (top) and item level (bottom) on each equipped item in the character window.", nil,

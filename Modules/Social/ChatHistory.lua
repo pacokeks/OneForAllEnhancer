@@ -162,8 +162,17 @@ local function otherHistoryEnabled()
   local prat = Prat and Prat.Addon
   local history = prat and prat.GetModule and prat:GetModule("History", true)
   if history and history:IsEnabled() and history.db and history.db.profile.scrollback then return true end
+  local ellesmere = _ECHAT_DB and _ECHAT_DB.profile and _ECHAT_DB.profile.chat
+  if ellesmere and ellesmere.persistChatHistory == true then return true end
   local chat = ForeverPlus and ForeverPlus.GetModule and ForeverPlus:GetModule("Chat")
   return chat and chat.enabled and chat.db and chat.db.history
+end
+
+-- EllesmereUI's chat shows a copy of each window: its own function adds the line to both, or returns false without a copy
+local function backfill(frame, ...)
+  local modules = EllesmereUI and EllesmereUI._ModuleNS
+  local chat = modules and modules.EllesmereUIChat and modules.EllesmereUIChat.ECHAT
+  if not (chat and chat.EngineBackfillLine and chat.EngineBackfillLine(frame, ...)) then frame:BackFillMessage(...) end
 end
 
 local function restore()
@@ -182,7 +191,7 @@ local function restore()
     for index = #lines, 1, -1 do
       local line = lines[index]
       if type(line) == "table" and type(line[1]) == "string" and not excludedText(line[1]) then
-        frame:BackFillMessage(line[1], plainNumber(line[2]) or 1, plainNumber(line[3]) or 1, plainNumber(line[4]) or 1)
+        backfill(frame, line[1], plainNumber(line[2]) or 1, plainNumber(line[3]) or 1, plainNumber(line[4]) or 1)
         wanted = wanted - 1
         if wanted == 0 then break end
       end

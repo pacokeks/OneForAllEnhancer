@@ -1,10 +1,9 @@
 -- Layer swap messages: name handling and the addon message format between layer swap users.
 local _, enhancer = ...
-local FLT, S = enhancer.OneForAll, enhancer.LayerSwap
-if not (FLT and S) then return end
+local FLT, S, comms = enhancer.OneForAll, enhancer.LayerSwap, enhancer.PeerComms
+if not (FLT and S and comms) then return end
 local L, Q = FLT.L, FLT.QoL
 
-local chat = C_ChatInfo
 function S.Name(name)
   if S.secret(name) or type(name) ~= "string" then return end
   return name:match("^([^%-|%c]+)")
@@ -31,7 +30,7 @@ function S.Me()
 end
 
 function S.Send(text, kind, recipient)
-  local ok, result = pcall(chat.SendAddonMessage, "LayerSwap", text, kind, recipient)
+  local ok, result = comms.SendPrefix("LayerSwap", text, kind, recipient)
   if not ok or S.secret(result) then return false end
   return result == 0 or result == true, result
 end
