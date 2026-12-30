@@ -117,6 +117,7 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
       end
     end
     H.Rebuild()
+    events:RegisterEvent("UPDATE_MACROS")
     ticker = ticker or C_Timer.NewTicker(0.2, function()
       if H.frame and H.frame:IsShown() then
         if waitingForAuras and not H.AurasRestricted() then
@@ -129,6 +130,8 @@ events:SetScript("OnEvent", function(_, event, unit, ...)
         end
       end
     end)
+  elseif event == "UPDATE_MACROS" then
+    if Q.Get("healer") then FLT.SafeCall("Healer", H.MacrosChanged) end
   elseif event:match("^UNIT_SPELLCAST_") then
     if unit == "player" and Q.Get("healer") then FLT.SafeCall("Healer", H.ShieldCast, event, ...) end
   elseif event == "PLAYER_REGEN_ENABLED" then

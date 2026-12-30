@@ -215,6 +215,8 @@ local defaults = {
   groupSearchFilter = false,
   decurseHighlightMagic = true, decurseHighlightCurse = true, decurseHighlightPoison = true, decurseHighlightDisease = true,
   decurseClick = true, decurseLocked = false,
+  decurseClickLeft = "cure1", decurseClickRight = "cure2", decurseClickMiddle = "cure3",
+  decurseClickShift = "target", decurseClickCtrl = "left",
   decurseTooltip = true,
   decurseIcon = false, decurseIconSize = 80, decurseTime = false, decurseTimeSize = 10,
   decursePets = false,

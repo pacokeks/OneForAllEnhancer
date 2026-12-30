@@ -76,7 +76,7 @@ function Settings.PageSet(panel, body, content, search)
         description = N"A small damage and healing meter." },
       { key = "survival", label = N"Will to Survive (Enh.)", icon = "Interface\\Icons\\INV_Potion_54",
         description = N"Use a key or action-bar macro for your emergency abilities and consumables." },
-      { key = "rares", label = N"Rares (Enh.)", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+      { key = "rares", label = N"RareScanner", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
         description = N"Alerts for rare creatures, treasure chests and events nearby." },
       { key = "transport", label = N"Transport (Enh.)", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
         description = N"Boat, zeppelin, tram and lift timers." },

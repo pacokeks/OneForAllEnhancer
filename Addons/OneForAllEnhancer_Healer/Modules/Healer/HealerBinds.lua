@@ -7,7 +7,8 @@ if not (FLT and FLT.QoL and H) then return end
 --   "I:<itemID>"          an item
 --   "C:<letter>"          a command from H.COMMANDS (target, assist, focus, menu, stop casting)
 --   "/..."                macro text; {unit} stands for the bar's unit ({unit}target, {unit}targettarget)
---   anything else         a spell name
+--   "M:<name>"            one of the player's own WoW macros; same {unit}, and its text is read anew on every change
+--   anything else         a spell name, or such a macro's name from an import
 
 H.DEFAULT_BINDS = { Left = "C:A", Right = "C:D" } -- target, menu
 
@@ -29,7 +30,43 @@ local function spellName(id, api)
   return api.GetSpellInfo and (api.GetSpellInfo(id))
 end
 
--- A stored value as { kind = "spell"|"item"|"macro"|<command kind>, value }.
+-- Unit words that macros written for the previous healing frames addon contain, longest first, as our {unit} forms.
+local UNIT_WORDS = { { "hbtargettargettarget", "{unit}targettarget" }, { "hbtargettarget", "{unit}target" },
+  { "hbtargetpet", "{unit}pet" }, { "hbtarget", "{unit}" } }
+function H.MacroUnits(text)
+  for _, pair in ipairs(UNIT_WORDS) do text = text:gsub(pair[1], pair[2]) end
+  return text
+end
+
+-- The text of the player's own WoW macro `name`, nil without one.
+function H.MacroBody(name, api)
+  api = api or _G
+  local index = api.GetMacroIndexByName and api.GetMacroIndexByName(name) or 0
+  if index == 0 then return nil end
+  return H.MacroUnits(select(3, api.GetMacroInfo(index)) or "")
+end
+
+-- The macros the click picker offers, general ones first. Clicks find them by name, so of two with the same name only
+-- the first is listed.
+function H.MacroList()
+  local list, seen = {}, {}
+  if not (GetNumMacros and GetMacroInfo) then return list end
+  local general, character = GetNumMacros()
+  local function add(first, count)
+    for index = first + 1, first + (count or 0) do
+      local name, icon = GetMacroInfo(index)
+      if name and name:find("%S") and not seen[name] then
+        seen[name] = true
+        list[#list + 1] = { text = name, icon = icon }
+      end
+    end
+  end
+  add(0, general)
+  add(MAX_ACCOUNT_MACROS or 120, character)
+  return list
+end
+
+-- A stored value as { kind = "spell"|"item"|"macro"|<command kind>, value }; an own WoW macro also has its name.
 function H.ParseBind(stored, api)
   if type(stored) ~= "string" or stored == "" then return nil end
   local code, rest = stored:match("^(%u):(.*)$")
@@ -44,9 +81,13 @@ function H.ParseBind(stored, api)
     return command and { kind = command.kind } or nil
   elseif code == "E" then
     return rest ~= "" and { kind = "macro", value = "/" .. rest:lower() } or nil
+  elseif code == "M" then
+    return rest ~= "" and { kind = "macro", value = H.MacroBody(rest, api) or "", name = rest } or nil
   elseif stored:sub(1, 1) == "/" then
     return { kind = "macro", value = stored }
   end
+  local body = H.MacroBody(stored, api)
+  if body then return { kind = "macro", value = body, name = stored } end
   return { kind = "spell", value = stored }
 end
 
@@ -65,9 +106,33 @@ end
 
 local NAMES = { "type", "spell", "item", "macrotext" }
 
+-- The clicks that also use a trinket: { [13] = { [key] = true }, [14] = ... }, by inventory slot.
+function H.Trinkets()
+  local _, data = H.Binds()
+  data.trinkets = data.trinkets or {}
+  return data.trinkets
+end
+
+local MACRO_LIMIT = 255 -- the client's limit for macro text
+
+-- The macro for `action` with the trinkets ticked for `key` in front, nil without any or when it gets too long.
+local function trinketMacro(trinkets, key, action, unit)
+  local use = ""
+  for slot = 13, 14 do
+    if trinkets and trinkets[slot] and trinkets[slot][key] then use = use .. "/use " .. slot .. "\n" end
+  end
+  if use == "" or action.value == "" then return nil end
+  local cast
+  if action.kind == "spell" then cast = ("/cast [@%s] %s"):format(unit, action.value)
+  elseif action.kind == "item" then cast = ("/use [@%s] %s"):format(unit, action.value)
+  elseif action.kind == "macro" then cast = action.value:gsub("{unit}", unit)
+  else return nil end
+  return #use + #cast <= MACRO_LIMIT and use .. cast or nil
+end
+
 -- Every click attribute of a bar for `binds` on `unit`. Unbound clicks map to false, so applying the table also
 -- clears what an earlier binding set.
-function H.ClickAttributes(binds, unit, api)
+function H.ClickAttributes(binds, unit, api, trinkets)
   local attributes = {}
   for _, mod in ipairs(H.MODIFIERS) do
     for _, button in ipairs(H.BUTTONS) do
@@ -76,7 +141,11 @@ function H.ClickAttributes(binds, unit, api)
       local action = H.ParseBind(binds[mod .. button], api)
       if action then
         local kind = action.kind
-        if kind == "spell" or kind == "item" then
+        local withTrinket = trinketMacro(trinkets, mod .. button, action, unit)
+        if withTrinket then
+          attributes[prefix .. "type" .. suffix] = "macro"
+          attributes[prefix .. "macrotext" .. suffix] = withTrinket
+        elseif kind == "spell" or kind == "item" then
           attributes[prefix .. "type" .. suffix] = kind
           attributes[prefix .. kind .. suffix] = action.value
         elseif kind == "macro" or kind == "stop" then
@@ -138,7 +207,7 @@ end
 
 -- Sets a bar's click attributes. Secure buttons accept them only out of combat; HealerFrames calls this then.
 function H.ApplyBinds(button, unit)
-  local attributes, names = H.ClickAttributes(H.Binds(), unit), {}
+  local attributes, names = H.ClickAttributes(H.Binds(), unit, nil, H.Trinkets()), {}
   for name in pairs(attributes) do names[#names + 1] = name end
   table.sort(names) -- a fixed order keeps the golden trace stable
   for _, name in ipairs(names) do
@@ -160,11 +229,34 @@ function H.SetBind(key, value)
   if H.RefreshBinds then H.RefreshBinds() end
 end
 
+-- Whether the click `key` also uses the trinket in inventory slot 13 or 14.
+function H.SetTrinket(slot, key, on)
+  local trinkets = H.Trinkets()
+  trinkets[slot] = trinkets[slot] or {}
+  trinkets[slot][key] = on or nil
+  if H.RefreshBinds then H.RefreshBinds() end
+end
+
+-- UPDATE_MACROS: reapplies the clicks, but only when a macro they use changed (other modules edit theirs often).
+local applied = ""
+function H.MacrosChanged()
+  local texts = {}
+  for key, stored in pairs(H.Binds()) do
+    local action = H.ParseBind(stored)
+    if action and action.name then texts[#texts + 1] = key .. stored .. action.value end
+  end
+  table.sort(texts)
+  local now = table.concat(texts, "\n")
+  if now == applied then return end
+  applied = now
+  if H.RefreshBinds then H.RefreshBinds() end
+end
+
 -- What the binding window shows for a stored value.
 function H.DescribeBind(stored)
   local action = H.ParseBind(stored)
   if not action then return "" end
-  if action.kind == "spell" or action.kind == "macro" then return action.value end
+  if action.kind == "spell" or action.kind == "macro" then return action.name or action.value end
   if action.kind == "item" then
     local id = tonumber(action.value:match("%d+"))
     local name = id and C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)

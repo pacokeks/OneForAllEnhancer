@@ -139,7 +139,19 @@ function Settings.pages.decurse(page)
     "Shows the cooldown of the cure spell you clicked last on every square.")
   page:option("decurseInitials", "Show initials", "Writes the initials of each member into their square, e.g. VS for Veytus Stain.")
 
-  page:option("decurseClick", "Click to cure", "Shift-click still targets. Changes wait until combat ends.")
+  page:heading("Mouse clicks")
+  page:option("decurseClick", "Click to cure", "Target and focus still work. Changes wait until combat ends.")
+  for _, click in ipairs(D.CLICKS) do
+    local choices = {
+      { key = "cure1", label = N"First cure spell" }, { key = "cure2", label = N"Second cure spell" },
+      { key = "cure3", label = N"Third cure spell" }, { key = "target", label = N"Target" },
+      { key = "focus", label = N"Focus" }, { key = "polymorph", label = N"Polymorph" },
+      { key = "none", label = N"Nothing" },
+    }
+    if click.prefix ~= "*" then table.insert(choices, 1, { key = "left", label = N"Same as left click" }) end
+    local row = page:row(click.label, nil, nil, "Cure spells are numbered in the order Magic, Curse, Poison, Disease, counting only spells you know. Hover a square to see what each click does. Polymorph is for mages and works on mind-controlled members. Changes wait until combat ends.")
+    page:picker(row, 170, choices, click.key)
+  end
   page:heading("Debuff highlights")
   page:option("decurseHighlightMagic", "Highlight Magic", nil, nil, "Only highlights effects your class can remove. Disabling this type also excludes it from icon selection.")
   page:option("decurseHighlightCurse", "Highlight Curse", nil, nil, "Only highlights effects your class can remove. Disabling this type also excludes it from icon selection.")

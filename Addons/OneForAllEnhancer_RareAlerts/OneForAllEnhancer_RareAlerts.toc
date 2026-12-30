@@ -1,13 +1,13 @@
 ## Interface: 16001
-## Title: OneForAll Enhancer - Rare Mobs
-## Title-deDE: OneForAll Enhancer - Rare Mobs
-## Title-ruRU: OneForAll Enhancer - Редкие существа
+## Title: OneForAll Enhancer - RareScanner
+## Title-deDE: OneForAll Enhancer - RareScanner
+## Title-ruRU: OneForAll Enhancer - RareScanner
 ## Author: Merdos
 ## Notes: Alerts for rare creatures, treasure chests and events nearby.
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.4.0
+## Version: 1.4.1
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 

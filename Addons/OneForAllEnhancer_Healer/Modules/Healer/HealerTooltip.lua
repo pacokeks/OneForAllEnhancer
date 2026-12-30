@@ -169,7 +169,7 @@ local function summary(action)
 end
 
 -- What a click casts and its colour: white ready, orange out of range, red not usable now, yellow a command,
--- green a macro, blue an item.
+-- green a macro (red when it was deleted), blue an item.
 local function described(action, unit, stored)
   if action.kind == "spell" then
     local spell = action.value
@@ -187,7 +187,8 @@ local function described(action, unit, stored)
     if distant(unit) or read(C_Item and C_Item.IsUsableItem, id) == false then return name, 0.1, 0.25, 0.7 end
     return name, 0.2, 0.5, 1
   elseif action.kind == "macro" then
-    return action.value, 0.5, 1, 0
+    if action.name and action.value == "" then return action.name, 1, 0.2, 0 end
+    return action.name or action.value, 0.5, 1, 0
   end
   return H.DescribeBind(stored), 1, 1, 0
 end

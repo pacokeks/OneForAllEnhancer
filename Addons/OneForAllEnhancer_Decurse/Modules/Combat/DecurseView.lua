@@ -8,7 +8,6 @@ local function N(s) return s end
 -- colour of a debuff you can remove; the mouse button of the spell that removes it casts that spell on the member.
 -- Squares are secure buttons: they move, appear and get their spells only out of combat.
 local PER_ROW, GAP = 5, 2
-local CLICKS = { ["1"] = N"Left click", ["2"] = N"Right click", ["3"] = N"Middle click" }
 local TYPE_NAMES = { Magic = N"Magic", Curse = N"Curse", Poison = N"Poison", Disease = N"Disease" }
 local frame, ticker
 local squares = {} -- the window's squares, in member order
@@ -53,8 +52,8 @@ local function tooltip(self)
     for _, kind in ipairs(D.TYPES) do
       if names[kind] and #names[kind] > 0 then
         local click = ""
-        for _, action in ipairs(self.ofaeCures) do
-          if action.spell == D.curable[kind] then click = L[CLICKS[action.button]] end
+        for _, bound in ipairs(self.ofaeClicks) do
+          if bound.action and bound.action.spell == D.curable[kind] then click = L[bound.label]; break end
         end
         for _, name in ipairs(names[kind]) do
           GameTooltip:AddDoubleLine(name .. " (" .. typeLabel(kind) .. ")", click, 1, 1, 1, 1, 0.82, 0)
@@ -62,15 +61,15 @@ local function tooltip(self)
       end
     end
   end
-  for _, action in ipairs(self.ofaeCures) do
-    local types = {}
-    for i, kind in ipairs(action.types) do
-      types[i] = typeLabel(kind)
+  for _, bound in ipairs(self.ofaeClicks) do
+    local text = bound.text
+    if bound.action then
+      local types = {}
+      for i, kind in ipairs(bound.action.types) do types[i] = typeLabel(kind) end
+      text = bound.action.spell .. " (" .. table.concat(types, ", ") .. ")"
     end
-    GameTooltip:AddDoubleLine(L[CLICKS[action.button]], action.spell .. " (" .. table.concat(types, ", ") .. ")",
-      1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L[bound.label], text, 1, 0.82, 0, 1, 1, 1)
   end
-  GameTooltip:AddDoubleLine(L["Shift-click"], L["Target"], 1, 0.82, 0, 1, 1, 1)
   if self.ofaeMovable and not Q.Get("decurseLocked") then GameTooltip:AddDoubleLine(L["Alt-drag"], L["Move window"], 1, 0.82, 0, 1, 1, 1) end
   GameTooltip:Show()
 end
@@ -217,8 +216,10 @@ function D.NewSquare(parent, unit, movable)
   end, true, unit)
   -- remember which cure spell this click casts: its cooldown then shows on every square
   button:SetScript("PreClick", function(_, mouse)
-    local index = MOUSE[mouse]
-    for _, action in ipairs(button.ofaeCures) do if action.button == index then D.lastCure = action end end
+    local index, shift, ctrl = MOUSE[mouse] or "", IsShiftKeyDown(), IsControlKeyDown()
+    local cure = shift ~= ctrl and button.ofaeCures[(shift and "shift-" or "ctrl-") .. index]
+    if not cure then cure = button.ofaeCures["*" .. index] end
+    if cure and cure ~= "" then D.lastCure = cure end
   end)
   -- Alt + left drag moves the window; alt-type1 has no action, so the click after the drag casts nothing
   button.ofaeMovable = movable and true or false
@@ -359,20 +360,33 @@ function D.Layout()
   paint()
 end
 
+-- What a click does on a unit: its macro, then its tooltip text or the cure it casts. Nothing without a spell for it.
+local function clickMacro(choice, unit)
+  if choice == "target" then return "/target " .. unit, L["Target"] end
+  if choice == "focus" then return "/focus " .. unit, L["Focus"] end
+  if not Q.Get("decurseClick") then return end
+  if choice == "polymorph" then
+    return D.polymorph and "/cast [@" .. unit .. ", harm] " .. D.polymorph, D.polymorph
+  end
+  local action = D.actions[tonumber(choice:match("%d")) or 0]
+  if action then return cureMacro(action, unit), nil, action end
+end
+
+-- A macro for every click: it casts with or without a debuff, since the client hides debuffs from addons in combat.
 local function bindClicks(button, unit)
-  for _, mouse in ipairs(D.BUTTONS) do
-    button:SetAttribute("*type" .. mouse, nil)
-    button:SetAttribute("*macrotext" .. mouse, nil)
+  button.ofaeClicks, button.ofaeCures = {}, {} -- for the tooltip; the cure of each click ("" = none) for PreClick
+  for _, click in ipairs(D.CLICKS) do
+    local choice = Q.Get(click.key)
+    local macro, text, action = clickMacro(choice, unit)
+    -- an empty type stops a modifier click from falling back to the plain left click
+    local kind = macro and "macro" or click.prefix ~= "*" and choice ~= "left" and "" or nil
+    button:SetAttribute(click.prefix .. "type" .. click.mouse, kind)
+    button:SetAttribute(click.prefix .. "macrotext" .. click.mouse, macro or nil)
+    if kind then button.ofaeCures[click.prefix .. click.mouse] = action or "" end
+    if macro then
+      button.ofaeClicks[#button.ofaeClicks + 1] = { label = click.label, text = text, action = action }
+    end
   end
-  -- A macro on every modifier ("*"): the click casts with or without a debuff, since the client hides debuffs
-  -- from addons in combat.
-  button.ofaeCures = Q.Get("decurseClick") and D.actions or {}
-  for _, action in ipairs(button.ofaeCures) do
-    button:SetAttribute("*type" .. action.button, "macro")
-    button:SetAttribute("*macrotext" .. action.button, cureMacro(action, unit))
-  end
-  button:SetAttribute("shift-type1", "macro")
-  button:SetAttribute("shift-macrotext1", "/target " .. unit)
   if button.ofaeMovable then button:SetAttribute("alt-type1", "") end -- alt + left is the drag, no action
 end
 
@@ -405,6 +419,11 @@ local function refreshDetails()
   end
 end
 Q.On("decurseClick", function() D.OutOfCombat(refreshClicks) end)
+local function reassign()
+  D.AssignButtons()
+  refreshClicks()
+end
+for _, click in ipairs(D.CLICKS) do Q.On(click.key, function() D.OutOfCombat(reassign) end) end
 for _, key in ipairs({ "decurseIcon", "decurseIconSize", "decurseTime", "decurseTimeSize" }) do
   Q.On(key, function() D.OutOfCombat(refreshDetails) end)
 end
@@ -450,7 +469,7 @@ end
 SLASH_ONEFORALL_ENHANCER_DECURSEDEBUG1 = "/ofadecursedebug"
 SlashCmdList.ONEFORALL_ENHANCER_DECURSEDEBUG = function()
   local spells = {}
-  for _, action in ipairs(D.actions) do spells[#spells + 1] = action.button .. "=" .. action.spell end
+  for _, action in ipairs(D.actions) do spells[#spells + 1] = (action.button or "-") .. "=" .. action.spell end
   print(("Decurse: spells %s, window %s"):format(#spells > 0 and table.concat(spells, ", ") or "none",
     frame and frame:IsVisible() and "visible" or "hidden"))
   local decursive = DecursiveRootTable and DecursiveRootTable.Dcr and DecursiveRootTable.Dcr.MicroUnitF

@@ -310,7 +310,7 @@ end }
 
 -- Clicks: per modifier and mouse button, a kind (spell, item, macro, command) and what it casts.
 local KINDS = { { key = "", label = N"Nothing" }, { key = "spell", label = N"Spell" }, { key = "item", label = N"Item (ID)" },
-  { key = "macro", label = N"Macro text" } }
+  { key = "named", label = N"Macro" }, { key = "macro", label = N"Macro text" } }
 for _, letter in ipairs({ "A", "B", "C", "D", "F" }) do
   KINDS[#KINDS + 1] = { key = "C:" .. letter, label = H.COMMANDS[letter].label }
 end
@@ -320,7 +320,8 @@ function Tabs.KindOf(stored)
   if stored:match("^C:") then return stored end
   if stored:match("^I:") then return "item" end
   if stored:sub(1, 1) == "/" then return "macro" end
-  return "spell"
+  local action = H.ParseBind(stored)
+  return action and action.name and "named" or "spell"
 end
 
 -- The stored value for a kind and the typed text; lookup(name) finds a spell ID (nil keeps the bare name).
@@ -330,6 +331,8 @@ function Tabs.Store(kind, text, lookup)
   if kind:match("^C:") then return kind end
   if text == "" then return nil end
   if kind == "item" then return tonumber(text) and ("I:" .. text) or nil end
+  if kind == "named" then return H.MacroBody(text) and ("M:" .. text) or nil end
+  if kind == "macro" and H.MacroBody(text) then return "M:" .. text end -- a macro's name instead of its text
   if kind == "macro" then return text:sub(1, 1) == "/" and text or ("/" .. text) end
   lookup = lookup or function(name)
     return C_Spell and C_Spell.GetSpellIDForSpellIdentifier and C_Spell.GetSpellIDForSpellIdentifier(name)
@@ -340,8 +343,12 @@ end
 
 function Tabs.Editable(stored)
   if not stored or stored:match("^C:") then return "" end
-  return stored:match("^I:(%d+)$") or stored:match("^S:%d*%^(.+)$") or stored
+  return stored:match("^I:(%d+)$") or stored:match("^M:(.+)$") or stored:match("^S:%d*%^(.+)$") or stored
 end
+
+-- the box behind a click for each trinket: inventory slot, number, texts
+local TRINKETS = { { 13, "1", N"Use trinket 1", N"Also uses your upper trinket, just before the spell, item or macro of this click." },
+  { 14, "2", N"Use trinket 2", N"Also uses your lower trinket, just before the spell, item or macro of this click." } }
 
 local BUTTON_LABELS = { Left = N"Left click", Right = N"Right click", Middle = N"Middle click", Button4 = N"Button 4",
   Button5 = N"Button 5" }
@@ -354,29 +361,43 @@ local BAR_HEIGHT, HEAD_HEIGHT = 28 * TAB_ROWS + 4, 30
 local function bindingRows(page, mod, window, kinds)
   for _, button in ipairs(H.BUTTONS) do
     local key = mod .. button
-    local line = page:row(BUTTON_LABELS[button], nil, nil,
-      N"Choose what this click does: a spell (name), an item (ID), a macro text or a command.")
-    -- for spells: a list of the spellbook next to the text box
+    local line = page:row(BUTTON_LABELS[button], nil, -50, -- no switch in front: level with the modifier buttons
+      N"Choose what this click does: a spell (name), an item (ID), one of your macros, a macro text or a command. In macros, {unit} is the player on the bar.")
+    local kind, picked = "", nil -- picked: a kind chosen while its text is still empty, so nothing is stored yet
+    -- for spells and macros: a list of them next to the text box
     local spells = UI.GoldButton(line, "", 24, 22, nil, 11)
-    spells:SetPoint("RIGHT", -12, 0)
+    local checks, right = {}, -8
+    for i = #TRINKETS, 1, -1 do
+      local slot, number, label, tip = unpack(TRINKETS[i])
+      local check = FLT.SkinBlizz(CreateFrame("CheckButton", nil, line, "UICheckButtonTemplate"))
+      check:SetSize(34, 22) -- the switch is 34 wide, OneForAll makes the button 42
+      check:SetPoint("RIGHT", right, 0)
+      local text = FLT.NewFS(check, nil, "OVERLAY", "GameFontHighlightSmall")
+      text:SetPoint("RIGHT", check, "LEFT", -2, 0)
+      text:SetText(number)
+      enhancer.Settings.Hint(check, L[label], L[tip])
+      check:SetScript("OnClick", function(self) H.SetTrinket(slot, key, self:GetChecked() and true or false) end)
+      checks[slot], right = check, right - 56
+    end
+    spells:SetPoint("RIGHT", right - 4, 0)
     local arrow = spells:CreateTexture(nil, "OVERLAY")
     arrow:SetSize(14, 14)
     arrow:SetPoint("CENTER")
     FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron")
     arrow:SetTexCoord(0, .5, 0, 1)
-    enhancer.Settings.Hint(spells, L["Spellbook"], L["Pick one of your spells, with its rank."])
+    enhancer.Settings.Hint(spells, nil, L["Pick one of your spells with its rank, or one of your macros."])
     spells:SetScript("OnClick", function()
       if not H.OpenSpellPicker then return end
-      H.OpenSpellPicker(spells, function(spell)
-        H.SetBind(key, H.SpellBind(spell))
+      local macros = kind == "named"
+      H.OpenSpellPicker(spells, function(entry)
+        H.SetBind(key, macros and ("M:" .. entry.text) or H.SpellBind(entry))
         page.refreshAll()
-      end)
+      end, macros)
     end)
     local box = FLT.SkinBlizz(CreateFrame("EditBox", nil, line, "InputBoxTemplate"))
-    box:SetSize(162, 20)
+    box:SetSize(152, 20)
     box:SetPoint("RIGHT", spells, "LEFT", -6, 0)
     box:SetAutoFocus(false)
-    local kind, picked = "", nil -- picked: a kind chosen while its text is still empty, so nothing is stored yet
     local picker = enhancer.PopupDropdown(line, 130, kinds, function() return kind end, function(value)
       kind, picked = value, value
       H.SetBind(key, Tabs.Store(kind, box:GetText()))
@@ -391,8 +412,14 @@ local function bindingRows(page, mod, window, kinds)
       kind = picked or Tabs.KindOf(stored)
       for _, k in ipairs(kinds) do if k.key == kind then picker:SetLabel(k.label) end end
       box:SetText(Tabs.Editable(stored))
-      box:SetShown(kind == "spell" or kind == "item" or kind == "macro")
-      spells:SetShown(kind == "spell")
+      box:SetCursorPosition(0) -- a long name shows its start
+      local casts = kind == "spell" or kind == "item" or kind == "named" or kind == "macro"
+      box:SetShown(casts)
+      for slot, check in pairs(checks) do
+        check:SetShown(casts)
+        check:SetChecked((H.Trinkets()[slot] or {})[key] or false)
+      end
+      spells:SetShown(kind == "spell" or kind == "named")
     end)
   end
 end

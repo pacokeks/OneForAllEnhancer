@@ -11,19 +11,12 @@ local SOURCE = { addon = "HealBot", spells = "HealBot_Config_Spells", skins = "H
 local ADDON = SOURCE.addon
 local COMMANDS = { A = "A", B = "B", C = "C", D = "D", E = "D", F = "F" } -- its own menu becomes the unit menu
 
--- Its macro placeholders, longest first, as our {unit} forms.
-local PLACEHOLDERS = { { "hbtargettargettarget", "{unit}targettarget" }, { "hbtargettarget", "{unit}target" },
-  { "hbtargetpet", "{unit}pet" }, { "hbtarget", "{unit}" } }
-
 local function bind(value)
   if type(value) ~= "string" or value == "" then return nil end
   local code, rest = value:match("^(%u):(.*)$")
   if code == "C" then return COMMANDS[rest] and ("C:" .. COMMANDS[rest]) or nil end
   if code == "S" or code == "I" or code == "E" then return value end
-  if value:sub(1, 1) == "/" then
-    for _, pair in ipairs(PLACEHOLDERS) do value = value:gsub(pair[1], pair[2]) end
-  end
-  return value
+  return value:sub(1, 1) == "/" and H.MacroUnits(value) or value
 end
 
 local function first(tree, skin, ...)
@@ -37,11 +30,18 @@ local TOOLTIP_PLACE = { "corner", "left", "right", "above", "below", "cursor" }
 local function percent(value) return type(value) == "number" and math.floor(value * 100 + 0.5) or nil end
 
 -- Healer settings and bindings from the saved tables (spells: the per-character spell table, skins: the skins
--- table). Skins keep only what differs from their defaults, so only those values come across.
+-- table), and the clicks that also use a trinket. Skins keep only what differs from their defaults, so only those values come across.
 function H.ImportValues(spells, skins)
   local binds = {}
   for key, value in pairs(type(spells) == "table" and type(spells.EnabledKeyCombo) == "table" and spells.EnabledKeyCombo or {}) do
     if H.SplitKey(key) then binds[key] = bind(value) end
+  end
+  local trinkets = {}
+  for slot, name in pairs({ [13] = "EnabledSpellTrinket1", [14] = "EnabledSpellTrinket2" }) do
+    trinkets[slot] = {}
+    for key, on in pairs(type(spells) == "table" and type(spells[name]) == "table" and spells[name] or {}) do
+      if on and type(key) == "string" and H.SplitKey(key) then trinkets[slot][key] = true end
+    end
   end
   if next(binds) then binds.Right = H.DEFAULT_BINDS.Right end -- a plain right click stays the unit menu
   local settings = {}
@@ -67,7 +67,7 @@ function H.ImportValues(spells, skins)
     take("healerTooltipPosition", TOOLTIP_PLACE[first(skins.Frame, skin, 1).TIPLOC])
     if type(anchor.X) == "number" and type(anchor.Y) == "number" then settings.healerPos = { anchor.X, anchor.Y } end
   end
-  return settings, binds
+  return settings, binds, trinkets
 end
 
 local function say(text) DEFAULT_CHAT_FRAME:AddMessage("OneForAll Enhancer: " .. text, 1, 1, 1) end
@@ -80,11 +80,11 @@ end
 function H.Import()
   local spells, skins = _G[SOURCE.spells], _G[SOURCE.skins]
   if type(spells) ~= "table" and type(skins) ~= "table" then return false end
-  local settings, binds = H.ImportValues(spells, skins)
+  local settings, binds, trinkets = H.ImportValues(spells, skins)
   for key, value in pairs(settings) do Q.Set(key, value) end
   if next(binds) then
     local _, data = H.Binds()
-    data.binds = binds
+    data.binds, data.trinkets = binds, trinkets
   end
   if H.RefreshBinds then H.RefreshBinds() end
   if H.Refresh then H.Refresh() end

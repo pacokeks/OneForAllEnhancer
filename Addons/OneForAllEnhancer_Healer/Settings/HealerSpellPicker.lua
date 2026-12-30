@@ -3,8 +3,9 @@ local FLT, H = enhancer.OneForAll, enhancer.Healer
 if not (FLT and FLT.UI and FLT.UI.GoldButton and FLT.UI.FramedPanel and H and H.SpellbookSpells) then return end
 local UI, L = FLT.UI, FLT.L
 
--- A scrolling menu of the spells in your spellbook (H.SpellbookSpells) for the click bindings. One menu serves every
--- row: H.OpenSpellPicker(anchor, content, choose) shows it under `anchor` and calls choose(spell) on a click.
+-- A scrolling menu of the spells in your spellbook (H.SpellbookSpells) or of your macros (H.MacroList) for the click
+-- bindings. One menu serves every row: H.OpenSpellPicker(anchor, choose, macros) shows it under `anchor` and calls
+-- choose(entry) on a click.
 
 local WIDTH, LINE, HEIGHT = 270, 24, 330
 local menu, dismiss, scroll, child, lines, choose
@@ -49,11 +50,11 @@ local function line(index)
   return entry
 end
 
-function H.OpenSpellPicker(anchor, onChoose)
+function H.OpenSpellPicker(anchor, onChoose, macros)
   if not menu then create() end
   if menu:IsShown() then close(); return end
   choose = onChoose
-  local spells = H.SpellbookSpells(nil, not FLT.QoL.Get("healerAttackSpells"))
+  local spells = macros and H.MacroList() or H.SpellbookSpells(nil, not FLT.QoL.Get("healerAttackSpells"))
   for index, spell in ipairs(spells) do
     local entry = line(index)
     entry.spell = spell
@@ -62,7 +63,11 @@ function H.OpenSpellPicker(anchor, onChoose)
   end
   for index = #spells + 1, #lines do lines[index]:Hide() end
   child:SetHeight(math.max(1, #spells * LINE))
-  menu.note:SetText(#spells > 0 and L["Click a spell to bind it."] or L["No spells found in your spellbook."])
+  if macros then
+    menu.note:SetText(#spells > 0 and L["Click a macro to bind it."] or L["You have no macros yet."])
+  else
+    menu.note:SetText(#spells > 0 and L["Click a spell to bind it."] or L["No spells found in your spellbook."])
+  end
   menu:SetFrameLevel(dismiss:GetFrameLevel() + 10)
   menu:ClearAllPoints()
   menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)

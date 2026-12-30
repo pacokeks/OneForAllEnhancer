@@ -4,6 +4,7 @@ local STYLE = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
 if not (FLT and FLT.QoL and FLT.SafeCall and C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor and STYLE
   and Enum.LuaCurveType) then return end
 local Q = FLT.QoL
+local function N(s) return s end
 
 -- Decurse: which group member carries a debuff you can remove, and one click to cast the right spell on them.
 -- Blizzard's AuraContainer paints the squares even when combat restrictions hide debuff names.
@@ -12,6 +13,15 @@ enhancer.Decurse = D
 
 D.TYPES = { "Magic", "Curse", "Poison", "Disease" } -- earlier types get the first mouse buttons and draw on top
 D.BUTTONS = { "1", "2", "3" } -- left, right, middle click
+-- The clicks a player can assign; the plain buttons come first, in the order of D.BUTTONS. "*" is any modifier
+-- without an entry of its own.
+D.CLICKS = {
+  { key = "decurseClickLeft", label = N"Left click", prefix = "*", mouse = "1" },
+  { key = "decurseClickRight", label = N"Right click", prefix = "*", mouse = "2" },
+  { key = "decurseClickMiddle", label = N"Middle click", prefix = "*", mouse = "3" },
+  { key = "decurseClickShift", label = N"Shift-click", prefix = "shift-", mouse = "1" },
+  { key = "decurseClickCtrl", label = N"Ctrl-click", prefix = "ctrl-", mouse = "1" },
+}
 -- Decursive's defaults: a colour per mouse button, and the colours of a square without a debuff (r, g, b, alpha).
 local buttonColors = { "decurseLeftColor", "decurseRightColor", "decurseMiddleColor" }
 D.STATES = { normal = { 0, 0.3, 0.1, 0.9 }, absent = { 0.4, 0.4, 0.4, 0.9 }, far = { 0.4, 0.1, 0.4, 0.85 },
@@ -35,8 +45,9 @@ local SPELLS = {
   { ids = { 2782 }, types = { "Curse" } }, -- Remove Curse
   { ids = { 19505, 19731, 19734, 19736 }, types = { "Magic" }, pet = true }, -- Devour Magic (felhunter)
 }
+local POLYMORPH = { 118, 12824, 12825, 12826 } -- every rank: for a mind-controlled member
 
-D.actions, D.curable = {}, {} -- actions[i] = { button, spell, types, pet }; curable[type] = spell name
+D.actions, D.curable = {}, {} -- actions[i] = { button, spell, types, pet }, button = nil without a plain click; curable[type] = spell name
 local boxes = {}
 -- step curves: every dispel type index keeps its own colour, no blending between them
 local function stepCurve()
@@ -118,8 +129,8 @@ local function paintCurves()
   for kind, index in pairs(CURVE_INDEX) do
     local c = Q.Get("decurse" .. kind .. "Color")
     if byButton then
-      for i, action in ipairs(D.actions) do
-        for _, other in ipairs(action.types) do if other == kind then c = Q.Get(buttonColors[i]) end end
+      for _, action in ipairs(D.actions) do
+        for _, other in ipairs(action.types) do if other == kind and action.button then c = Q.Get(buttonColors[tonumber(action.button)]) end end
       end
     end
     curve:AddPoint(index, D.curable[kind] and CreateColor(c[1], c[2], c[3], 1) or CreateColor(0, 0, 0, 0))
@@ -129,7 +140,18 @@ local function paintCurves()
   hiddenCurve:AddPoint(0, CreateColor(s[1], s[2], s[3], s[4] * (Q.Get("decurseFrameAlpha") or 35) / 100 * 0.87))
 end
 
--- The spells the player knows now: each type its best spell, each spell one mouse button in type order.
+-- The plain mouse button that casts each cure, which also gives the cure its colour.
+function D.AssignButtons()
+  for i, action in ipairs(D.actions) do
+    action.button = nil
+    for index = #D.BUTTONS, 1, -1 do
+      if Q.Get(D.CLICKS[index].key) == "cure" .. i then action.button = D.BUTTONS[index] end
+    end
+  end
+  paintCurves()
+end
+
+-- The spells the player knows now: each type its best spell, the spells numbered in type order for the clicks.
 function D.Scan()
   local curable, actions, pets, ids = {}, {}, {}, {}
   for _, spell in ipairs(SPELLS) do
@@ -146,13 +168,15 @@ function D.Scan()
     local name, action = curable[kind], nil
     for _, other in ipairs(actions) do if other.spell == name then action = other end end
     if name and not action and #actions < #D.BUTTONS then
-      action = { button = D.BUTTONS[#actions + 1], spell = name, types = {}, pet = pets[name], id = ids[name] }
+      action = { spell = name, types = {}, pet = pets[name], id = ids[name] }
       actions[#actions + 1] = action
     end
     if action then action.types[#action.types + 1] = kind else curable[kind] = nil end
   end
   D.curable, D.actions = curable, actions
-  paintCurves()
+  D.polymorph = nil
+  for _, id in ipairs(POLYMORPH) do if known(id) then D.polymorph = spellName(id) end end
+  D.AssignButtons()
   for _, box in ipairs(boxes) do filter(box) end
   if D.Layout then D.OutOfCombat(D.Layout) end
   if D.RefreshFrames then D.RefreshFrames() end

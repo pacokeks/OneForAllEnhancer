@@ -4,9 +4,9 @@ local Settings = enhancer.Settings
 if not (FLT and Settings) then return end
 local UI, L = FLT.UI, FLT.L
 
--- The "Rares (Enh.)" tab.
+-- The "RareScanner" tab.
 function Settings.pages.rares(page)
-  page:heading("Rare Alerts")
+  page:heading("RareScanner")
   page:option("nearbyRareAlerts", "Nearby rare alerts", "Alerts when a rare creature, treasure chest or event is nearby, and shows them on the world map. Choose below what alerts you and how.")
   page:option("rareUseWowNames", "Use WoW language for rare names", "Turn off to show English rare names on the map and in alerts.", 16)
   page:option("rareAlertNpcs", "Alert for rare creatures", "Alerts when a rare creature is nearby.", 16)
