@@ -161,64 +161,12 @@ function H.ClickAttributes(binds, unit, api, trinkets)
   return attributes
 end
 
--- /click sends a left click to a secure action button, independent of the original mouse button.
-local function menuMacro(button)
-  if not button.ofaeMenuMacro then
-    local name = button:GetName() .. "Menu"
-    local menu = CreateFrame("Button", name, button, "SecureActionButtonTemplate")
-    menu:SetAllPoints(button)
-    menu:EnableMouse(false)
-    menu:RegisterForClicks("AnyUp")
-    menu:SetAttribute("useOnKeyDown", false)
-    menu:SetAttribute("useparent-unit", true)
-    menu:SetAttribute("type1", "togglemenu")
-    menu:SetAttribute("*type1", "togglemenu")
-    button.ofaeMenuMacro = "/click " .. name
-  end
-  return button.ofaeMenuMacro
-end
-
-function H.FullMenu(unit)
-  local Q = FLT.QoL
-  if not Q.Get("healerFullMenu") or InCombatLockdown() or not unit then return false end
-  local _, zone = IsInInstance()
-  if not ((zone == "none" and Q.Get("healerFullMenuWorld"))
-      or (zone == "party" and Q.Get("healerFullMenuDungeon"))) then return false end
-  local hp, max = UnitHealth(unit), UnitHealthMax(unit)
-  return not FLT.IsSecret(hp) and not FLT.IsSecret(max) and max and max > 0 and hp == max
-end
-
--- Change only this click, so entering combat never leaves a full-health binding on the bar.
-function H.BeforeMenuClick(button, mouse)
-  if mouse ~= "RightButton" or IsModifierKeyDown() or not H.FullMenu(button.unit) then return end
-  local macro = menuMacro(button)
-  button.ofaeRight = button:GetAttribute("type2") or false
-  button.ofaeRightMacro = button:GetAttribute("macrotext2")
-  button:SetAttribute("macrotext2", macro)
-  button:SetAttribute("type2", "macro")
-end
-
-function H.AfterMenuClick(button)
-  if button.ofaeRight == nil then return end
-  button:SetAttribute("type2", button.ofaeRight or nil)
-  button:SetAttribute("macrotext2", button.ofaeRightMacro)
-  button.ofaeRight, button.ofaeRightMacro = nil, nil
-end
-
 -- Sets a bar's click attributes. Secure buttons accept them only out of combat; HealerFrames calls this then.
 function H.ApplyBinds(button, unit)
   local attributes, names = H.ClickAttributes(H.Binds(), unit, nil, H.Trinkets()), {}
   for name in pairs(attributes) do names[#names + 1] = name end
   table.sort(names) -- a fixed order keeps the golden trace stable
-  for _, name in ipairs(names) do
-    local value = attributes[name]
-    -- SecureUnitButton can drop modified menus without a matching Blizzard click binding.
-    if value == "togglemenu" and name:find("-type") then
-      button:SetAttribute(name:gsub("type", "macrotext"), menuMacro(button))
-      value = "macro"
-    end
-    button:SetAttribute(name, value or nil)
-  end
+  for _, name in ipairs(names) do button:SetAttribute(name, attributes[name] or nil) end
   if H.ApplyResurrect then H.ApplyResurrect(button, unit, attributes) end
 end
 

@@ -15,6 +15,7 @@ local tips = {
   questRewardVendorPrices = N"Helps when no reward is an upgrade: take the one that sells for the most.",
   corpseGlow = N"Press the interact key to loot the highlighted corpse. Interact settings the Enhancer changed are restored when you turn this off.",
   questObjectGlow = N"Shows which plant, crate or other object belongs to one of your quests. Interact settings the Enhancer changed are restored when you turn this off.",
+  herbGlow = N"Works on its own, even with OneForAll's Sparkle on herbs & ore turned off. One herb at a time, close up (about 15 yards). Enables the interact key and object icons; interact settings the Enhancer changed are restored when you turn this off.",
   chatScrollback = N"Saves the last lines of each chat tab when you log out or reload and shows them again afterwards.",
   groupSearchFilter = N"Look for the Filter button in the group browser. Only solo players are filtered; groups are always shown.",
   dungeonTimes = N"In OneForAll's run history, the Times archive button shows the recorded times for this character or all characters.",
@@ -158,6 +159,8 @@ function Settings.pages.enhancer(page)
   finishEnemies()
   page:option("questObjectGlow", "Sparkles on quest objects", "Highlights one nearby quest object at a time. Enables the interact key and object icons.", nil,
     tips.questObjectGlow)
+  page:option("herbGlow", "Sparkles on herbs without Herbalism", "The nearest herb also sparkles if you have not learned Herbalism.", nil,
+    tips.herbGlow)
 
   page:heading("Group & Chat")
   page:option("raidClassNames", "Class-colored player names", "Colors names on Blizzard raid frames, including raid-style party frames.")

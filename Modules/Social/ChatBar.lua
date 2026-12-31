@@ -35,6 +35,7 @@ local function entries(all)
       list[#list + 1] = { key = key, label = id and id .. ". " .. title or title, checked = hidden[key] or false }
     elseif not hidden[key] then
       local label = kind == "RAID_WARNING" and "!" or kind == "INSTANCE_CHAT" and "I" or kind == "WHISPER" and "W"
+        or kind == "YELL" and "Y" or kind == "PARTY" and "P"
         or (id and Q.Get("chatBarNumbers") and tostring(id)) or title:match("^.[\128-\191]*")
       list[#list + 1] = { kind = kind, title = title, label = label, id = id }
     end

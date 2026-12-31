@@ -150,13 +150,6 @@ Tabs[1] = { label = N"General", hint = N"Which units get a bar, their order, and
   h.slider("healerScale", N"Frame scale (%)", 50, 200, N"Size of the whole frame; 100 is normal.")
   h.colour("healerFrameColour", N"Frame background colour", N"The colour behind the bars.")
   h.colour("healerFrameBorderColour", N"Frame edge colour", N"The thin line around the frame.")
-  local function menuOn() return Q.Get("healerFullMenu") end
-  page:checkbox(N"Right-click opens the menu at 100% health", N"Out of combat, without modifier keys.", 0, menuOn,
-    function(value) Q.Set("healerFullMenu", value); page.refreshLayout() end)
-  local finishMenu = page:collapsible(menuOn)
-  h.option("healerFullMenuWorld", N"In the open world", N"Outside instances.")
-  h.option("healerFullMenuDungeon", N"In dungeons", N"Excludes raids.")
-  finishMenu()
   page:heading(N"Tooltip")
   local function tooltipOn() return Q.Get("healerTooltip") end
   page:checkbox(N"Tooltip on hover", N"Health, power, debuffs and your click spells of a bar.", 0, tooltipOn,

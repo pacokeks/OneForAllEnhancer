@@ -136,7 +136,8 @@ end
 
 local function newButton(index)
   local frame = H.Frame()
-  local button = CreateFrame("Button", "OFAEnhancerHealerButton" .. index, frame, "SecureUnitButtonTemplate")
+  -- not SecureUnitButtonTemplate: it drops target and menu on every click that has no Blizzard click binding
+  local button = CreateFrame("Button", "OFAEnhancerHealerButton" .. index, frame, "SecureActionButtonTemplate")
   -- above the frame's edge line, so with no margin the bars cover it instead of the line running over them
   button:SetFrameLevel(frame.art.edge:GetFrameLevel() + 1)
   -- the border is a ring around the bar, so the missing health stays clear
@@ -148,8 +149,6 @@ local function newButton(index)
   button.raise:SetAllPoints()
   button.raise:SetFrameLevel(button:GetFrameLevel() + 10)
   button.raise:Hide()
-  button:HookScript("PreClick", H.BeforeMenuClick)
-  button:HookScript("PostClick", H.AfterMenuClick)
   button:HookScript("OnShow", queueFit)
   button:HookScript("OnHide", queueFit)
   if H.HookTooltip then H.HookTooltip(button) end
@@ -198,7 +197,9 @@ local function styleButton(button)
   local edge = Q.Get("healerBorderSize")
   local colour = Q.Get("healerBorderColour")
   button:SetSize(w + 2 * edge, h + 2 * edge)
-  button:RegisterForClicks(Q.Get("healerCastOnDown") and "AnyDown" or "AnyUp")
+  local onDown = Q.Get("healerCastOnDown") and true or false
+  button:RegisterForClicks(onDown and "AnyDown" or "AnyUp")
+  button:SetAttribute("useOnKeyDown", onDown) -- the template acts only on this edge; unset, a game setting picks it
   local radius = Q.Get("healerRounded") and H.CornerRadius(Q.Get("healerRoundRadius"), w, h) or 0
   local alpha = Q.Get("healerBorder") and 1 or 0
   -- 0: no ring at all (clearing the backdrop alone may leave the pieces of an earlier width on screen)

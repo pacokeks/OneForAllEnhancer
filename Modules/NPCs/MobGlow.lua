@@ -1,4 +1,4 @@
--- Mob glow: decides which nameplates glow (quest enemies, lootable corpses); MobGlowView.lua draws it.
+-- Mob glow: decides which nameplates glow (quest enemies, lootable corpses, quest objects, herbs); MobGlowView.lua draws it.
 local _, enhancer = ...
 local FLT = enhancer.OneForAll
 local Q = FLT and FLT.QoL
@@ -58,20 +58,28 @@ local function questTarget(unit, guid)
   return not seen and read(log and log.UnitIsRelatedToActiveQuest, unit)
 end
 
-local probe, lootCursor
-local function lootable(unit, guid)
-  if not CanLootUnit then
-    if not (SetUnitCursorTexture and UIParent) then return false end
-    if not probe then
-      probe = UIParent:CreateTexture(nil, "BACKGROUND")
-      probe:Hide()
-      lootCursor = read(GetFileIDFromPath, "Interface\\Cursor\\Loot")
-    end
-    probe:SetTexture(nil)
-    if not pcall(SetUnitCursorTexture, probe, unit, nil, true) then return false end
-    local icon = read(probe.GetTexture, probe)
-    return icon and (icon == lootCursor or (type(icon) == "string" and icon:lower():match("\\loot$")))
+-- Whether the game shows one of the cursors `names` over the unit.
+local probe
+local function hasCursor(unit, names)
+  if not (SetUnitCursorTexture and UIParent) then return false end
+  if not probe then
+    probe = UIParent:CreateTexture(nil, "BACKGROUND")
+    probe:Hide()
   end
+  probe:SetTexture(nil)
+  if not pcall(SetUnitCursorTexture, probe, unit, nil, true) then return false end
+  local icon = read(probe.GetTexture, probe)
+  if not icon then return false end
+  for _, name in ipairs(names) do
+    if icon == read(GetFileIDFromPath, "Interface\\Cursor\\" .. name)
+        or (type(icon) == "string" and icon:lower():match("\\" .. name:lower() .. "$")) then return true end
+  end
+  return false
+end
+
+local LOOT, HERB = { "Loot" }, { "GatherHerbs", "UnableGatherHerbs" }
+local function lootable(unit, guid)
+  if not CanLootUnit then return hasCursor(unit, LOOT) end
   local ok, loot, allowed = pcall(CanLootUnit, guid)
   if not ok or (issecretvalue and (issecretvalue(loot) or issecretvalue(allowed))) then return false end
   return loot and allowed ~= false
@@ -100,6 +108,13 @@ local function knowsSkinning()
     if read(GetSkillLineInfo, i) == name then return true end
   end
   return false
+end
+
+-- OneForAll's own sparkle covers herbs only while it is on and Find Herbs is known (the same check as there).
+local function herb()
+  local known = (C_SpellBook and C_SpellBook.IsSpellKnown) or IsPlayerSpell or IsSpellKnown
+  if Q.Get("nodeGlow") and (not known or read(known, 2383) or read(known, 8387)) then return false end
+  return hasCursor(soft, HERB)
 end
 
 -- Game objects often lack a unit quest tooltip. Cache only the sources of
@@ -178,7 +193,7 @@ end
 local function match(unit)
   local guid = read(UnitGUID, unit)
   if unit == soft and (read(UnitIsGameObject, unit) or (guid and guid:match("^GameObject%-"))) then
-    if Q.Get("questObjectGlow") and questObject(guid) then return guid or soft end
+    if (Q.Get("questObjectGlow") and questObject(guid)) or (Q.Get("herbGlow") and herb()) then return guid or soft end
   elseif type(guid) == "string" and guid:match("^Creature%-") and not read(UnitPlayerControlled, unit) then
     local dead = read(UnitIsDead, unit)
     if dead then
@@ -272,7 +287,8 @@ end
 local function apply()
   objects, quests = nil, {}
   local wasEnabled = enabled
-  enabled = Q.Get("corpseGlow") or Q.Get("enemyGlow") or Q.Get("questObjectGlow") or Q.Get("skinGlow")
+  local onObjects = Q.Get("questObjectGlow") or Q.Get("herbGlow")
+  enabled = Q.Get("corpseGlow") or Q.Get("enemyGlow") or onObjects or Q.Get("skinGlow")
   if not enabled and not wasEnabled then return end
   if enabled ~= wasEnabled then
     for _, event in ipairs(events) do
@@ -280,12 +296,12 @@ local function apply()
     end
   end
   local pads = enabled and read(C_GamePad and C_GamePad.GetAllDeviceIDs)
-  interacting = (Q.Get("corpseGlow") or Q.Get("questObjectGlow"))
+  interacting = (Q.Get("corpseGlow") or onObjects)
       and not (read(cv.GetCVar or GetCVar, "GamePadEnable") == "1" and pads and #pads > 0)
   if Q.Get("nodeGlow") then
     -- NodeGlow only enables these on first setup. Repair missing prerequisites
-    -- while quest sparkles are on, leaving its range and profession checks alone.
-    if interacting and Q.Get("questObjectGlow") then
+    -- while object sparkles are on, leaving its range and profession checks alone.
+    if interacting and onObjects then
       local mode = read(cv.GetCVar or GetCVar, "SoftTargetInteract")
       if mode == "0" or mode == "1" then set("SoftTargetInteract", "3") end
       set("SoftTargetIconGameObject", "1")
@@ -300,7 +316,7 @@ local function apply()
       set("SoftTargetInteractRange", "15")
       set("SoftTargetInteractArc", "2")
       set("SoftTargetInteractOnlyInRange", "0")
-      if Q.Get("questObjectGlow") then set("SoftTargetIconGameObject", "1")
+      if onObjects then set("SoftTargetIconGameObject", "1")
       else restore("SoftTargetIconGameObject") end
     end
   end
@@ -311,7 +327,7 @@ frame:SetScript("OnEvent", function(_, event, unit)
   if event == "PLAYER_LOGIN" then
     frame:UnregisterEvent(event)
     for _, key in ipairs({ "corpseGlow", "corpseGlowAll", "enemyGlow", "enemyGlowQuestOnly", "questObjectGlow",
-        "skinGlow", "skinGlowKnownOnly" }) do
+        "skinGlow", "skinGlowKnownOnly", "herbGlow" }) do
       Q.On(key, apply)
     end
     Q.On("corpseGlowDrop", function()
