@@ -8,12 +8,13 @@
 ## Dependencies: OneForAllEnhancer
 ## OptionalDeps: Bagnon, Bagnon_ItemInfo, EllesmereUIBags, Baganator
 ## DefaultState: enabled
-## Version: 1.4.3
+## Version: 1.4.4
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
 Init.lua
 Modules\Bags\BagItemInfo.lua
+Modules\Bags\ItemMarks.lua
 Modules\Bags\BagItemInfoView.lua
 Modules\Bags\BagnonSort.lua
 Modules\Bags\BagSort.lua

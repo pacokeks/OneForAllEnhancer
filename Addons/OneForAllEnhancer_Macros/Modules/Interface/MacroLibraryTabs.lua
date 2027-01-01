@@ -99,10 +99,13 @@ local function buildTransfer(page)
       UI.Confirm(L["Delete the saved macros of %s?"]:format(line.set.name), function() T.Delete(line.set.key); V.Refresh() end)
     end)
     line.load = V.Button(line, L["Load on this character"], 200, 384, -3, nil, function()
-      local created, skipped = T.Load(line.set.key)
+      local key=line.set.key
+    T.Preview(key,function()
+      local created, skipped = T.Load(key)
       if created then V.Say(L["%d macros created, %d skipped."]:format(created, skipped), true)
       else V.Say(L[M.REASONS[skipped]]) end
       V.Refresh()
+    end)
     end)
     rows[index] = line
     return line

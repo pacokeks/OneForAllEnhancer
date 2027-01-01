@@ -9,7 +9,7 @@
 # OneForAllEnhancerRollTracker belongs to OneForAllEnhancer_RollTracker; it stays here so saved rolls survive the move.
 ## SavedVariables: OneForAllEnhancerDungeonTimes, OneForAllEnhancerRollTracker, OneForAllEnhancerDB, OneForAllEnhancerFishing
 ## DefaultState: enabled
-## Version: 1.4.3
+## Version: 1.4.4
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -51,10 +51,16 @@ Modules\Tooltips\TooltipIDs.lua
 Modules\Tooltips\KeepOrToss.lua
 Modules\Tooltips\KeepOrTossView.lua
 Modules\NPCs\QuestRewardPrices.lua
+Modules\Social\ChatAlerts.lua
+Modules\Interface\Visibility.lua
+Modules\Combat\ReadyCheck.lua
+Modules\Combat\ReadyTimer.lua
 Modules\Social\ChatHistory.lua
+Modules\Social\ChatSearch.lua
 Modules\Map\MinimapCollectorBar.lua
 Modules\Map\MinimapCollector.lua
 Modules\Map\MinimapArrow.lua
+Modules\Map\SquareMap.lua
 Modules\Map\MinimapGroup.lua
 Modules\Map\MinimapGroupView.lua
 Modules\Map\MinimapTracking.lua
@@ -65,6 +71,7 @@ Modules\Map\QuestZoneTracking.lua
 Modules\Map\MinimapElements.lua
 Data\SpiritHealerLocations.lua
 Modules\Map\SpiritHealerPins.lua
+Modules\Map\FelwoodHarvest.lua
 Modules\Map\FelwoodPins.lua
 Modules\Map\FishingLevels.lua
 Modules\Social\PeerComms.lua
@@ -75,6 +82,7 @@ Modules\Map\Dungeon.lua
 Modules\Merchant\Wishlist.lua
 Modules\Merchant\SetArrows.lua
 Modules\Bags\MailCollect.lua
+Modules\Bags\MailRecipients.lua
 Modules\Combat\ControlStops.lua
 Modules\Combat\HealBotRanks.lua
 Modules\Combat\LearnedSpellBar.lua
@@ -92,6 +100,7 @@ Modules\Interface\WeaponSwap.lua
 Modules\Interface\WeaponSwapView.lua
 Modules\Interface\WindowOpacity.lua
 Modules\Interface\WindowMove.lua
+Modules\Interface\TextReport.lua
 Modules\Interface\ActionButtonTint.lua
 Modules\Interface\QuickCinematicSkip.lua
 Modules\Interface\PartySidebar.lua
@@ -122,7 +131,10 @@ Modules\Interface\Setup.lua
 Modules\Interface\SetupView.lua
 Modules\Social\ChatBar.lua
 Modules\Social\ChatBarView.lua
+Modules\NPCs\TrainerPlan.lua
+Modules\Tooltips\RecipeOrigin.lua
 Settings\Builder.lua
+Settings\ReportControls.lua
 Settings\WindowSearch.lua
 Settings\TabbedWindow.lua
 Settings\Previews.lua

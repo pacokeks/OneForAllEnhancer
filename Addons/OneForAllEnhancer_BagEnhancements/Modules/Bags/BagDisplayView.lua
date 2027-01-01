@@ -56,6 +56,7 @@ function info.paintSlot(button, state, gray, intensity, repaint)
     nativeLabel(state, "bindAlpha", button.cornerPlugins.boe, Q.Get("baganatorItemBind"))
   end
   local quality = Q.Get(state.prefix .. "Rarity") and state.quality
+  if info.mark then info.paintMark(state.view, state.hyperlink) end
   info.label(state.view, "number", state.number, not state.container and quality)
   info.label(state.view, "bind", state.binding, quality)
 

@@ -50,7 +50,11 @@ local function onEnter(pin)
   local entry = pin.entry
   if not entry or not enhancer.RareMapTooltip then return end
   entry.name = displayName(entry)
-  enhancer.RareMapTooltip.Show(pin, entry, L[KINDS[entry.kind].label])
+  local label=L[KINDS[entry.kind].label]
+  if entry.kind=="npc" and Q.Get("rareWishlist") and enhancer.RareWanted and enhancer.RareWanted(entry.id)==nil then
+    label=label.." · "..L["Unknown loot"]
+  end
+  enhancer.RareMapTooltip.Show(pin, entry, label)
 end
 
 local function hideAll()
@@ -162,6 +166,7 @@ local function place(entry, live, child, width, height, scale, level)
 end
 
 local function wanted(kind, id)
+  if kind=="npc" and Q.Get("rareWishlist") and enhancer.RareWanted and enhancer.RareWanted(id)==false then return false end
   return Q.Get("nearbyRareAlerts") and Q.Get(KINDS[kind].key) and not (id and Q.Get("rareMapHidden")[kind .. id])
 end
 
@@ -253,3 +258,6 @@ function Pins.Apply()
   Pins.Refresh()
 end
 for _, kind in pairs(KINDS) do Q.On(kind.key, Pins.Apply) end
+
+Q.On("rareWishlist",Pins.Refresh)
+Q.On("rareFavorites",Pins.Refresh)

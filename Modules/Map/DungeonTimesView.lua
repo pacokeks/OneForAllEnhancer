@@ -69,6 +69,12 @@ local function build(pane)
   enhancer.Settings.Hint(nextPage, nil, L["Browse another page of runs for the selected dungeon and character filter."])
   nextPage:SetPoint("LEFT", pageLabel, "RIGHT", 8, 0)
 
+  local report
+  local function showSplits(row)
+    if not (currentOnly and row.run and row.run.splits and FLT.QoL.Get("dungeonSplits")) then return end
+    report=report or enhancer.TextReport(L["Boss splits"])
+    report:Display(history.SplitReport(selected,row.run))
+  end
   local runs, average
   drawPage = function(resetScroll)
     if resetScroll then times:SetVerticalScroll(0) end
@@ -89,15 +95,23 @@ local function build(pane)
     for i = 1, count do
       local row = runRows[i]
       if not row then
-        row = FLT.NewFS(timesChild, nil, "OVERLAY", "GameFontHighlight")
+        row = CreateFrame("Button",nil,timesChild)
+        row:SetHeight(ROW_HEIGHT)
+        row:SetScript("OnClick",showSplits)
+        row.label=FLT.NewFS(row,nil,"OVERLAY","GameFontHighlight")
+        row.label:SetAllPoints()
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
         row:SetPoint("TOPRIGHT", 0, -(i - 1) * ROW_HEIGHT)
-        row:SetJustifyH("LEFT")
-        row:SetWordWrap(false)
+        row.label:SetJustifyH("LEFT")
+        row.label:SetWordWrap(false)
         runRows[i] = row
       end
       local run = runs[(page - 1) * PAGE_SIZE + i]
-      row:SetText(("%s   %s   %s"):format(RT.Clock(run.duration), date("%x %H:%M", run.finished), run.name))
+      row.run=run
+      local show=currentOnly and run.splits and FLT.QoL.Get("dungeonSplits")
+      row:EnableMouse(show and true or false)
+      row.label:SetText(("%s   %s   %s"):format(RT.Clock(run.duration), date("%x %H:%M", run.finished), run.name)
+        ..(show and "   |cffffcc00"..L["Boss splits"].."|r" or ""))
       row:Show()
     end
     for i = count + 1, #runRows do runRows[i]:Hide() end

@@ -61,6 +61,7 @@ function Settings.pages.buffer(page)
   if not B then finish(); return end
 
   page:heading("General")
+  page:option("bufferReadyCheck", "Missing buffs", "Show template buffs, food and flasks at the ready check. Unknown if out of range.")
   page:option("bufferWheelUp", "Mouse wheel up", "Scrolling up casts the next missing buff.")
   page:option("bufferWheelDown", "Mouse wheel down", "Scrolling down casts the next missing buff.")
   keyRow(page)

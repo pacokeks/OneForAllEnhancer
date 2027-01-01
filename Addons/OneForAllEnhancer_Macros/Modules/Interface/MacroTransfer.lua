@@ -16,7 +16,7 @@ local function store(key, set)
 end
 
 -- Saves this character's own macros in place of the ones saved before; returns how many.
-function T.Save()
+local function snapshot()
   local _, first, count = M.Slots()
   local name, surname = UnitName("player")
   local set = { name = surname and surname ~= "" and name .. " " .. surname or name }
@@ -24,6 +24,11 @@ function T.Save()
     local macro, icon, body = GetMacroInfo(index)
     if macro then set[#set + 1] = { macro, icon, body or "" } end
   end
+  return set
+end
+
+function T.Save()
+  local set=snapshot()
   store(FLT.CharKey(), set)
   return #set
 end
@@ -49,4 +54,35 @@ function T.Load(key)
     if ok then created = created + 1 else skipped = skipped + 1 end
   end
   return created, skipped
+end
+
+local preview,apply
+function T.Preview(key,load)
+  if not Q.Get("macroPreview") then return load() end
+  if InCombatLockdown() then return end
+  local set=(Q.Get("macroSets") or {})[key]
+  if not set then return end
+  local lines={set.name or key}
+  for _,m in ipairs(set) do
+    local exists,same=M.Find(m[1],m[3])
+    local status=not exists and "+" or same and "=" or "!"
+    local spells={}
+    for spell in m[3]:gmatch("/cast%s+([^\n;]+)") do
+      spell=spell:gsub("^%b[]%s*",""):match("^%s*(.-)%s*$")
+      local info=C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(spell)
+      if not info or (IsPlayerSpell and not IsPlayerSpell(info.spellID)) then spells[#spells+1]=" ! "..spell end
+    end
+    lines[#lines+1]=status.." "..m[1]..table.concat(spells)
+  end
+  apply=function()
+    if not Q.Get("macroPreview") or InCombatLockdown() or (Q.Get("macroSets") or {})[key]~=set then return end
+    local id=FLT.CharKey()
+    if not id or (M.Locked and M.Locked()) then return end
+    local backup=snapshot()
+    backup.name=backup.name.." · "..FLT.L["Backup"]
+    if key~="backup:"..id then store("backup:"..id,backup) end
+    load()
+  end
+  preview=preview or enhancer.TextReport(FLT.L["Profile preview"],nil,function() apply() end,FLT.L["Apply profile"])
+  preview:Display(FLT.L["+ new   = present   ! check spell"].."\n"..table.concat(lines,"\n"))
 end

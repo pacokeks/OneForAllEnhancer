@@ -7,6 +7,7 @@ local UI, L, Q = FLT.UI, FLT.L, FLT.QoL
 
 function Settings.pages.macros(page)
   page:heading("Macros")
+  page:option("macroPreview","Profile preview","Check character macros before copying.")
   page:checkbox("Macro collection", "Ready-made macros for every class, a burst macro builder and macro transfer.",
     nil, M.Enabled, function(value)
       Q.Set("macroLibrary", value)

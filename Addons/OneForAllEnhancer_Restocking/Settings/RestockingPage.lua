@@ -206,6 +206,10 @@ function Settings.pages.restocking(page)
     function() return R.Settings().keepStacks end,
     function(value) R.Settings(true).keepStacks = value end)
 
+  page:checkbox("Preview purchases", "Confirm the list before buying. The gold reserve applies only with preview on.", INDENT,
+    function() return R.Settings().preview or false end, function(on) R.Settings(true).preview = on end)
+  page:slider(page:row(N"Minimum gold", nil, INDENT, "Confirm the list before buying. The gold reserve applies only with preview on."), 0, 10000,
+    function() return R.Settings().reserve or 0 end, function(value) R.Settings(true).reserve = value end)
   local add = page:row(N"Add item", N"Choose a category, then select an item and set its target.", INDENT)
   local plus = FLT.SkinBlizz(CreateFrame("DropdownButton", nil, add, "WowStyle1DropdownTemplate"))
   plus:SetSize(60, 22)

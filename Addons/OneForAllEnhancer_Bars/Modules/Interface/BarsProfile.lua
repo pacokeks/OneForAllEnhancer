@@ -142,10 +142,11 @@ end
 
 -- Every setting of one bar in the active profile: saved values over the defaults. A bar without a saved position is
 -- placed in a column left of the screen centre, so new bars do not cover each other.
-function P.Bar(id)
+function P.Bar(id, profile)
   local bar = copy(data.positions[id] or data.defaults)
   if data.positions[id] then bar.enabled, bar.scale, bar.alpha = true, 1, 1 end
-  for key, value in pairs(layout(P.Active())[id] or {}) do bar[key] = value end
+  local saved=profile and char().edits and char().edits[profile] or layout(profile or P.Active())
+  for key, value in pairs(saved[id] or {}) do bar[key] = value end
   -- Old Leveling copies stored the manager offset instead of the status frame origin.
   if id == "xp" and bar.point == "BOTTOMLEFT" and bar.x == 434.72 and bar.y == 15 then
     bar.x, bar.y = data.positions.xp.x, data.positions.xp.y
@@ -242,4 +243,60 @@ function P.Delete(name)
   if c.profile == name then c.profile = nil end
   changed()
   return true
+end
+
+function P.Differences(profile)
+  local lines={}
+  for _,id in ipairs(data.ids) do
+    local old,new=P.Bar(id),P.Bar(id,profile)
+    for i=1,12 do
+      local slot=(id-1)*12+i
+      local was,now=old.enabled and i<=(old.buttons or 12),new.enabled and i<=(new.buttons or 12)
+      local kind,value=GetActionInfo(slot)
+      local missing=now and ((kind=="spell" and value and IsPlayerSpell and not IsPlayerSpell(value))
+        or (kind=="macro" and not (value and GetMacroInfo(value))))
+      if was~=now or missing then
+        local cmd=data.command[id] and data.command[id]..i or "CLICK OFAEBarsButton"..slot..":LeftButton"
+        local one,two=GetBindingKey(cmd)
+        local keys=table.concat({one,two},"/")
+        local action=kind=="macro" and value and GetMacroInfo(value) or kind=="spell" and value and C_Spell and C_Spell.GetSpellName(value)
+        lines[#lines+1]=("%s #%d   %s   %s"):format(missing and "!" or now and "+" or "-",slot,keys~="" and keys or "-",action or value or "-")
+      end
+    end
+  end
+  return table.concat(lines,"\n")
+end
+
+local preview, apply
+function P.Choose(name,done,change)
+  local function selectProfile()
+    if InCombatLockdown() then return end
+    local backup
+    if Q.Get("barsPreview") then
+      backup=copy({profile=char().profile,edits=char().edits})
+      if change==P.SetDefault then backup.default=Q.Get("barsDefaultDesign") or "" end
+    end
+    if (change or P.Select)(name) then
+      if backup then char().beforeProfile=backup end
+      done()
+    end
+  end
+  if not Q.Get("barsPreview") then return selectProfile() end
+  if InCombatLockdown() then return end
+  local target=name or P.Default()
+  local diff=P.Differences(target)
+  apply=function()
+    if not InCombatLockdown() and Q.Get("barsPreview") and P.Exists(target)
+      and (name or P.Default())==target and diff==P.Differences(target) then selectProfile() end
+  end
+  preview=preview or enhancer.TextReport(FLT.L["Profile preview"],nil,function() apply() end,FLT.L["Apply profile"])
+  preview:Display(target.."\n"..FLT.L["+ shown   - hidden   ! missing"].."\n"..diff)
+end
+function P.Undo()
+  local c=char()
+  if not c.beforeProfile or InCombatLockdown() then return end
+  if c.beforeProfile.default then Q.Set("barsDefaultDesign",c.beforeProfile.default) end
+  c.profile,c.edits=c.beforeProfile.profile,c.beforeProfile.edits
+  c.beforeProfile=nil
+  changed()
 end

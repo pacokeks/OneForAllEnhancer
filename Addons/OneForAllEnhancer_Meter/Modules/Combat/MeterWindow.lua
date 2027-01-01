@@ -177,6 +177,11 @@ local function newRow(win, index)
   bar:EnableMouse(true)
   bar:SetScript("OnEnter", rowEnter)
   bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  if Meter.Pick then
+    bar:SetScript("OnMouseUp",function(self,key)
+      if key=="RightButton" then Meter.Pick(win,core.Mode(win.cfg).key,self.data) end
+    end)
+  end
   dragScripts(bar, win)
   return bar
 end

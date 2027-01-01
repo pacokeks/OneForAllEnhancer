@@ -242,7 +242,7 @@ function core.SpellInfo(id)
 end
 
 -- The spells one player used in this mode, biggest first: list of { id, name, icon, total }, and the player's total.
-function Meter.Spells(modeKey, segment, guid, creatureID)
+function Meter.Spells(modeKey, segment, guid, creatureID, attacker)
   local mode = Meter.MODE[modeKey]
   if mode and mode.log == "kills" then
     if secret(guid) then return {}, nil, {} end
@@ -266,10 +266,19 @@ function Meter.Spells(modeKey, segment, guid, creatureID)
     -- unconfirmed whether the client fills it there. Empty in the other displays.
     local details = type(s.combatSpellDetails) == "table" and s.combatSpellDetails or {}
     local unit, share = details.unitName, details.amount
+    local total = s.totalAmount
+    if attacker and not secret(unit) and not unit and #details > 0 then
+      total = 0
+      for _, hit in ipairs(details) do
+        if not secret(hit.unitName) and hit.unitName == attacker and not secret(hit.amount) and type(hit.amount) == "number" then
+          unit, total = attacker, total + hit.amount
+        end
+      end
+    end
     if secret(unit) or unit == "" then unit = nil end
     if mode.damage or secret(share) or secret(s.totalAmount) or not (share and share > 0 and share < s.totalAmount) then share = nil end
-    list[#list + 1] = { id = s.spellID, name = name, icon = icon, total = s.totalAmount, unit = unit or nil,
-      share = share, class = details.unitClassFilename }
+    list[#list + 1] = { id = s.spellID, name = name, icon = icon, total = total, unit = unit or nil,
+      hits = not secret(s.hitCount) and s.hitCount or details.hitCount, share = share, class = details.unitClassFilename }
   end
   local total = data and data.totalAmount
   if modeKey == "interrupts" and core.InterruptGaps and not secret(total) then
@@ -323,7 +332,7 @@ function Meter.Targets(segment, player)
   for _, enemy in ipairs((Meter.Rows("enemy", segment))) do
     if secret(enemy.name) or secret(enemy.guid) or secret(enemy.creatureID) then return {} end
     if enemy.guid or enemy.creatureID then
-      for _, spell in ipairs((Meter.Spells("enemy", segment, enemy.guid, enemy.creatureID))) do
+      for _, spell in ipairs((Meter.Spells("enemy", segment, enemy.guid, enemy.creatureID, player))) do
         if spell.unit == player and not secret(spell.total) and spell.total then
           local entry = byName[enemy.name]
           if not entry then

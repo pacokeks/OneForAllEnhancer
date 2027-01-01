@@ -31,7 +31,9 @@ local function place(angle)
   local radians = math.rad(tonumber(angle) or 225)
   local radius = (Minimap:GetWidth() or 140) / 2 + 5
   button:ClearAllPoints()
-  button:SetPoint("CENTER", Minimap, "CENTER", math.cos(radians) * radius, math.sin(radians) * radius)
+  local x,y=math.cos(radians),math.sin(radians)
+  if enhancer.SquareRim then x,y=enhancer.SquareRim(x,y) end
+  button:SetPoint("CENTER", Minimap, "CENTER", x*radius, y*radius)
 end
 
 local function cursorAngle()
@@ -58,6 +60,7 @@ end)
 button:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 -- the saved values arrive after this file loaded: the store calls both listeners then (Core/Standalone.lua)
+enhancer.PlaceMapButton=function() place(Q.Get(angleKey)) end
 Q.On(angleKey, place)
 Q.On(shownKey, function(shown) button:SetShown(shown and true or false) end)
 place(Q.Get(angleKey))

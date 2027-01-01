@@ -47,7 +47,10 @@ local function tooltip(self)
   local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[plain(class) or ""]
   GameTooltip:SetText(first and (surname and first .. " " .. surname or first) or "",
     color and color.r or 1, color and color.g or 1, color and color.b or 1)
-  local names = Q.Get("decurseTooltip") and D.TooltipDebuffs(self.box)
+  local names, winner
+  if Q.Get("decurseTooltip") or Q.Get("decurseRules") then names, winner = D.TooltipDebuffs(self.box) end
+  if winner then GameTooltip:AddLine(L["Priority: %s"]:format(winner.name), 1, .82, 0) end
+  if not Q.Get("decurseTooltip") then names = nil end
   if names then
     for _, kind in ipairs(D.TYPES) do
       if names[kind] and #names[kind] > 0 then

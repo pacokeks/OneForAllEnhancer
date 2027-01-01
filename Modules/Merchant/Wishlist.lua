@@ -32,6 +32,43 @@ local function sameSearches(left, right)
   return true
 end
 
+local function wishItems()
+  local wishes, itemIDs = ownWishlist(), {}
+  for id, wished in pairs(wishes) do
+    if wished and type(id) == "number" and id > 0 then itemIDs[id] = true end
+  end
+  for _, enchant in ipairs(FLT.ENCHANT_OPTIONS or {}) do
+    if enchant.i and wishes[UI.EnchantWishKey(enchant)] then itemIDs[enchant.i] = true end
+  end
+
+  return itemIDs
+end
+
+function enhancer.WishPrices()
+  local lines,total,unknown={},0,false
+  local source=FLT.SkillUp
+  for id in pairs(wishItems()) do
+    local count=(C_Item and C_Item.GetItemCount or GetItemCount)(id,true)
+    if count==0 then
+      local name,_,_,_,_,_,_,_,_,_,_,_,_,bind=getItemInfo(id)
+      if name and (bind==0 or bind==2 or bind==3) then
+        local price,kind
+        if source and source.AHPriceSrc then price,kind=source.AHPriceSrc(id) end
+        local age=kind=="auctionator" and source.AHAge and source.AHAge(id)
+        if price and price>0 then total=total+price else unknown=true; price=nil end
+        lines[#lines+1]=("%s   %s   %s"):format(name,price and GetCoinText(price) or "?",age and L["%d days"]:format(age) or "?")
+      elseif not name or bind==nil then
+        if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+        lines[#lines+1]="#"..id.." ?"
+        unknown=true
+      end
+    end
+  end
+  table.sort(lines)
+  lines[#lines+1]=L["Total: %s"]:format((unknown and total==0) and "?" or GetCoinText(total)..(unknown and " + ?" or ""))
+  return table.concat(lines,"\n")
+end
+
 local function syncAuctionator()
   pendingItems = {}
   syncEvents:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
@@ -48,13 +85,7 @@ local function syncAuctionator()
   if not realm or realm == "" then realm = GetRealmName() end
   local baseName = "OFA Wishlist — " .. player .. ((realm and realm ~= "") and ("-" .. realm) or "")
 
-  local wishes, itemIDs = ownWishlist(), {}
-  for id, wished in pairs(wishes) do
-    if wished and type(id) == "number" and id > 0 then itemIDs[id] = true end
-  end
-  for _, enchant in ipairs(FLT.ENCHANT_OPTIONS or {}) do
-    if enchant.i and wishes[UI.EnchantWishKey(enchant)] then itemIDs[enchant.i] = true end
-  end
+  local itemIDs=wishItems()
 
   local searches, seen = {}, {}
   syncEvents:RegisterEvent("GET_ITEM_INFO_RECEIVED")

@@ -123,6 +123,7 @@ function KT.UpdateRoster()
 end
 
 function KT.Sender(sender, caster)
+  if #roster < GetNumGroupMembers() then KT.UpdateRoster() end
   local found, verified
   for _, member in ipairs(roster) do
     if caster == member.guid then

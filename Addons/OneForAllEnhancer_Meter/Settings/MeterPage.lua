@@ -29,6 +29,7 @@ end
 -- The "DamageMeter (Enh.)" tab.
 function Settings.pages.meter(page)
   page:heading("DamageMeter")
+  page:option("meterCompare","Compare players","Right-click two damage or healing rows after combat.")
   local function enabled() return Q.Get("meterEnabled") end
   page:checkbox("DamageMeter", "A small damage and healing meter.", nil, enabled, function(value)
     Meter.SetEnabled(value)

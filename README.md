@@ -25,7 +25,7 @@ New here? Start with `/ofae setup` to choose your settings, then use the search 
 - **Damage Meter** compares current and overall damage, DPS, healing, HPS, absorbs, overhealing, interrupts, dispels, crowd control, damage taken, healing taken and deaths. Scroll through the raid or snap several windows together to compare different views.
 - **KickTracker** (`/kt`) tracks interrupts and dispels by player, including crowd control that actually stops a cast. You can also view the counts in Damage Meter.
 - **GearScore** shows item levels, equipment scores and missing enchants. See known scores in Group Finder. **Share GearScore** is on by default. Turn it off to stop exchanging scores and requesting them on hover.
-- **Roll Tracker** (`/rt`) sorts rolls, runs countdowns, reminds players who haven’t rolled and announces winners or ties. Run raid rolls and review Need and Greed results in a filterable loot history.
+- **Roll Tracker** (`/rt`) sorts rolls, runs countdowns, reminds players who haven’t rolled and announces winners or ties. Run raid rolls and review Need and Greed results in a filterable loot history. Optionally close Blizzard’s roll overview after all rolls finish.
 - **PvP Flag Alerts** warns when you become flagged, tracks the time until your flag expires and alerts you to nearby enemies, players targeting you and actions that could flag you.
 
 ### Exploring, travelling and fishing
@@ -49,7 +49,12 @@ New here? Start with `/ofae setup` to choose your settings, then use the search 
 - **Groups and dungeons** — Color player names by class on Blizzard raid-style frames, preselect your Dungeon Finder role, filter solo listings by class or role and compare dungeon times across characters.
 - **Questing and maps** — Find Spirit Healers, check flight master status and fishing skill requirements, and highlight quest targets or lootable corpses. With Questie, check whether you still need a quest item before throwing it away.
 - **Vendors and gear** — Preview trainer costs by level, use Train All when you can afford every available skill, highlight known recipes at merchants and compare upgrades for up to three equipment sets.
-- **Combat and interface** — Show channel ticks and the spell queue window, check HealBot bindings for higher spell ranks, collect minimap buttons in one place and keep chat history between sessions.
+- Search saved chat with context, select mail recipients by full name and record Felwood harvests by layer.
+- Mark items to keep or review, preview merchant purchases and protect a gold reserve. Check missing buffs with Buffer and Healer, prioritize debuffs by ID and record loot reservations.
+- Compare players spell by spell, see estimated interrupt lockouts and ready check responses, and review inspected group enchants. Preview action bar profiles and character macros before applying them.
+- Save group searches, plan fishing zones, compare fishing sessions at common prices, filter rares by wanted loot and set battleground release delays and exclusions. Standalone users can switch to a square minimap.
+- With OneForAll, compare boss splits, plan training costs, check recipe sources, set quest exceptions and estimate the cost of missing wishlist items.
+- **Combat and interface** — Show channel ticks and the spell queue window, check HealBot bindings for higher spell ranks, collect minimap buttons in one place and keep chat history between sessions. You can also show 24-hour chat timestamps, use classic chat input, reduce death and ghost effects, and mute emotes or ambient sounds separately. Get whisper and name alerts, keep chat lines visible, show a ready check countdown, hide zone banners and limit enemy nameplates to combat.
 - **More options** — Style the Loot Feed, sync tradeable wishlist items to Auctionator, see XP and gold per hour on the Info Bar and adjust the background opacity of Enhancer windows.
 
 Available in **English, German, French, Spanish, Brazilian Portuguese and Russian**.

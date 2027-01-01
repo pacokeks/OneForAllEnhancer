@@ -7,7 +7,7 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.4.3
+## Version: 1.4.4
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -26,6 +26,7 @@ Modules\Fishing\FishingTracking.lua
 Modules\Fishing\FishingTooltip.lua
 Modules\Fishing\FishingNPCs.lua
 Modules\Fishing\FishingJournal.lua
+Modules\Fishing\FishingCompare.lua
 Modules\Fishing\FishingJournalDetail.lua
 Modules\Fishing\FishingJournalView.lua
 Modules\Fishing\FishingProfessionList.lua

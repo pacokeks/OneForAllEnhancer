@@ -23,7 +23,10 @@ end
 -- Draws the tooltip again if it belongs to one of the window's rows.
 local function redrawTooltip(win)
   for _, bar in ipairs(win.rows) do
-    if bar.data and GameTooltip:IsOwned(bar) then core.ShowRowTooltip(bar) end
+    if bar.data and GameTooltip:IsOwned(bar) then
+      GameTooltip:ClearLines()
+      return core.ShowRowTooltip(bar)
+    end
   end
 end
 
@@ -55,11 +58,16 @@ end
 
 local keys = CreateFrame("Frame")
 keys:RegisterEvent("MODIFIER_STATE_CHANGED")
-keys:SetScript("OnEvent", function()
+local function modifiersChanged(self)
+  self:SetScript("OnUpdate", nil)
   for _, win in pairs(core.windows) do
     updateWheel(win)
     if Q.Get("meterTargets") then redrawTooltip(win) end -- the key may add the enemies hit
   end
+end
+keys:SetScript("OnEvent", function(self)
+  -- The key queries can still report the previous state during the event.
+  self:SetScript("OnUpdate", modifiersChanged)
 end)
 for _, key in ipairs({ "meterScroll", "meterScrollModifier", "meterScrollKey" }) do
   Q.On(key, function() Meter.Refresh() end)

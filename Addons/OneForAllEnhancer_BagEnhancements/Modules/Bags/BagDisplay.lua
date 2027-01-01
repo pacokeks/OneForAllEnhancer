@@ -40,6 +40,7 @@ function info.updateSlot(button, state, bag, slot, item, link)
 end
 
 function info.watchOptions(prefix, refresh)
+  if info.onMarks then info.onMarks(refresh) end
   for _, suffix in ipairs({"ItemLevel","MinimumLevel","ItemBind","Rarity","Junk","JunkGray","JunkDark","JunkIntensity"}) do
     Q.On(prefix .. suffix, refresh)
   end

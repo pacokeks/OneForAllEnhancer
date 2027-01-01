@@ -192,3 +192,21 @@ function KT.SetShown(shown)
   if frame then frame:SetShown(shown and true or false) end
 end
 KT.Apply()
+
+if enhancer.KickTracker and enhancer.KickTracker.LockLeft and TargetFrame then
+  local status
+  function enhancer.KickTracker.ShowLock()
+    if not status then
+      status=CreateFrame("Frame",nil,UIParent)
+      status:SetSize(170,18)
+      status:SetPoint("TOP",TargetFrame,"BOTTOM",0,-6)
+      local text=status:CreateFontString(nil,"OVERLAY","GameFontNormal")
+      text:SetPoint("CENTER")
+      status:SetScript("OnUpdate",function(self)
+        local left=enhancer.KickTracker.LockLeft()
+        if left<=0 then self:Hide() else text:SetText(FLT.L["School lock ~%.1fs"]:format(left)) end
+      end)
+    end
+    status:Show()
+  end
+end

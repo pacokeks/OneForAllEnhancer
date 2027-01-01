@@ -5,9 +5,12 @@ if not (FLT and Settings) then return end
 local UI, L = FLT.UI, FLT.L
 
 -- The "RareScanner (Enh.)" tab.
+local function N(s) return s end
 function Settings.pages.rares(page)
   page:heading("RareScanner")
   page:option("nearbyRareAlerts", "Nearby rare alerts", "Alerts when a rare creature, treasure chest or event is nearby, and shows them on the world map. Choose below what alerts you and how.")
+  page:option("rareWishlist","Wanted drops","Wishlist or favorite item IDs. Unknown loot stays visible.")
+  Settings.Input(page,"rareFavorites",N"Favorite item IDs")
   page:option("rareUseWowNames", "Use WoW language for rare names", "Turn off to show English rare names on the map and in alerts.", 16)
   page:option("rareAlertNpcs", "Alert for rare creatures", "Alerts when a rare creature is nearby.", 16)
   page:option("rareDungeonNpcs", "Dungeon rares", "Also alert for rare creatures in dungeons. Requires rare creature alerts.", 32)

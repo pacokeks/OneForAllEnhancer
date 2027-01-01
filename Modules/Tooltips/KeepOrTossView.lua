@@ -93,7 +93,9 @@ local function write(tooltip, itemID)
   if quests[1].keep then
     tooltip:AddLine(L["Keep: still needed for a quest"], unpack(GOLD))
   else
-    tooltip:AddLine(L["Toss: no open quest needs it"], unpack(ORANGE))
+    local bag = enhancer.BagItemInfo
+    local marked = bag and bag.mark and tooltip.GetItem and bag.mark(select(2, tooltip:GetItem()))
+    if not marked then tooltip:AddLine(L["Toss: no open quest needs it"], unpack(ORANGE)) end
   end
   for i = 1, math.min(#quests, MAX_ROWS) do
     local quest = quests[i]

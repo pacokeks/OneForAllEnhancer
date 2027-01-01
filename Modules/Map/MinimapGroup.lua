@@ -25,7 +25,7 @@ function enhancer.MinimapGroupPositions(place)
   local facing = C_CVar.GetCVarBool("rotateMinimap") and GetPlayerFacing() or 0
   local cos, sin = math.cos(facing), math.sin(facing)
   local w, h = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
-  local square = GetMinimapShape and GetMinimapShape() == "SQUARE"
+  local square = enhancer.SquareRim or GetMinimapShape and GetMinimapShape() == "SQUARE"
   for i = 1, count do
     local unit = (raid and "raid" or "party") .. i
     if not UnitIsUnit(unit, "player") and UnitIsConnected(unit) then

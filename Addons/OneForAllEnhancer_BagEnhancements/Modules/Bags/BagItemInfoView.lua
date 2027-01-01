@@ -7,6 +7,15 @@ for quality, hex in pairs(palette) do
   palette[quality] = { tonumber(hex:sub(1,2),16)/255, tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5),16)/255 }
 end
 
+function info.paintMark(view, link)
+  local mark = info.mark(link)
+  if mark and not view.mark then
+    view.mark = view.frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    view.mark:SetPoint("TOPRIGHT", -2, -2)
+  end
+  if view.mark then view.mark:SetText(mark == "keep" and "|cff70ff80+|r" or mark == "review" and "|cffffcc00?|r" or "") end
+end
+
 function info.label(view, key, text, quality)
   local font = view[key]
   if not text then

@@ -18,7 +18,7 @@ end
 local function scan()
   queued = nil
   local db = OneForAllEnhancerCharDB
-  local enabled = Q.Get("blizzardItemLevel") or Q.Get("blizzardItemBind") or Q.Get("blizzardJunk")
+  local enabled = Q.Get("bagMarks") or Q.Get("blizzardItemLevel") or Q.Get("blizzardItemBind") or Q.Get("blizzardJunk")
     or Q.Get("bagSlotLocks") or (Q.Get("bagLockIcons") and db and db.bagLocks)
   if not enabled and not active then return end
   active = enabled

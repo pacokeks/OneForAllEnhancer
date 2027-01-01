@@ -39,7 +39,18 @@ local function makePin(canvas, plant, i)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(plant.name)
     GameTooltip:AddLine(("%.1f, %.1f"):format(plant[i] / 10, plant[i + 1] / 10))
+    if Q.Get("felwoodHarvest") then
+      local when, estimate = enhancer.FelwoodHarvest(plant, i)
+      GameTooltip:AddLine(when)
+      if estimate then GameTooltip:AddLine(estimate) end
+    end
     GameTooltip:Show()
+  end)
+  pin:SetScript("OnMouseUp", function(self, button)
+    if Q.Get("felwoodHarvest") and (button == "LeftButton" or button == "RightButton") and self:IsMouseOver() then
+      enhancer.FelwoodHarvest(plant, i, button)
+      self:GetScript("OnEnter")(self)
+    end
   end)
   pin:SetScript("OnLeave", leave)
   pin:SetScript("OnHide", leave)

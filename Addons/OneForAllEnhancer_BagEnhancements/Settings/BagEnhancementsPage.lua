@@ -84,6 +84,7 @@ end
 function Settings.pages.bagnon(page)
   local tips = Settings.setupTips or {}
   page:heading("All supported bags")
+  page:option("bagMarks", "Item marks", "Enable item marks, then /ofamark keep, review or clear followed by an item link.")
   page:option("openContainers", "Automatically open loot containers in your bags", "Includes containers already in your bags. Close vendors and mail first.")
   Settings.OpenContainersList(page)
   page:option("hearthstoneCooldown", "Hearthstone cooldown", "Shows time left on the Hearthstone in your bags when no timer is visible.")

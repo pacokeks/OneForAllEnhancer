@@ -17,7 +17,33 @@ local function questLevel(id)
   end
 end
 
+local function except(key,id)
+  if not Q.Get("questExceptions") then return false end
+  local guid=UnitGUID and UnitGUID("npc")
+  local npc=not (issecretvalue and issecretvalue(guid)) and type(guid)=="string" and guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+  for token in (Q.Get(key) or ""):lower():gmatch("[^,%s]+") do
+    if (id and tonumber(token)==id) or (npc and token=="npc:"..npc) then return true end
+  end
+  return false
+end
+
+-- OFA checks this again inside its delayed reward callback.
+local paused=Q.QuestPaused
+function Q.QuestPaused(...)
+  if paused(...) then return true end
+  if not Q.Get("questExceptions") or not GetQuestID then return false end
+  local id=GetQuestID()
+  if (issecretvalue and issecretvalue(id)) or not id or id<=0 then return false end
+  if (C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(id))
+    or (C_QuestLog.GetLogIndexForQuestID and (C_QuestLog.GetLogIndexForQuestID(id) or 0)>0)
+    or (IsQuestCompletable and IsQuestCompletable()) then
+    return except("questTurnExcept",id)
+  end
+  return false
+end
+
 function FLT.IsQuestGrey(id, level)
+  if except("questAcceptExcept",id) then return true end
   if not (level and level > 0) then level = id and id > 0 and questLevel(id) or nil end
   if isGrey(id, level) then return Q.Get("questSkipGrey") end
   -- green: three or more levels below the player and not grey
@@ -39,7 +65,7 @@ local function first(quests)
 end
 
 local function turnsIn(id, title, complete, repeatable)
-  return Q.Get("autoTurnIn") and complete and not repeatable
+  return Q.Get("autoTurnIn") and not except("questTurnExcept",id) and complete and not repeatable
     and not (Q.RepeatableID and Q.RepeatableID(id)) and not (Q.JustTurnedIn and Q.JustTurnedIn(title))
 end
 

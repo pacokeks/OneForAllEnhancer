@@ -90,13 +90,31 @@ local function highlighted(box, kind)
   return D.curable[kind] and Q.Get("decurseHighlight" .. kind) and not ticking(box, kind)
 end
 
+local function ids(key)
+  local list, rank = {}, 0
+  for number in (Q.Get(key) or ""):gmatch("%d+") do
+    local id = tonumber(number)
+    if id > 0 and id < 2147483648 and not list[id] then
+      rank = rank+1
+      list[id] = rank
+    end
+  end
+  return list
+end
+local priority, ignored = {}, {}
+local function rules()
+  priority, ignored = {}, {}
+  if not Q.Get("decurseRules") then return end
+  priority = ids("decursePriority")
+  for id in pairs(ids("decurseIgnore")) do ignored[id] = true end
+end
 -- Native slots still work when the client hides names from the tooltip.
 function D.TooltipDebuffs(box)
   local read = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
   local restricted = C_Secrets and C_Secrets.ShouldAurasBeSecret
   local hidden = restricted and restricted()
   if not read or D.Secret(hidden) or hidden then return end
-  local names = {}
+  local names, winner, best, others = {}, nil, math.huge, {}
   for _, kind in ipairs(D.TYPES) do
     if highlighted(box, kind) then names[kind] = {} end
   end
@@ -104,15 +122,31 @@ function D.TooltipDebuffs(box)
     local aura = read(box.unit, i, "HARMFUL")
     if D.Secret(aura) or not aura then break end
     local list = not D.Secret(aura.dispelName) and names[aura.dispelName]
-    if list and not D.Secret(aura.name) and aura.name then list[#list + 1] = aura.name end
+    local id = not D.Secret(aura.spellId) and aura.spellId
+    if list and not ignored[id] and not D.Secret(aura.name) and aura.name then
+      list[#list + 1] = aura.name
+      if id then
+        others[id] = true
+        if priority[id] and priority[id] < best then best, winner = priority[id], aura end
+      end
+    end
   end
-  return names
+  if winner then others[winner.spellId] = nil end
+  return names, winner, others
 end
 
 local function filter(box)
+  local excluded = ignored
+  if box.unit and next(priority) then
+    local _, winner, others = D.TooltipDebuffs(box)
+    if winner then
+      for id in pairs(ignored) do others[id] = true end
+      excluded = others
+    end
+  end
   for _, kind in ipairs(D.TYPES) do
     local show = highlighted(box, kind)
-    box:SetAuraSlotCandidateFilters("OFAE_" .. kind, { includeDispelTypes = show and { [kind] = true } or {} })
+    box:SetAuraSlotCandidateFilters("OFAE_" .. kind, { includeDispelTypes = show and { [kind] = true } or {}, excludeSpellIDs = next(excluded) and excluded or nil })
   end
   if box.stealth then
     local ids = {}
@@ -278,7 +312,20 @@ for _, event in ipairs({ "PLAYER_LOGIN", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB
   pcall(events.RegisterEvent, events, event)
 end
 if CombatLogGetCurrentEventInfo then pcall(events.RegisterEvent, events, "COMBAT_LOG_EVENT_UNFILTERED") end
+local function applyRules()
+  rules()
+  if next(priority) then events:RegisterEvent("UNIT_AURA") else events:UnregisterEvent("UNIT_AURA") end
+  refilter()
+end
+for _, key in ipairs({"decurseRules","decursePriority","decurseIgnore"}) do
+  Q.On(key, function() D.OutOfCombat(applyRules) end)
+end
 events:SetScript("OnEvent", function(_, event, unit)
+  if event == "UNIT_AURA" then
+    for _, box in ipairs(boxes) do if box.unit == unit then filter(box) end end
+    return
+  end
+  if event == "PLAYER_LOGIN" and Q.Get("decurseRules") then applyRules() end
   if event == "COMBAT_LOG_EVENT_UNFILTERED" then
     combatLog()
   elseif event == "SPELL_UPDATE_COOLDOWN" then

@@ -7,6 +7,17 @@ local Q, item = FLT.QoL, Bagnon.Item
 local update = item.UpdateSecondary and "UpdateSecondary" or item.UpdatePrimary and "UpdatePrimary" or "Update"
 if not item[update] then return end
 
+local shared = enhancer.BagItemInfo
+if shared.mark then
+  local marks = setmetatable({}, {__mode="k"})
+  local function paintMark(button)
+    local view = marks[button] or {frame=button}
+    marks[button] = view
+    shared.paintMark(view, button.hasItem and button.info and button.info.hyperlink)
+  end
+  hooksecurefunc(item, update, paintMark)
+  shared.onMarks(function() for button in pairs(marks) do paintMark(button) end end)
+end
 if info.external then
   -- Follow the plugin's number even when its options change without a bag update.
   local watched = setmetatable({}, { __mode = "k" })

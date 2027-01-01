@@ -208,3 +208,20 @@ SlashCmdList.ONEFORALL_ENHANCER_HEALER = function(message)
   elseif command == "compare" and H.Compare then H.Compare() -- HealerCompare.lua
   elseif H.ToggleSettings then H.ToggleSettings() end
 end
+
+if enhancer.WatchReady and GetReadyCheckStatus then
+  local active
+  function H.ReadyPrefix(unit)
+    if not active or not Q.Get("healerReady") or not (unit=="player" or unit:match("^party%d+$") or unit:match("^raid%d+$")) then return "" end
+    local status=GetReadyCheckStatus(unit)
+    if issecretvalue and issecretvalue(status) then return "" end
+    if status=="ready" then return "|cff40ff60+|r " end
+    if status=="notready" then return "|cffff5050-|r " end
+    return "|cffffcc00?|r "
+  end
+  enhancer.WatchReady(function(_,event)
+    if event~="READY_CHECK_CONFIRM" then active=event=="READY_CHECK" end
+    if H.frame and Q.Get("healerReady") then H.PaintAll() end
+  end,true)
+  Q.On("healerReady",function() if H.frame then H.PaintAll() end end)
+end

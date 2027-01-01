@@ -29,6 +29,10 @@ Settings.setupTips = tips
 
 -- Main Enhancer page. Sections follow the folder layout under Modules\.
 function Settings.pages.enhancer(page)
+  local function hasCVar(name)
+    local get = C_CVar and C_CVar.GetCVar or GetCVar
+    return get and get(name) ~= nil
+  end
   page:heading("Interface")
   page:macro("Enhancer OFAE", "/ofae", "INV_Misc_Gear_01")
   local setupRow = page:row("Enhancer setup", "A short tour through the most notable Enhancer options. Also with /ofae setup.")
@@ -50,6 +54,11 @@ function Settings.pages.enhancer(page)
   page:option("autoCinematicSkip", "Skip automatically when possible", "Some scenes still require a key press.", 16)
   page:option("showFPS", "Show Blizzard FPS on login", "Shows the Ctrl+R counter at login and after /reload.")
   page:option("disableDrunkGlow", "Disable drunken glow", "Sets ffxGlow to 0. Also affects other glow effects.")
+  if hasCVar("ffxDeath") and hasCVar("ffxNether") then
+    page:option("disableDeathEffects", "Disable death and ghost effects", "Reduces screen effects while dead or in ghost form.")
+  end
+  page:option("hideZoneBanner", "Hide zone banners", "Hides large zone and subzone names.")
+  page:option("combatPlates", "Enemy nameplates only in combat", "May conflict with other nameplate addons and limit Decurse and KickTracker.")
   page:option("hideTutorials", "Hide tutorial popups", "Disables tutorial hints until switched off.")
   page:option("muteLuaErrors", "Hide Lua error dialogs", "Errors still occur. Turn off when debugging.")
   page:option("hideScreenshot", "Hide screenshot success messages", "Failed screenshots still show a warning.")
@@ -65,6 +74,12 @@ function Settings.pages.enhancer(page)
   page:option("errorHideRange", "Out of range", "Hides messages about targets that are too far away.")
   page:option("errorHideTarget", "No target or invalid target", "Hides messages about a missing or wrong attack target.")
   finishErrors()
+  if hasCVar("Sound_EnableEmoteSounds") then
+    page:option("muteEmotes", "Mute emote sounds", "Silences emotes everywhere without hiding their text.")
+  end
+  if hasCVar("Sound_EnableAmbience") then
+    page:option("muteAmbience", "Mute ambient sounds", "Silences background ambience without changing sound effects.")
+  end
   page:option("muteErrorSpeech", "Mute error speech", "Your character no longer says things like \"I can't do that yet\".")
   page:option("guildPrivacy", "Cover guild and community chat until clicked", "Only covers the Communities window, not regular chat tabs.")
   page:option("guardEnemies", "Prevent right-click targeting of living enemies", "Right-click turns the camera instead. Changes wait until combat ends.")
@@ -80,6 +95,7 @@ function Settings.pages.enhancer(page)
   page:option("greedGreens", "Roll Greed on green items", "Rolls at once. Never on items that bind when picked up.")
   page:option("dungeonGroupLoot", "Group Loot in dungeons", "Switch to Group Loot when you enter a dungeon as party leader or become leader inside.")
   Settings.WorldLoot(page)
+  page:option("mailRecipients", "My characters", "Choose mail recipients and warn about unknown names. Enter a full name to add a favorite.")
   page:option("autoCollectMail", "Collect mail automatically", "Takes gold and items from all mails when you open the mailbox. Cash-on-delivery mails are left alone.", nil,
     "Stops when your bags are full or the game reports another error, until you open the mailbox again.")
   if withOneForAll then
@@ -98,7 +114,10 @@ function Settings.pages.enhancer(page)
   page:option("skipNPCDialogs", "Skip service NPC dialogs", "Use Shift to pause. Existing service choices still apply.")
   page:option("skipAnyGossip", "Also select any single free option without quests", "May start an event immediately. Hold Shift to choose manually.", 16)
   if withOneForAll then
-    page:option("questSkipGrey", "Do not accept grey quests automatically", "Grey quests give little or no experience.", nil,
+    page:option("questExceptions","Quest exceptions","Space-separated IDs. Use npc:123 for a quest giver.")
+  Settings.Input(page,"questAcceptExcept",N"Skip acceptance")
+  Settings.Input(page,"questTurnExcept",N"Skip turn-in")
+  page:option("questSkipGrey", "Do not accept grey quests automatically", "Grey quests give little or no experience.", nil,
       "Only matters while OneForAll's \"Accept quests automatically\" is on. Turn this off to accept grey quests too.")
     page:option("questSkipGreen", "Do not accept green quests automatically", "Green quests are three or more levels below you.", nil,
       "Only matters while OneForAll's \"Accept quests automatically\" is on. You can still accept these quests by hand.")
@@ -113,7 +132,13 @@ function Settings.pages.enhancer(page)
   page:option("deathKeys", "Use Space for corpse recovery and resurrection", "Includes spirit healers. Never releases your spirit.", 16)
   page:option("craftKeys", "Use Space to craft or enchant", "Presses the current profession’s Create button once.", 16)
   if withOneForAll then
-    page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
+    page:option("tipRecipeOrigin","Recipe sources","Show known sources on items and spells.")
+  if enhancer.TrainingPlan then
+    page:option("trainerPlan","Training plan","Next five levels. Enter spell IDs to skip.")
+    Settings.Input(page,"trainerSkip",N"Skipped spells")
+    Settings.Report(page,"trainerPlan",N"Training plan",enhancer.TrainingPlan)
+  end
+  page:option("trainerSpellEnhancements", "Class trainer spell details", "Adds spell costs, totals, and learned talent ranks. Requires a UI reload.")
   end
   page:checkbox("Gathering skill reminder", "Warns when you reach the skill level set for each cap.", nil,
     function() return Q.Get("gatheringWarning") end,
@@ -171,7 +196,25 @@ function Settings.pages.enhancer(page)
     "Only other Enhancer users see it. Handy for knowing which language to write in.")
   page:option("showGroupLanguage", "Show game language in tooltips", "Show the WoW client language shared by group members in their tooltips.", nil,
     "Only shown for members who use the Enhancer and share their language.")
+  page:option("readyTimer", "Ready check timer", "Shows seconds left when the group check includes a duration.")
+  page:option("noChatFade", "Keep chat messages visible", "Stops fading in standard chat tabs.")
+  page:option("whisperSound", "Whisper sound", "Plays after ten seconds of silence from that sender.")
+  page:option("highlightMentions", "Highlight my name", "Highlights your first name and surname in chat.")
+  page:option("mentionSound", "Mention sound", "Plays when your name is highlighted.", 16)
   if Settings.ChatBar then Settings.ChatBar(page) end
+  if hasCVar("showTimestamps") then
+    page:option("chatTimestamps", "Show chat timestamps", "Shows the time in 24-hour format on new chat messages.")
+  end
+  if hasCVar("chatStyle") then
+    page:option("classicChatInput", "Classic chat input", "Hides the input line after you send a message.")
+  end
+  page:option("chatSearch", "Search saved chat", "Search previous sessions by text, sender and channel. Requires Chat history.")
+  local searchRow = page:row("Search saved chat", nil, 16, "Press Enter to search. Select text and press Ctrl+C.")
+  local search = UI.GoldButton(searchRow, L["Search"], 110, 22)
+  search:SetPoint("RIGHT", -10, 0)
+  page:shareHelp(searchRow, search)
+  search:SetScript("OnClick", function() enhancer.OpenChatSearch() end)
+  page:addRefresher(function() search:SetEnabled(Q.Get("chatSearch")) end)
   page:option("chatScrollback", "Chat history", "Restores chat after reloading or logging in.", nil,
     tips.chatScrollback)
   local historyRow = page:row("Lines to keep per chat tab", nil, 16,
@@ -183,7 +226,9 @@ function Settings.pages.enhancer(page)
 
   if withOneForAll then
     page:heading("Wishlist")
-    page:option("wishlistOverview", "Wishlist overview", "Adds an Overview button to the Wishlist tab. Requires a UI reload.")
+    page:option("wishlistPrices","Shopping costs","Missing tradeable items. ? means unknown.")
+  if enhancer.WishPrices then Settings.Report(page,"wishlistPrices",N"Shopping costs",enhancer.WishPrices) end
+  page:option("wishlistOverview", "Wishlist overview", "Adds an Overview button to the Wishlist tab. Requires a UI reload.")
     page:option("wishlistGroupSources", "Group wishlist by source", "Group the overview by dungeon or profession, with the most wished items first.", 16)
     page:option("wishlistPopout", "Open wishlist in a separate window", "Opens the Wishlist overview in a movable window.", 16)
     page:option("wishlistAuctionatorSync", "Sync wishlist with Auctionator", "Keeps a separate Auctionator shopping list of this character's tradeable wishlist items.", nil,
@@ -228,10 +273,17 @@ function Settings.pages.enhancer(page)
   page:option("defaultDungeonRoleReload", "Apply role on UI reload",
     "Leave this off to keep your manual choice after /reload.")
   finishRoles()
+  page:option("groupPresets","Search presets","Save in Filter. Missing details stay visible.")
+  Settings.Input(page,"groupArea",N"Zone name")
+  Settings.Input(page,"groupLanguage",N"Extra languages (deDE enUS)")
   page:option("groupSearchFilter", "Group finder filters", "Adds a menu to filter solo players by role and class or sort them by level or class in the group browser.", nil,
     tips.groupSearchFilter)
   if withOneForAll then
-    page:option("dungeonTimes", "Dungeon times", "Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.", nil,
+    page:option("dungeonSplits","Boss splits","Dungeon times required. Compare matching runs.")
+  if enhancer.DungeonTimes then
+    Settings.Report(page,"dungeonSplits",N"Boss splits",enhancer.DungeonTimes.SplitReport)
+  end
+  page:option("dungeonTimes", "Dungeon times", "Keeps completed dungeon times and averages for this character and your account. Requires a UI reload.", nil,
     tips.dungeonTimes)
     page:option("dungeonQuestLinks", "Dungeon boss quest links", "Adds boss quest markers and links to the dungeon quest list. Requires a UI reload.", nil,
     "Bosses that drop or finish one of your quests get a mark in OneForAll's dungeon view. The dungeon tracker settings get a switch to hide them.")
@@ -256,6 +308,7 @@ function Settings.pages.enhancer(page)
   page:option("felwoodRoots", "Whipper Root Tuber", "6 locations")
   page:option("felwoodBreath", "Night Dragon's Breath", "4 locations")
   page:option("felwoodBlack", "Black icon background", "Improves contrast on bright terrain.")
+  page:option("felwoodHarvest", "Track Felwood harvests", "Left-click a pin to mark your harvest. Right-click to clear. Estimates need Layer Swap.")
   page:option("felwoodRound", "Round icons", "Shows circles that always keep their background.")
   local size = page:row("Icon size", "Size of Felwood icons in pixels.")
   page:slider(size, 2, 20, function() return Q.Get("felwoodSize") end,
@@ -269,6 +322,11 @@ function Settings.pages.enhancer(page)
     "Click the link, press Ctrl+C and paste it into your browser.")
   page:option("questZoneTracking", "Track all quests of a zone", "Adds a checkbox to every zone in the quest log.", nil,
     "Tick it to track every quest of that zone, up to the game's limit. Untick it to stop tracking them.")
+  if withOneForAll and FLT.ApplySquareMinimap then
+    page:option("mmSquare","Square minimap","A square minimap with a thin black frame.")
+  else
+    page:option("squareMap","Square minimap","Reload required. Disable other minimap shapes.")
+  end
   page:option("minimapArrowOnTop", "Player arrow on top", "Shows your minimap arrow above quest icons.")
   page:option("minimapGroupOnTop", "Group members on top", "Shows party and raid members above quest icons on the minimap.")
   local getTrackingOptions = enhancer.GetTrackingOptions
@@ -445,7 +503,10 @@ function Settings.pages.enhancer(page)
   page:option("fishingPoleWarning", "Fishing pole warning", "Warns on screen and in chat if you enter combat with a fishing pole equipped.")
   page:option("autoAcceptResurrect", "Accept resurrection automatically", "Accepts resurrections at once, unless the caster is in combat.")
   page:option("acceptCombatRes", "Also accept resurrection in combat", "You may die again if the fight is still going.", 16)
-  page:option("releaseInBattleground", "Release spirit in battlegrounds", "Releases at once after you die. Never if you can resurrect yourself.")
+  page:option("releaseInBattleground", "Release spirit in battlegrounds", "Releases after the delay unless you can self-resurrect.")
+  page:slider(page:row(N"Release delay (ms)",nil,16,N"Releases after the delay unless you can self-resurrect."),0,3000,function() return Q.Get("releaseDelay") end,
+    function(value) Q.Set("releaseDelay",value) end,50)
+  Settings.Input(page,"releaseExcept",N"Excluded map IDs")
   page:option("levelNotice", "Show level gains and new trainer spells", "Lists attribute gains and spells available at your new level.")
   page:option("restIndicator", "Show when resting", "Shown in inns and other resting areas.")
   page:option("targetRange", "Show estimated target distance", "Shows a range when the exact distance is unavailable.")

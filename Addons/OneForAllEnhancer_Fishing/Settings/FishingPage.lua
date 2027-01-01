@@ -107,6 +107,8 @@ end
 function Settings.pages.fishing(page)
   local function on() return Q.Get("fishing") end
   page:heading("Fishing")
+  page:option("fishingRoute","Fishing route","Right-click missing fish to toggle zones.")
+  page:option("fishingCompare","Compare sessions","Right-click two sessions. Requires daily prices.")
   page:checkbox("Fishing", "Casting, auto loot, lures and gear swapping.", nil, on, function(value)
     Q.Set("fishing", value)
     page.refreshLayout()

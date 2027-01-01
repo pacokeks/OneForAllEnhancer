@@ -78,6 +78,7 @@ local function resolve(cast)
   if casts[cast.key] ~= cast then return end
   casts[cast.key] = nil
   if cast.ambiguous or cast.success or (not cast.finish and not cast.failed) then return end
+  if cast.finish and cast.finish - cast.ended < 0.05 and not cast.interrupted then return end
   -- Full aura updates have no addedAuras. Only accept freshly applied debuffs.
   local scan = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
   local guid = UnitGUID(cast.unit)
@@ -165,7 +166,9 @@ frame:SetScript("OnEvent", function(_, event, unit, id, spell, by, bar)
   end
   if secret(id) then id = nil end
   if not id and not bar then return end
-  if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
+  -- The target may have become visible halfway through its cast.
+  local missedStart = not cast and event == "UNIT_SPELLCAST_INTERRUPTED"
+  if missedStart or event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
     if cast and (bar and cast.bar == bar or id and cast.id == id) then return end
     local hostile = UnitCanAttack and UnitCanAttack("player", unit)
     if secret(hostile) or not hostile then return end
@@ -184,6 +187,7 @@ frame:SetScript("OnEvent", function(_, event, unit, id, spell, by, bar)
     -- STOP can arrive before the explicit failure for the same cast.
     if event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then cast.failed = true end
     if event == "UNIT_SPELLCAST_INTERRUPTED" then
+      cast.interrupted = true
       if by and not secret(by) then cast.by = by end -- secret in combat: the aura or the control cast still proves it
     end
     cast.endedOn[unit] = true
@@ -191,7 +195,6 @@ frame:SetScript("OnEvent", function(_, event, unit, id, spell, by, bar)
     cast.ended = GetTime()
     -- A channel's end time is secret in combat: a control spell landing just then is what ended it.
     if cast.channel and not cast.finish then cast.failed = true end
-    if cast.finish and cast.finish - cast.ended < 0.05 then casts[cast.key] = nil; return end
     cast.tracker, cast.meter = stops.tracker, stops.meter
     C_Timer.After(WINDOW, function() resolve(cast) end)
   else

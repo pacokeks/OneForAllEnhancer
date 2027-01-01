@@ -111,8 +111,8 @@ local function profiles(page, refresh, compact)
   local picker, showProfile = dropdown(activeRow, compact and 374 or 200, function() return names("character") end,
     function(name) return name == (P.Follows() and "" or P.Active()) end,
     function(name)
-      if name == "" then P.Select(nil) else P.Select(name) end
-      done()
+      if name=="" then name=nil end
+      P.Choose(name,done)
     end, function() return (P.Follows() and L["Use default design"] .. " / " or "") .. P.Active() end)
   picker:SetPoint("RIGHT", remove, "LEFT", -6, 0)
   if not compact then beside(activeRow, picker) end
@@ -132,7 +132,7 @@ local function profiles(page, refresh, compact)
     return ""
   end
   if compact then
-    designPicker(page, N"Default design", "default", P.Default, function(name) P.SetDefault(name); done() end)
+    designPicker(page, N"Default design", "default", P.Default, function(name) P.Choose(name,done,P.SetDefault) end)
     designPicker(page, N"Copy from", "copy", copySource, function(name) source = name; refresh() end,
       function() return copySource() == "" and L["Current layout"] or copySource() end)
   end
@@ -152,9 +152,13 @@ local function profiles(page, refresh, compact)
     local name, from = field:GetText(), copySource()
     field:ClearFocus()
     if from == "" then from = nil end
-    if not P.New(name, from) then print(L["Choose a new, non-empty profile name."]); return end
-    field:SetText("")
-    done()
+    local function save()
+      if not P.New(name, from) then print(L["Choose a new, non-empty profile name."]); return false end
+      field:SetText("")
+      return true
+    end
+    if from then P.Choose(from,done,save)
+    elseif not InCombatLockdown() and save() then done() end
   end
   field:SetScript("OnEnterPressed", create)
   if not compact then return end
@@ -249,6 +253,8 @@ function Settings.pages.bars(page)
   moveRow.title:SetText(L["Move bars"] .. "  /ofae bars unlock")
   beside(moveRow, open)
   open:SetScript("OnClick", function() Bars.ToggleWindow(true) end)
+  page:option("barsPreview","Profile preview","Review slots and keys before switching.")
+  Settings.Report(page,"barsPreview",N"Previous layout",nil,P.Undo)
   profiles(page, refreshAll)
   local finish = page:collapsible(P.Enabled)
   snap(page, N"Bars snap to each other and to the screen edges. Hold Shift to move freely.")

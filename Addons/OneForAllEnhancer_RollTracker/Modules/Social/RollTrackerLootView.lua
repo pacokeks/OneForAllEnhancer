@@ -47,6 +47,8 @@ local function lootLine(entry, format)
     .. (color ~= "" and "|r" or "") .. "|h"
   local icon = Q.Get("rollLootIcons") and entry.icon and "|T" .. entry.icon .. ":0:0:0:0:64:64:4:60:4:60|t" or ""
   local item = icon .. entry.link .. (entry.count and entry.count > 1 and "x" .. entry.count or "")
+  local reserved = LT.Reserved and LT.Reserved(entry.id or entry.link:match("item:(%d+)"))
+  if reserved then item = item .. " · " .. reserved end
   if Q.Get("rollLootShort") then return name .. " " .. item end
   local stamp = format ~= "" and ("|cffa6a6a6" .. date(format, entry.time) .. "|r  ") or ""
   return stamp .. L["%s looted: %s"]:format(name, item)
@@ -114,6 +116,8 @@ end
 local function rollTooltip(owner, entry)
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
   GameTooltip:AddLine((FLT.LootRolls.ItemName(entry)))
+  local reserved = LT.Reserved and LT.Reserved(entry.id)
+  if reserved then GameTooltip:AddLine(reserved, 1, .82, 0, true) end
   for _, line in ipairs(rollLines(entry)) do GameTooltip:AddDoubleLine(line[1], line[2], 1, 1, 1, 1, 1, 1) end
   GameTooltip:Show()
 end
@@ -189,6 +193,8 @@ local function refreshRolls()
     local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
     row.entry = entry
     row.icon:SetTexture(itemIcon(entry.id))
+    local reserved = LT.Reserved and LT.Reserved(entry.id)
+    if reserved then name = reserved .. " · " .. name end
     row.item:SetText((color and color.hex or "") .. name .. (color and "|r" or ""))
     row.winner:SetText(winnerText(LR, entry))
     row.who:SetWidth(math.max(1, (row.winner:GetStringWidth() or 0) + 4))

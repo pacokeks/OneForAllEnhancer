@@ -89,7 +89,7 @@ local function read(unit, guid, attempt)
   local score, level, loading, enchanted = GS.Unit(unit)
   if (loading or score <= 0) and attempt < 4 then return C_Timer.After(0.4, function() read(unit, guid, attempt + 1) end) end
   if loading or score <= 0 then return end
-  local entry = { score, level, GetTime(), Q.Get("gsMissing") and GS.Missing(unit) or nil, enchanted }
+  local entry = { score, level, GetTime(), (Q.Get("gsMissing") or Q.Get("gsGroupEnchants")) and GS.Missing(unit) or nil, enchanted }
   cache[guid] = entry
   if GS.RecordInspection then GS.RecordInspection(unit, score, level, enchanted) end
   local _, shown = displayedPlayer()
@@ -106,15 +106,41 @@ local function read(unit, guid, attempt)
   end
 end
 
+local function groupUnits(visit)
+  local raid=IsInRaid()
+  for i=raid and 1 or 0,raid and GetNumGroupMembers() or GetNumSubgroupMembers() do
+    local unit=raid and "raid"..i or i==0 and "player" or "party"..i
+    local value=visit(unit,plain(UnitGUID(unit)))
+    if value then return value end
+  end
+end
+function GS.GroupEnchants()
+  local lines={}
+  groupUnits(function(unit,guid)
+    local data=guid and cache[guid]
+    local first,last=UnitName(unit)
+    local name=plain(first) or unit
+    if plain(last) and last~="" then name=name.." "..last end
+    local missing,age
+    if unit=="player" or UnitIsUnit(unit,"player") then missing,age=GS.Missing(unit),0
+    elseif data and data[4]~=nil then missing,age=data[4],math.floor(GetTime()-data[3]) end
+    lines[#lines+1]=name.."   "..(missing=="" and "OK" or missing or "?").."   "..(age and age.." s" or "?")
+  end)
+  return table.concat(lines,"\n")
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("INSPECT_READY")
 events:SetScript("OnEvent", function(_, _, guid)
   guid = plain(guid)
-  if not guid or not (Q.Get("gearScorePlayerTooltip") or Q.Get("gsGroupFinder") or Q.Get("gsNearby")) then return end
+  if not guid or not (Q.Get("gearScorePlayerTooltip") or Q.Get("gsGroupFinder") or Q.Get("gsNearby") or Q.Get("gsGroupEnchants")) then return end
   local unit, shown = displayedPlayer()
   if shown ~= guid then
     unit = InspectFrame and InspectFrame.unit
     if not (unit and plain(UnitGUID(unit)) == guid) then unit = GS.nearbyUnit end -- GearScoreNearby.lua
+    if Q.Get("gsGroupEnchants") and not (unit and plain(UnitGUID(unit))==guid) then
+      unit=groupUnits(function(token,id) if guid==id then return token end end)
+    end
     if not (unit and plain(UnitGUID(unit)) == guid) then return end
   end
   read(unit, guid, 1)

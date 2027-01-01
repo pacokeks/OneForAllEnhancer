@@ -204,7 +204,7 @@ local function newStackOnly(settings, kind, selected, row, total, target)
     and total * 100 >= target * 85 and itemCount(row.id) == 0
 end
 
-local function buy(row, shortfall)
+local function quote(row, shortfall, budget)
   if merchantItem(row.index) ~= row.id then return end
   local price, bundle, available, buyable, usable, extended = offer(row.index)
   if not price or price < 0 or not bundle or bundle < 1 or extended or buyable == false or usable == false then return end
@@ -212,13 +212,17 @@ local function buy(row, shortfall)
   if not limit or limit < 1 then limit = row.item.maxStack or bundle end
   local units = itemQuantities and 1 or bundle
   local required = math.ceil(shortfall / units)
-  if price > 0 and required > math.floor(GetMoney() * bundle / (price * units)) then return end
+  local amount = required * units
+  if available and available >= 0 then amount = math.min(amount, available * bundle) end
+  if not budget and price > 0 and required > math.floor(GetMoney() * bundle / (price * units)) then return end
   local quantity = math.min(required, math.floor(limit / units))
   if available and available >= 0 then quantity = math.min(quantity, available * bundle / units) end
   if quantity <= 0 then return end
   if not itemQuantities and bundle > 1 then quantity = 1 end
-  buyItem(row.index, quantity)
-  return quantity * units
+  local cost = math.ceil(price * amount / bundle)
+  if budget and cost > budget then amount, cost = 0, 0 end
+  return {id=row.id, name=row.item.name, missing=shortfall, amount=amount, cost=cost,
+    price=price, bundle=bundle, units=units, quantity=quantity}
 end
 
 local visit, pending = 0, nil
@@ -226,6 +230,7 @@ function R.Open(paused, ready)
   visit = visit + 1
   if not (instant and itemInfo and itemCount and merchantCount and buyItem and C_Timer and C_Timer.After) then return end
   local token, cache, skipped = visit, {}, {}
+  local approved, remaining, reserve
   local deadline
   local function step()
     if visit ~= token then return end
@@ -253,6 +258,14 @@ function R.Open(paused, ready)
     local settings = R.Settings()
     if not settings.enabled or paused or (IsShiftKeyDown and IsShiftKeyDown()) then return end
 
+    if approved and (not settings.preview or (settings.reserve or 0)*10000 > reserve) then return end
+    local planning = settings.preview and not approved
+    local rows, offers, sum
+    if planning then
+      rows, offers, sum = {}, {}, 0
+      reserve = math.max(0, settings.reserve or 0) * 10000
+      remaining = math.max(0, GetMoney() - reserve)
+    end
     local ammo, wanted, bags = nil, {}, {}
     local ranged = GetInventoryItemID and GetInventoryItemID("player", INVSLOT_RANGED or 18)
     if ranged then
@@ -294,23 +307,46 @@ function R.Open(paused, ready)
           -- Keep skipped offers in the ranking so a lower tier cannot replace them.
           if total and total < target and not skipped[row.index]
             and not newStackOnly(settings, kind, selected, row, total, target) then
-            local before = itemCount(row.id)
-            local bought = buy(row, target - total)
-            if bought then
-              pending = {row = row, expected = before + bought, deadline = GetTime() + 3, visit = token}
-            else
-              skipped[row.index] = true
+            local offer = quote(row, target - total, planning and remaining - sum or approved and remaining or nil)
+            if planning then
+              if offer and not offers[row.index] then
+                offers[row.index] = offer
+                rows[#rows+1] = offer
+                sum = sum + offer.cost
+              end
+            elseif offer then
+              local units = offer.quantity * offer.units
+              local cost = math.ceil(offer.price * units / offer.bundle)
+              local allowed = approved and approved[row.index]
+              if not approved or (allowed and allowed.id == row.id and allowed.price == offer.price
+                and allowed.bundle == offer.bundle and allowed.amount >= units and cost <= remaining
+                and GetMoney() - cost >= reserve) then
+                if allowed then
+                  allowed.amount = allowed.amount - units
+                  remaining = remaining - cost
+                end
+                pending = {row = row, expected = itemCount(row.id) + units, deadline = GetTime() + 3, visit = token}
+                buyItem(row.index, offer.quantity)
+                C_Timer.After(0.25, step)
+                return
+              end
             end
-            C_Timer.After(0.25, step)
-            return
           end
         end
       end
+    end
+    if planning and #rows > 0 and R.Preview then
+      R.Preview(rows, sum, function()
+        if token ~= visit or approved then return end
+        approved, remaining = offers, sum
+        step()
+      end)
     end
   end
   C_Timer.After(0.5, step)
 end
 
 function R.Close()
+  if R.HidePreview then R.HidePreview() end
   visit = visit + 1
 end

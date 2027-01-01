@@ -34,8 +34,13 @@ local function readableTable(value)
   return readable(value, "table") and (not canaccesstable or canaccesstable(value))
 end
 
+local function filterText(key)
+  local v=Q.Get("groupPresets") and Q.Get(key)
+  return type(v)=="string" and v or ""
+end
+
 local function hasExclusions()
-  return next(excludedRoles) ~= nil or next(excludedClasses) ~= nil
+  return filterText('groupArea')~='' or next(excludedRoles) ~= nil or next(excludedClasses) ~= nil
 end
 
 -- another player's listing without a group
@@ -49,6 +54,9 @@ local function isExcluded(id)
   if not isSolo(id) then return false end
   local player = C_LFGList.GetSearchResultPlayerInfo(id, 1)
   if not readableTable(player) then return false end
+  local zone=filterText("groupArea")
+  if zone~="" and readable(player.areaName,"string") and player.areaName~=""
+    and not (strlower or string.lower)(player.areaName):find((strlower or string.lower)(zone),1,true) then return true end
   local class = player.classFilename
   if readable(class, "string") and excludedClasses[class] then return true end
   local offered = player.lfgRoles
@@ -161,6 +169,53 @@ local function addCheck(menu, label, excluded, value)
   end)
 end
 
+local function copy(t)
+  local out={}
+  for k,v in pairs(t or {}) do out[k]=v end
+  return out
+end
+local function search()
+  refresh()
+  local api=C_LFGList
+  if not (browser and browser.CategoryDropdown and browser.ActivityDropdown and api.Search
+      and api.GetDefaultLanguageSearchFilter and api.GetAvailableLanguageSearchFilter)
+    or browser.searching or InCombatLockdown() then return end
+  local category=browser.CategoryDropdown:GetValue()
+  if not category or category<=0 then return end
+  local allowed=copy(api.GetDefaultLanguageSearchFilter())
+  local wanted=filterText("groupLanguage"):lower()
+  for _,locale in ipairs(api.GetAvailableLanguageSearchFilter()) do
+    if wanted:find(locale:lower(),1,true) then allowed[locale]=true end
+  end
+  local activities=browser.ActivityDropdown.selectedValues
+  if not activities or #activities==0 then
+    if not LFGUtil_GetFilteredActivities then return end
+    activities=LFGUtil_GetFilteredActivities(category)
+  end
+  api.Search(category,0,0,allowed,false,nil,activities)
+end
+local function presets(menu)
+  local all=Q.Get("groupFilters") or {}
+  menu:CreateButton(L["Search"],search)
+  for i=1,3 do
+    local preset=all[i]
+    if preset then
+      menu:CreateButton(("%d · %s %s"):format(i,preset.zone,preset.lang),function()
+        excludedRoles,excludedClasses,sortBy=copy(preset.roles),copy(preset.classes),preset.sort
+        Q.Set("groupArea",preset.zone)
+        Q.Set("groupLanguage",preset.lang)
+        search()
+      end)
+    end
+    menu:CreateButton(L["Save preset %d"]:format(i),function()
+      local slots=copy(Q.Get("groupFilters"))
+      slots[i]={roles=copy(excludedRoles),classes=copy(excludedClasses),sort=sortBy,
+        zone=filterText("groupArea"),lang=filterText("groupLanguage")}
+      Q.Set("groupFilters",slots)
+    end)
+  end
+end
+
 local function createButton()
   button = CreateFrame("DropdownButton", nil, browser, "WowStyle1DropdownTemplate")
   button:SetSize(135, 24)
@@ -174,6 +229,7 @@ local function createButton()
   end)
   button:HookScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
   button:SetupMenu(function(_, menu)
+    if Q.Get("groupPresets") then presets(menu) end
     menu:CreateTitle(L["Roles"])
     for _, entry in ipairs(roles) do addCheck(menu, L[entry[2]], excludedRoles, entry[1]) end
     menu:CreateDivider()

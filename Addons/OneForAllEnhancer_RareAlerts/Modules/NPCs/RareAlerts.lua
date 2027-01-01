@@ -124,6 +124,23 @@ local function chestKey(id, guid)
   return spawn and spawn.repeatable and guid or lockPrefix.container .. id
 end
 
+function enhancer.RareWanted(id)
+  local loot=lootFor("npc",id)
+  if #loot==0 then return nil end
+  local favorites={}
+  for item in (Q.Get("rareFavorites") or ""):gmatch("%d+") do favorites[tonumber(item)]=true end
+  local own=FLT.Chars and FLT.Chars.Wishlist and FLT.CharKey and FLT.Chars.Wishlist(FLT.CharKey())
+  for _,entry in ipairs(loot) do
+    local item=entry[1]
+    if favorites[item] or (own and own[item]) or (not own and FLT.IsOnWishlist and FLT.IsOnWishlist(item)) then
+      local count=C_Item and C_Item.GetItemCount or GetItemCount
+      if count and count(item,true)==0 then return true end
+      if not count then return nil end
+    end
+  end
+  return false
+end
+
 local function alert(kind, alertKey, id, name, fromTarget)
   if not Q.Get(alertKeys[kind]) or (kind == "npc" and IGNORED[id]) then return end
   if isSecret(name) then return end
@@ -137,6 +154,11 @@ local function alert(kind, alertKey, id, name, fromTarget)
   if type(name) ~= "string" or name == "" or name == UNKNOWNOBJECT then
     if kind ~= "npc" or not rareIDs[id] then return end
     name = enhancer.RareNpcName(id, rareIDs[id])
+  end
+  if kind=="npc" and Q.Get("rareWishlist") then
+    local wanted=enhancer.RareWanted(id)
+    if wanted==false then return end
+    if wanted==nil then name=name.." · "..FLT.L["Unknown loot"] end
   end
   seen[alertKey] = GetTime()
   if id then remember(kind, id, "seen") end

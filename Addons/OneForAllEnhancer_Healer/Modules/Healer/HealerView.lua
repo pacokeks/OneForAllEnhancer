@@ -460,7 +460,9 @@ function H.Paint(button)
   local deadColour = dead and Q.Get("healerRedDead") and DEAD_TEXT
   paintPower(button, unit)
   paintPrediction(button, unit)
-  button.name:SetText(H.ShortName(UnitName(unit), Q.Get("healerNameChars")))
+  local name=H.ShortName(UnitName(unit), Q.Get("healerNameChars"))
+  local prefix=not dead and plain(name) and H.ReadyPrefix and H.ReadyPrefix(unit)
+  button.name:SetText(prefix and prefix~="" and prefix..name or name)
   local nameColour = deadColour or Q.Get("healerNameColour") == "class" and classColour or WHITE_TEXT
   button.name:SetTextColor(nameColour[1], nameColour[2], nameColour[3], 0.95)
   button.value:SetText(healthText)

@@ -94,7 +94,12 @@ function Settings.pages.rolls(page)
     "rollCountdownRefresh", 0, 30)
 
   page:heading("Loot Rolls")
+  option(page, "rollReservations", N"Item reservations", N"/ofareserve 123 Player Name — repeat to remove.")
   option(page, "rollLootRolls", N"Loot Rolls tab", N"Lists every Need and Greed roll of your group with its winner, also outside dungeons.")
+
+  if RT.HasLootHistory() then
+    option(page, "rollCloseHistory", N"Close Blizzard's roll overview", N"Closes five seconds after all rolls finish.")
+  end
 
   page:heading("Loot tracker")
   option(page, "rollLoot", N"Track loot", N"Records who looted what and adds the Loot tab.")

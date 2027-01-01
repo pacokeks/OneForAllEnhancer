@@ -7,6 +7,10 @@ if not (FLT and FLT.QoL and Settings and enhancer.GearScore) then return end
 -- The "GearScore (Enh.)" tab.
 function Settings.pages.gearscore(page)
   page:heading("GearScore")
+  page:option("gsGroupEnchants","Group enchants","Inspected gear only. Age in seconds.")
+  if enhancer.GearScore.GroupEnchants then
+    Settings.Report(page,"gsGroupEnchants","Missing enchants",enhancer.GearScore.GroupEnchants)
+  end
   page:option("gsEnchanted", "Count enchants in GearScore", "Adds 5% for each enchanted item.", nil, "Applies to every GearScore you see: items, character and inspect window, player tooltips, comparisons and inspected players in the Group Finder. A new item without an enchant looks weaker next to your enchanted one. Scores other players sent you stay as received, and you still share your normal score.")
   page:option("gearScoreTooltip", "Show in item tooltips", "Adds the item level and GearScore to the tooltip of every piece of gear.")
   page:option("gsItemLayout", "Alternative item design", nil, 16, "The compact layout puts GearScore on the left and item level on the right. You can hide either value independently.")

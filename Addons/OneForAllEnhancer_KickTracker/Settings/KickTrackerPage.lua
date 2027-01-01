@@ -13,6 +13,7 @@ function Settings.pages.kicks(page)
       page.refreshLayout()
     end)
   local finish = page:collapsible(function() return Q.Get("kickTracker") end)
+  page:option("kickTrackerLockout","School lock estimate","Confirmed interrupts on your target only.")
   page:option("kickTrackerAutoOpen", "Open on login and reload", "Automatically opens the KickTracker window after login or /reload.")
   page:macro("KickTracker OFAE", "/kt", "Ability_Kick")
   page:checkbox("Detailed tooltip", "Shows targets and interrupted casts when you hover a name.",

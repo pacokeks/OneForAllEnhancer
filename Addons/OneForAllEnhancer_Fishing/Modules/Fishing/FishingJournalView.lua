@@ -55,7 +55,9 @@ local function row(i)
   r.right = text(r)
   r.right:SetJustifyH("RIGHT")
   r.right:SetPoint("RIGHT", -6, 0)
-  r:SetScript("OnClick", function(self)
+  if F.JournalPick then r:RegisterForClicks("LeftButtonUp","RightButtonUp") end
+  r:SetScript("OnClick", function(self,button)
+    if button=="RightButton" and F.JournalPick and self.entry then F.JournalPick(self.entry); return end
     if IsModifiedClick and IsModifiedClick() and isItem(self.entry) and HandleModifiedItemClick then
       local link = select(2, (C_Item.GetItemInfo or GetItemInfo)(self.entry.id))
       if link and HandleModifiedItemClick(link) then return end

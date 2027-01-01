@@ -7,7 +7,7 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.4.3
+## Version: 1.4.4
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
@@ -15,4 +15,5 @@ Init.lua
 Data\RestockingItems.lua
 Core\RestockingEvents.lua
 Modules\Merchant\Restocking.lua
+Modules\Merchant\RestockingView.lua
 Settings\RestockingPage.lua

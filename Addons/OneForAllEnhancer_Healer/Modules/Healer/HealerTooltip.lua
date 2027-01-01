@@ -217,6 +217,10 @@ function H.TooltipLines(button)
     local colour = Q.Get("healerNameColour") == "class" and H.ClassColour(plain(class)) or { 1, 1, 1 }
     lines[1] = heading(unit, name, colour)
   end
+  local buffer = enhancer.Buffer or (OneForAllEnhancer and OneForAllEnhancer.Buffer) or (FLT.EnhancerPlugins and FLT.EnhancerPlugins.Buffer)
+  if buffer and buffer.readyCheck and buffer.ReadyStatus then
+    lines[#lines+1] = { L["Missing buffs"], 1, .82, 0, buffer.ReadyStatus(unit), 1, 1, 1 }
+  end
   local entry = button.entry
   local group = IsInRaid() and entry and entry.group and entry.group > 0 and entry.group or nil
   if plain(UnitIsConnected(unit)) == false then

@@ -7,13 +7,15 @@
 ## Group: OneForAllEnhancer
 ## Dependencies: OneForAllEnhancer
 ## DefaultState: enabled
-## Version: 1.4.3
+## Version: 1.4.4
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\OneForAllEnhancer\Assets\Icon
 
 Init.lua
 Modules\Social\RollTracker.lua
 Modules\Social\RollTrackerLoot.lua
+Modules\Social\Reservations.lua
+Modules\Social\RollHistoryClose.lua
 Modules\Social\RollTrackerView.lua
 Modules\Social\RollTrackerLootView.lua
 Settings\RollTrackerPage.lua

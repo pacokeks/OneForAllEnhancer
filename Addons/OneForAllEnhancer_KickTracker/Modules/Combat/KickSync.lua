@@ -40,15 +40,13 @@ function KT.SyncStop(stop)
   local player, channel = playerGUID(), comms.GroupChannel()
   if not player or not channel then return end
   local at = stop.atServer or GetServerTime()
-  if stop.source ~= player then
-    local bar = stop.barOnly or type(stop.id) == "number"
-    for _, last in ipairs(recent) do
-      if last.source == stop.source and last.ability == stop.ability and last.observer ~= stop.observer
-          and (last.bar or bar) and math.abs(last.at - at) <= 1 then return true end
-    end
-    if #recent >= 200 then table.remove(recent, 1) end
-    recent[#recent + 1] = { source = stop.source, ability = stop.ability, at = at, observer = stop.observer, bar = bar }
+  local bar = stop.barOnly or type(stop.id) == "number"
+  for _, last in ipairs(recent) do
+    if last.source == stop.source and last.ability == stop.ability and last.observer ~= stop.observer
+        and (last.bar or bar) and math.abs(last.at - at) <= 1 then return true end
   end
+  if #recent >= 200 then table.remove(recent, 1) end
+  recent[#recent + 1] = { source = stop.source, ability = stop.ability, at = at, observer = stop.observer, bar = bar }
   if stop.observer then return end
   local payload = stop.ability .. ":" .. stop.id
   if stop.source ~= player then payload = payload .. ":" .. stop.source end
@@ -69,7 +67,7 @@ local function receive(payload, sender, player, at)
   local observer = KT.Sender(sender, caster)
   if not observer or observer == player then return end
   local source = caster or observer
-  if source == player or not enhancer.ControlStops.IsControl(ability) then return end
+  if not enhancer.ControlStops.IsControl(ability) then return end
   if bar then id = observer .. ":" .. source .. ":" .. id end
   KT.OnInterrupted(nil, id, nil, source, { source = source, ability = ability, id = id,
     observer = observer, barOnly = bar, atServer = at })
