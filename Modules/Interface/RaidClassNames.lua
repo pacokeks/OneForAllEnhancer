@@ -21,7 +21,7 @@ local function update(frame)
   local unit = frame.unit
   if Q.Get("raidClassNames") and unit and UnitIsPlayer(unit) then
     local _, class = UnitClass(unit)
-    local color = RAID_CLASS_COLORS[class]
+    local color = not (issecretvalue and issecretvalue(class)) and RAID_CLASS_COLORS[class]
     if color then
       original = original or { name:GetTextColor() }
       originals[frame] = original
