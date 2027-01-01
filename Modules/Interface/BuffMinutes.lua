@@ -15,7 +15,8 @@ local hours = { Stunde = true, Stunden = true, Std = true, hour = true, hours = 
 local lead = { [""] = true, Noch = true, Quedan = true, Queda = true, Restam = true, Resta = true,
   ["Осталось:"] = true, ["Осталось"] = true }
 local owner, line, original, rendered, lastMinutes
-local minuteUnits = { min = true, Min = true, ["мин"] = true }
+local minuteUnits = { min = true, Min = true, ["мин"] = true, ["м"] = true, Minute = true, Minuten = true, minute = true, minutes = true,
+  minuto = true, minutos = true, ["минута"] = true, ["минуты"] = true, ["минут"] = true }
 local function secret(value)
   return issecretvalue and issecretvalue(value)
 end
@@ -58,9 +59,56 @@ local function updateTooltip(button, minutes)
 end
 
 local minutesFor = {} -- buff button -> minutes it shows (the pool is fixed, so nothing piles up)
-local function showMinutes(button, seconds)
-  if not enabled or button.isExample or button.auraType ~= "Buff" or button.unit ~= "player"
-      or secret(seconds) or type(seconds) ~= "number" or seconds < (short and 60 or 3600) or seconds >= math.huge then
+-- Weapon enchants share the buff row. They only get the short unit; their tooltip is the item's.
+local function handles(button)
+  return enabled and not button.isExample and button.unit == "player"
+    and (button.auraType == "Buff" or short and button.auraType == "TempEnchant")
+end
+
+local formatters = {}
+local function formatter()
+  if not formatters[short] and C_StringUtil and C_StringUtil.CreateNumericRuleFormatter then
+    local round = Enum.NumericRuleFormatRounding
+    local minutes = { { div = 60, step = 1, rounding = round.Up } }
+    local long = short and L["%d m"] or L["%d min"]
+    local result = C_StringUtil.CreateNumericRuleFormatter()
+    -- the same limits as Blizzard's SecondsToTimeAbbrev: seconds below a minute and a half
+    result:SetBreakpoints({
+      { threshold = 0, step = 1, rounding = round.Down, format = SECOND_ONELETTER_ABBR },
+      { threshold = 90, format = short and long or MINUTE_ONELETTER_ABBR, components = minutes },
+      { threshold = 3600, format = long, components = minutes },
+    })
+    formatters[short] = result
+  end
+  return formatters[short]
+end
+
+-- In combat the time is secret: only the client can format it. Blizzard replaces buttonInfo on every aura update.
+local durations = setmetatable({}, { __mode = "k" })
+local function showSecret(button)
+  local info, format = button.buttonInfo, formatter()
+  local id = info and info.auraInstanceID
+  if not format or secret(id) or not id or not (C_UnitAuras and C_UnitAuras.GetAuraDuration) then return end
+  if durations[info] == nil then
+    local ok, duration = pcall(C_UnitAuras.GetAuraDuration, "player", id) -- raises for an aura that just ended
+    durations[info] = ok and duration or false
+  end
+  if durations[info] then button.Duration:SetText(durations[info]:FormatRemainingDuration(format)) end
+end
+
+local function showLabel(button, seconds)
+  if not handles(button) or not button.Duration:IsShown() then return end
+  if secret(seconds) then return showSecret(button) end
+  if type(seconds) ~= "number" or seconds >= math.huge then return end
+  -- A label that held a secret text stays unreadable, so watchLabel cannot shorten it any more.
+  if seconds >= 3600 or short and seconds >= 90 and secret(button.Duration:GetText()) then
+    button.Duration:SetFormattedText(short and L["%d m"] or L["%d min"], math.ceil(seconds / 60))
+  end
+end
+
+local function showTooltip(button, seconds)
+  if not handles(button) or button.auraType ~= "Buff" or secret(seconds)
+      or type(seconds) ~= "number" or seconds < (short and 60 or 3600) or seconds >= math.huge then
     minutesFor[button] = nil
     if owner == button then clear() end
     return
@@ -69,16 +117,17 @@ local function showMinutes(button, seconds)
   local minutes = seconds >= 3600 and math.ceil(seconds / 60) or 0
   minutesFor[button] = minutes
   updateTooltip(button, minutes)
-  local label = button.Duration
-  if minutes > 0 and label and label:IsShown() then
-    label:SetFormattedText(short and L["%d m"] or L["%d min"], minutes)
-  end
+end
+
+local function showMinutes(button, seconds)
+  showTooltip(button, seconds)
+  showLabel(button, seconds)
 end
 
 -- Duration can be rewritten after UpdateDuration. Keep Blizzard's displayed count.
 local function watchLabel(button, label)
   local function shorten()
-    if not enabled or not short or button.isExample or button.auraType ~= "Buff" or button.unit ~= "player" then return end
+    if not short or not handles(button) then return end
     local text = label:GetText()
     if secret(text) or type(text) ~= "string" then return end
     local count, unit = text:match("^%s*(%d+)[%s\194\160\226\128\175]*([^%s%.]+)%.?%s*$")

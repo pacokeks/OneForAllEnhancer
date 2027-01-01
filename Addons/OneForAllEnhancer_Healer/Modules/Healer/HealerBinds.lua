@@ -2,7 +2,7 @@ local _, enhancer = ...
 local FLT, H = enhancer.OneForAll, enhancer.Healer
 if not (FLT and FLT.QoL and H) then return end
 
--- Click casting: one action per modifier and mouse button, kept per character. Stored values:
+-- Click casting: one action per modifier and mouse button or own key (HealerKeys.lua), kept per character. Stored values:
 --   "S:<spellID>^<name>"  a spell (the name may carry a rank, "Flash Heal(Rank 6)")
 --   "I:<itemID>"          an item
 --   "C:<letter>"          a command from H.COMMANDS (target, assist, focus, menu, stop casting)
@@ -22,6 +22,20 @@ function H.Binds()
     for key, value in pairs(H.DEFAULT_BINDS) do data.binds[key] = value end
   end
   return data.binds, data
+end
+
+-- The keys the player added as extra clicks, in their order.
+function H.OwnKeys()
+  local _, data = H.Binds()
+  data.keys = data.keys or {}
+  return data.keys
+end
+
+-- Everything that can be clicked with: the mouse buttons, then the own keys.
+function H.ClickKeys()
+  local list = { unpack(H.BUTTONS) }
+  for _, key in ipairs(H.OwnKeys()) do list[#list + 1] = key end
+  return list
 end
 
 local function spellName(id, api)
@@ -91,15 +105,20 @@ function H.ParseBind(stored, api)
   return { kind = "spell", value = stored }
 end
 
--- Attribute prefix and suffix of a key such as "Alt-ShiftRight": "alt-shift-", "2".
-local SUFFIX = { Left = "1", Right = "2", Middle = "3" }
+local SUFFIX = { Left = "1", Right = "2", Middle = "3", Button4 = "4", Button5 = "5" }
+-- the names the client gives the attributes of a click; one from an own key is named after the key
+local function attributeParts(mod, button)
+  return mod == "" and "" or (mod:lower() .. "-"), SUFFIX[button] or "-" .. button
+end
+
+-- Attribute prefix and suffix of a mouse click such as "Alt-ShiftRight": "alt-shift-", "2".
 function H.SplitKey(key)
   for _, button in ipairs(H.BUTTONS) do
     local mod = key:sub(1, -#button - 1)
     if key:sub(-#button) == button then
       local valid = false
       for _, known in ipairs(H.MODIFIERS) do if known == mod then valid = true end end
-      if valid then return mod == "" and "" or (mod:lower() .. "-"), SUFFIX[button] or button:match("%d+") end
+      if valid then return attributeParts(mod, button) end
     end
   end
 end
@@ -133,10 +152,10 @@ end
 -- Every click attribute of a bar for `binds` on `unit`. Unbound clicks map to false, so applying the table also
 -- clears what an earlier binding set.
 function H.ClickAttributes(binds, unit, api, trinkets)
-  local attributes = {}
+  local attributes, buttons = {}, H.ClickKeys()
   for _, mod in ipairs(H.MODIFIERS) do
-    for _, button in ipairs(H.BUTTONS) do
-      local prefix, suffix = H.SplitKey(mod .. button)
+    for _, button in ipairs(buttons) do
+      local prefix, suffix = attributeParts(mod, button)
       for _, name in ipairs(NAMES) do attributes[prefix .. name .. suffix] = false end
       local action = H.ParseBind(binds[mod .. button], api)
       if action then
@@ -167,6 +186,7 @@ function H.ApplyBinds(button, unit)
   for name in pairs(attributes) do names[#names + 1] = name end
   table.sort(names) -- a fixed order keeps the golden trace stable
   for _, name in ipairs(names) do button:SetAttribute(name, attributes[name] or nil) end
+  if H.ApplyKeys then H.ApplyKeys(button) end
   if H.ApplyResurrect then H.ApplyResurrect(button, unit, attributes) end
 end
 

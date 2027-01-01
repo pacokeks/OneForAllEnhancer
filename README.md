@@ -14,7 +14,7 @@ New here? Start with `/ofae setup` to choose your settings, then use the search 
 
 ### Healing, buffs and survival
 
-- **Healer** (`/healer`) lets you bind spells and your own macros to mouse buttons and modifiers on party and raid frames. Group players by role or raid group, track buffs and debuffs, and spot players who are out of range. Left-click a dead player out of combat to cast an available resurrection spell.
+- **Healer** (`/healer`) lets you bind spells and your own macros to mouse buttons, modifiers and keyboard keys of your choice on party and raid frames. Group players by role or raid group, track buffs and debuffs, and spot players who are out of range. Left-click a dead player out of combat to cast an available resurrection spell.
 - **Decurse** shows group members with debuffs you can remove. Click to cleanse them, or place indicators beside HealBot or Blizzard frames. A separate window can show dispellable Magic buffs on your target and enemies with visible nameplates.
 - **Buffer** (`/buffer`) casts the next missing buff with a mouse-wheel turn or key press outside combat. Set up party and raid templates by role, choose when to refresh buffs, and assign Paladin blessings by class. Paladins can also coordinate with SmartBuff and PallyPower users.
 - **ShieldBoard** displays remaining absorbs, shield duration, Weakened Soul and Inner Fire on customizable arcs near your character.

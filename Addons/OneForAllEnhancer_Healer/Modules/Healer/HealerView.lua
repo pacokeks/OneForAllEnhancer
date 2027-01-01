@@ -137,7 +137,8 @@ end
 local function newButton(index)
   local frame = H.Frame()
   -- not SecureUnitButtonTemplate: it drops target and menu on every click that has no Blizzard click binding
-  local button = CreateFrame("Button", "OFAEnhancerHealerButton" .. index, frame, "SecureActionButtonTemplate")
+  local button = CreateFrame("Button", "OFAEnhancerHealerButton" .. index, frame,
+    "SecureActionButtonTemplate,SecureHandlerEnterLeaveTemplate,SecureHandlerShowHideTemplate") -- the handlers: HealerKeys.lua
   -- above the frame's edge line, so with no margin the bars cover it instead of the line running over them
   button:SetFrameLevel(frame.art.edge:GetFrameLevel() + 1)
   -- the border is a ring around the bar, so the missing health stays clear

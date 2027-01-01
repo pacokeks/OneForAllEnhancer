@@ -195,15 +195,17 @@ end
 
 local function clickLines(lines, unit, costs)
   local binds, mod, c = H.Binds(), heldModifier(), H.POWER_COLOURS[0]
-  for _, click in ipairs(CLICKS) do
-    local stored = mod .. click[1] == "Left" and H.ResurrectSpell and H.ResurrectSpell(unit)
-      or binds[mod .. click[1]]
+  local function add(click, label)
+    local stored = mod .. click == "Left" and H.ResurrectSpell and H.ResurrectSpell(unit)
+      or binds[mod .. click]
     local action = H.ParseBind(stored)
     if action then
       local text, r, g, b = described(action, unit, stored)
-      lines[#lines + 1] = { L[click[2]] .. ": " .. text, r, g, b, costs and summary(action) or nil, c[1] + 0.34, c[2] + 0.34, c[3] + 0.34 }
+      lines[#lines + 1] = { label .. ": " .. text, r, g, b, costs and summary(action) or nil, c[1] + 0.34, c[2] + 0.34, c[3] + 0.34 }
     end
   end
+  for _, click in ipairs(CLICKS) do add(click[1], L[click[2]]) end
+  if H.KeyLabel then for _, key in ipairs(H.OwnKeys()) do add(key, H.KeyLabel(key)) end end
 end
 
 function H.TooltipLines(button)
